@@ -160,6 +160,9 @@ def same_identifier_kind(a: str | None, b: str | None) -> bool:
 
 def matches_declared_identity(declared: Mapping, approved: Mapping) -> bool:
     wanted = intake_identity(declared, required=False)
+    if not wanted:
+        # Nothing declared identifies nobody, not every farmer.
+        return False
     actual = intake_identity(approved, require_farmer=True)
     return all(actual.get(field) == value for field, value in wanted.items())
 

@@ -267,10 +267,13 @@ def clean_records(records):
 def split_fayda_id(record):
     """Store the one typed Fayda ID of the Farmer lookup section as FAN or FIN.
 
-    The section asks for a single Fayda ID. Sixteen digits are a FAN and twelve
-    digits are a FIN; the value is stored in the existing fayda_fan_id or
+    The section asks for a single, optional Fayda ID. Sixteen digits are a FAN and
+    twelve digits are a FIN; the value is stored in the existing fayda_fan_id or
     fayda_fin field and the other one is cleared, so the Farmer reference lookup,
-    dedup and stored data keep their two separate fields.
+    dedup and stored data keep their two separate fields. A blank box clears both
+    (the Farmer ID alone identifies the farmer, and the lookup fills the Fayda ID
+    the Farmer Registry holds), so a wrong Fayda ID can be removed. A blank box
+    with no Farmer ID either is an error.
     """
     issues = []
     for key in [k for k in record if isinstance(k, str) and k.rsplit(".", 1)[-1] == "fayda_id"]:
@@ -282,6 +285,8 @@ def split_fayda_id(record):
                 # Fayda is optional when a Farmer ID identifies the record.
                 issues.append(Issue("farmer_id", "validation_rule_farmer_id_required"))
                 issues.append(Issue("fayda_id", "validation_rule_fayda_one_of"))
+            else:
+                record[prefix + "fayda_fan_id"] = record[prefix + "fayda_fin"] = None
             continue
         digits = "".join(value.split()) if isinstance(value, str) else ""
         if digits.isascii() and digits.isdigit() and len(digits) in (12, 16):
@@ -293,7 +298,9 @@ def split_fayda_id(record):
 
 
 def identity_issues(record):
-    """A farmer is identified by its Farmer ID and one Fayda ID (FIN or FAN).
+    """A farmer is identified by its Farmer ID; a Fayda ID (FIN or FAN) is optional.
+
+    Only a record with neither a Farmer ID nor a Fayda ID also gets the Fayda error.
 
     Checked only on records that carry the identity fields (the intake's
     Farmer Identity section), so other sections and child rows are untouched.

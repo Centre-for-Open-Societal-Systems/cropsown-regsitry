@@ -26,7 +26,6 @@ from . import messages
 from .configuration import configured_lookup, setting
 from .models import FarmerReference, FarmerReferenceRequest, FarmerSubmissionDependency, FarmerPendingLookup
 from .onboarding import OnboardingService
-from .pending import link_farmer
 from .profile import FarmerReferenceError, reference_identity, intake_identity, model_identity, matches_declared_identity, PROFILE_FIELDS
 
 # The platform's own name for change requests raised by its ingestion pipeline
@@ -387,8 +386,7 @@ class ReferenceIntakeService(FaydaIdMixin, RequiredFieldsMixin, DirectApprovalCl
                     expected = request.profile if request else {}
                 if not matches_declared_identity(declared, expected):
                     raise FarmerReferenceError("FARMER_REFERENCE_SUBMISSION_IDENTITY_CHANGED")
-                link_farmer(row, reference.local_farmer_id)
-                row.farmer_id = reference.farmer_id
+                row.farmer_uuid, row.farmer_id = reference.local_farmer_id, reference.farmer_id
                 row.farmer_reference_status = (messages.FARMER_REFERENCE_LINKED if reference.state == "APPROVED" else
                     messages.FARMER_REFERENCE_AWAITING)
             else:
@@ -399,8 +397,7 @@ class ReferenceIntakeService(FaydaIdMixin, RequiredFieldsMixin, DirectApprovalCl
                     reference = await onboarding_service().link_approved_dependency(session, submission_id,
                         live.farmer_uuid, declared.get("farmer_id"), declared.get("fayda_fan_id"), fin=declared.get("fayda_fin"),
                         approved_domain_identity=model_identity(live), approved_domain_record_id=live.internal_record_id)
-                    link_farmer(row, reference.local_farmer_id)
-                    row.farmer_id = reference.farmer_id
+                    row.farmer_uuid, row.farmer_id = reference.local_farmer_id, reference.farmer_id
                     row.farmer_reference_status = "Farmer reference linked"
                 else:
                     from .pending import resolve_or_wait

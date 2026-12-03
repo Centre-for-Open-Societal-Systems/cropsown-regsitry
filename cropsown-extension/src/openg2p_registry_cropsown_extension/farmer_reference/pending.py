@@ -21,17 +21,6 @@ def pending_message(identity, code):
     return explain(code, identity, held=True)
 
 
-def link_farmer(row, farmer_uuid):
-    """Point a CropSown row at its Farmer.
-
-    The Farmer register is CropSown's master register, and the platform's record
-    hierarchy follows ``link_internal_record_id``; it must always equal ``farmer_uuid``.
-    """
-    row.farmer_uuid = farmer_uuid
-    if hasattr(row, "link_internal_record_id"):
-        row.link_internal_record_id = farmer_uuid
-
-
 async def resolve_or_wait(session, submission, row, *, lookup=None, interactive=False):
     """Link the declared Farmer, or hold the intake for a later retry.
 
@@ -94,7 +83,7 @@ async def resolve_or_wait(session, submission, row, *, lookup=None, interactive=
             # retrying the wrong pair indefinitely.
             pending.state, pending.last_error_code, pending.retry_after = "BLOCKED", code, None
             row.farmer_reference_status = pending_message(declared, code)
-            link_farmer(row, None)
+            row.farmer_uuid = None
             await session.flush()
             return None
         pending.state, pending.last_error_code = "PENDING", code
@@ -103,11 +92,11 @@ async def resolve_or_wait(session, submission, row, *, lookup=None, interactive=
             seconds=delay
         )
         row.farmer_reference_status = pending_message(declared, code)
-        link_farmer(row, None)
+        row.farmer_uuid = None
         await session.flush()
         return None
     pending.state, pending.last_error_code, pending.retry_after = "RESOLVED", None, None
-    link_farmer(row, reference.local_farmer_id)
+    row.farmer_uuid = reference.local_farmer_id
     row.farmer_id = source.profile["farmer_id"]
     for field in ("fayda_fin", "fayda_fan_id"):
         if source.profile.get(field):
