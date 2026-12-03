@@ -279,8 +279,9 @@ def split_fayda_id(record):
         if value is None or isinstance(value, str) and not value.strip():
             farmer_id = next((v for k, v in record.items() if isinstance(k, str) and k.rsplit(".", 1)[-1] == "farmer_id"), "")
             if not (farmer_id.strip() if isinstance(farmer_id, str) else farmer_id):
+                # Fayda is optional when a Farmer ID identifies the record.
                 issues.append(Issue("farmer_id", "validation_rule_farmer_id_required"))
-            issues.append(Issue("fayda_id", "validation_rule_fayda_one_of"))
+                issues.append(Issue("fayda_id", "validation_rule_fayda_one_of"))
             continue
         digits = "".join(value.split()) if isinstance(value, str) else ""
         if digits.isascii() and digits.isdigit() and len(digits) in (12, 16):
@@ -309,8 +310,9 @@ def identity_issues(record):
     issues = []
     if not value("farmer_id"):
         issues.append(Issue("farmer_id", "validation_rule_farmer_id_required"))
-    if not value("fayda_fin") and not value("fayda_fan_id"):
-        issues.append(Issue("fayda_fin", "validation_rule_fayda_one_of"))
+        # Fayda is optional when a Farmer ID identifies the record.
+        if not value("fayda_fin") and not value("fayda_fan_id"):
+            issues.append(Issue("fayda_fin", "validation_rule_fayda_one_of"))
     return issues
 
 

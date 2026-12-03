@@ -21,6 +21,17 @@ def pending_message(identity, code):
     return explain(code, identity, held=True)
 
 
+def link_farmer(row, farmer_uuid):
+    """Point a CropSown row at its Farmer.
+
+    The Farmer register is CropSown's master register, and the platform's record
+    hierarchy follows ``link_internal_record_id``; it must always equal ``farmer_uuid``.
+    """
+    row.farmer_uuid = farmer_uuid
+    if hasattr(row, "link_internal_record_id"):
+        row.link_internal_record_id = farmer_uuid
+
+
 async def resolve_or_wait(session, submission, row, *, lookup=None, interactive=False):
     """Link the declared Farmer, or hold the intake for a later retry.
 
@@ -55,16 +66,11 @@ async def resolve_or_wait(session, submission, row, *, lookup=None, interactive=
         # before retaining the pending marker in the caller's native transaction.
         async with session.begin_nested():
             client = lookup or configured_lookup()
-            if declared.get("fayda_fin"):
-                source = await client.lookup(
-                    declared.get("farmer_id"),
-                    declared.get("fayda_fan_id"),
-                    fin=declared["fayda_fin"],
-                )
-            else:
-                source = await client.lookup(
-                    declared.get("farmer_id"), declared["fayda_fan_id"]
-                )
+            source = await client.lookup(
+                declared.get("farmer_id"),
+                declared.get("fayda_fan_id"),
+                fin=declared.get("fayda_fin"),
+            )
             if not matches_declared_identity(declared, source.profile):
                 raise FarmerReferenceError("FARMER_REFERENCE_IDENTITY_MISMATCH")
             reference = await onboarding_service().ensure_dependency(
@@ -88,7 +94,7 @@ async def resolve_or_wait(session, submission, row, *, lookup=None, interactive=
             # retrying the wrong pair indefinitely.
             pending.state, pending.last_error_code, pending.retry_after = "BLOCKED", code, None
             row.farmer_reference_status = pending_message(declared, code)
-            row.farmer_uuid = None
+            link_farmer(row, None)
             await session.flush()
             return None
         pending.state, pending.last_error_code = "PENDING", code
@@ -97,11 +103,11 @@ async def resolve_or_wait(session, submission, row, *, lookup=None, interactive=
             seconds=delay
         )
         row.farmer_reference_status = pending_message(declared, code)
-        row.farmer_uuid = None
+        link_farmer(row, None)
         await session.flush()
         return None
     pending.state, pending.last_error_code, pending.retry_after = "RESOLVED", None, None
-    row.farmer_uuid = reference.local_farmer_id
+    link_farmer(row, reference.local_farmer_id)
     row.farmer_id = source.profile["farmer_id"]
     for field in ("fayda_fin", "fayda_fan_id"):
         if source.profile.get(field):
