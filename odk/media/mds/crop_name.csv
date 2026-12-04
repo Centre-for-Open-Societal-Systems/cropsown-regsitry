@@ -9,18 +9,18 @@ CROP_BUCKWHEAT,Buckwheat,cereals,Cereals
 food_barley,Food Barley,cereals,Cereals
 malt_barley,Malt Barley,cereals,Cereals
 sorghum,Sorghum,cereals,Cereals
-finger_millet,Finger millet,cereals,Cereals
+finger_millet,Finger Millet,cereals,Cereals
 CROP_PEARL_MILLET,Pearl millet,cereals,Cereals
 CROP_FOXTAIL_MILLET,Foxtail millet,cereals,Cereals
-maize,Maize,cereals,Cereals
+maize,Maize (Corn),cereals,Cereals
 rice,Rice,cereals,Cereals
-faba_bean,Faba bean,CROPCAT_FOOD_LEGUME,Food legumes
+faba_bean,Faba Bean,CROPCAT_FOOD_LEGUME,Food legumes
 chickpea,Chickpea,CROPCAT_FOOD_LEGUME,Food legumes
 lentil,Lentil,CROPCAT_FOOD_LEGUME,Food legumes
-field_pea,Field pea,CROPCAT_FOOD_LEGUME,Food legumes
+field_pea,Field Pea,CROPCAT_FOOD_LEGUME,Food legumes
 CROP_DEKOKO,Dekoko,CROPCAT_FOOD_LEGUME,Food legumes
 CROP_COWPEA,Cowpea,CROPCAT_FOOD_LEGUME,Food legumes
-haricot_bean,Haricot bean,CROPCAT_FOOD_LEGUME,Food legumes
+haricot_bean,Haricot Bean,CROPCAT_FOOD_LEGUME,Food legumes
 CROP_GRASS_PEA,Grass pea,CROPCAT_FOOD_LEGUME,Food legumes
 CROP_MUNG_BEAN,Mung bean,CROPCAT_FOOD_LEGUME,Food legumes
 CROP_ADZUKI_BEAN,Adzuki bean,CROPCAT_FOOD_LEGUME,Food legumes
@@ -72,7 +72,7 @@ CROP_EGGPLANT,Eggplant,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables
 CROP_CUCUMBER,Cucumber,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables
 CROP_SUMMER_SQUASH,Summer squash,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables
 potato,Potato,CROPCAT_ROOT_TUBER,Roots and tubers
-sweet_potato,Sweet potato,CROPCAT_ROOT_TUBER,Roots and tubers
+sweet_potato,Sweet Potato,CROPCAT_ROOT_TUBER,Roots and tubers
 CROP_RED_BEET,Red beet,CROPCAT_ROOT_TUBER,Roots and tubers
 taro,Taro,CROPCAT_ROOT_TUBER,Roots and tubers
 cassava,Cassava,CROPCAT_ROOT_TUBER,Roots and tubers
@@ -107,7 +107,7 @@ CROP_SAGE,Sage,CROPCAT_SPICE_MEDICINAL_AROMATIC,"Spices, condiments, medicinal a
 CROP_ROSEMARY,Rosemary,CROPCAT_SPICE_MEDICINAL_AROMATIC,"Spices, condiments, medicinal and aromatic plants"
 CROP_LEMON_SCENTED_EUCALYPTUS,Lemon-scented eucalyptus,CROPCAT_SPICE_MEDICINAL_AROMATIC,"Spices, condiments, medicinal and aromatic plants"
 CROP_PALMAROSA,Palmarosa,CROPCAT_SPICE_MEDICINAL_AROMATIC,"Spices, condiments, medicinal and aromatic plants"
-black_pepper,Black pepper,CROPCAT_SPICE_MEDICINAL_AROMATIC,"Spices, condiments, medicinal and aromatic plants"
+black_pepper,Black Pepper,CROPCAT_SPICE_MEDICINAL_AROMATIC,"Spices, condiments, medicinal and aromatic plants"
 ginger,Ginger,CROPCAT_SPICE_MEDICINAL_AROMATIC,"Spices, condiments, medicinal and aromatic plants"
 turmeric,Turmeric,CROPCAT_SPICE_MEDICINAL_AROMATIC,"Spices, condiments, medicinal and aromatic plants"
 cardamom,Cardamom,CROPCAT_SPICE_MEDICINAL_AROMATIC,"Spices, condiments, medicinal and aromatic plants"
