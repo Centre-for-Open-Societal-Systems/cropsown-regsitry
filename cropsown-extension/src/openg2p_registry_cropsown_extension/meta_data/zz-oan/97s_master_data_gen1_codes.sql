@@ -3,7 +3,8 @@
 -- crosswalk.csv). This file moves what Crop Sown already holds to the new codes:
 --
 -- 1. coded columns of the register, history and intake tables: the crop lists
---    Crop Sown records (crop, category, water source, disease, ownership type,
+--    Crop Sown records (crop, category, water source, disease, ownership type
+--    (the forms offer LAND_OWNERSHIP_TYPE there, so its CROP_SHARE moves too),
 --    and cultivation_type, which ODK fills from FARM_MACHINERY), and the copy
 --    of the farmer's details it keeps (farmers.*, crop_sowns.farmer_*);
 -- 2. change request payloads, so a request made before and approved after the
@@ -12,8 +13,7 @@
 --    code, in every language, unless the new key has text already.
 --
 -- The moves are the pack's renames plus, where the pack keeps an old code next
--- to its Gen1 one (WATER_SOURCE, LANGUAGE, EDUCATION_LEVEL, SOURCE_OF_INCOME,
--- FARMING_TYPE, CROP_COMMODITY korerima, FARM_MACHINERY), the same move the
+-- to its Gen1 one (LANGUAGE, SOURCE_OF_INCOME), the same move the
 -- Farmer registry makes (farmer-registry register_domain/codelists.py RENAMED), so a code
 -- copied from the Farmer registry and one entered here are the same code.
 -- Same method as farmer-registry meta_data/site-configuration/87_zz_codelist_codes.sql.
@@ -24,9 +24,11 @@
 CREATE TEMP TABLE codelist_renamed (list_id text, old_code text, new_code text, PRIMARY KEY (list_id, old_code));
 INSERT INTO codelist_renamed (list_id, old_code, new_code) VALUES
   ('CROP_CATEGORY', 'CROPCAT_CEREAL', 'cereals'),
+  ('CROP_CATEGORY', 'CROPCAT_OILSEED', 'oil_seeds'),
   ('CROP_COMMODITY', 'CROP_MAIZE', 'maize'),
   ('CROP_COMMODITY', 'CROP_TEFF', 'teff'),
   ('CROP_COMMODITY', 'CROP_MALT_BARLEY', 'malt_barley'),
+  ('CROP_COMMODITY', 'CROP_BARLEY', 'food_barley'),
   ('CROP_COMMODITY', 'CROP_SORGHUM', 'sorghum'),
   ('CROP_COMMODITY', 'CROP_RICE', 'rice'),
   ('CROP_COMMODITY', 'CROP_FINGER_MILLET', 'finger_millet'),
@@ -36,6 +38,7 @@ INSERT INTO codelist_renamed (list_id, old_code, new_code) VALUES
   ('CROP_COMMODITY', 'CROP_SOYBEAN', 'soybean'),
   ('CROP_COMMODITY', 'CROP_CHICKPEA', 'chickpea'),
   ('CROP_COMMODITY', 'CROP_LENTIL', 'lentil'),
+  ('CROP_COMMODITY', 'CROP_NOUG', 'nug'),
   ('CROP_COMMODITY', 'CROP_SESAME', 'sesame'),
   ('CROP_COMMODITY', 'CROP_AVOCADO', 'avocado'),
   ('CROP_COMMODITY', 'CROP_BANANA', 'banana'),
@@ -104,6 +107,7 @@ INSERT INTO codelist_renamed (list_id, old_code, new_code) VALUES
   ('OWNERSHIP_TYPE', 'OWNER', 'owner'),
   ('OWNERSHIP_TYPE', 'TENANT', 'tenant'),
   ('OWNERSHIP_TYPE', 'CROP_SHARING', 'crop_share'),
+  ('OWNERSHIP_TYPE', 'CROP_SHARE', 'crop_share'),
   ('OWNERSHIP_TYPE', 'FAMILY_GIFT', 'family_gift'),
   ('SOURCE_OF_INCOME', 'SOI_CROP_PRODUCTION', 'crop'),
   ('SOURCE_OF_INCOME', 'SOI_LIVESTOCK_PRODUCTION', 'livestock'),
@@ -164,8 +168,10 @@ INSERT INTO codelist_labels (old_code, new_code) VALUES
   ('CAN_READ_AND_WRITE', 'read_write'),
   ('CROP', 'crop_farming'),
   ('CROPCAT_CEREAL', 'cereals'),
+  ('CROPCAT_OILSEED', 'oil_seeds'),
   ('CROP_AVOCADO', 'avocado'),
   ('CROP_BANANA', 'banana'),
+  ('CROP_BARLEY', 'food_barley'),
   ('CROP_BLACK_PEPPER', 'black_pepper'),
   ('CROP_CABBAGE', 'cabbage'),
   ('CROP_CARDAMOM', 'cardamom'),
@@ -186,6 +192,7 @@ INSERT INTO codelist_labels (old_code, new_code) VALUES
   ('CROP_MAIZE', 'maize'),
   ('CROP_MALT_BARLEY', 'malt_barley'),
   ('CROP_MANGO', 'mango'),
+  ('CROP_NOUG', 'nug'),
   ('CROP_ONION', 'onion'),
   ('CROP_PAPAYA', 'papaya'),
   ('CROP_PEPPER', 'pepper'),
@@ -194,6 +201,7 @@ INSERT INTO codelist_labels (old_code, new_code) VALUES
   ('CROP_RICE', 'rice'),
   ('CROP_SESAME', 'sesame'),
   ('CROP_SHALLOT', 'shallot'),
+  ('CROP_SHARE', 'crop_share'),
   ('CROP_SHARING', 'crop_share'),
   ('CROP_SORGHUM', 'sorghum'),
   ('CROP_SOYBEAN', 'soybean'),
