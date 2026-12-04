@@ -6,8 +6,8 @@ CROP_DURUM_WHEAT,Durum wheat,cereals,Cereals
 CROP_TRITICALE,Triticale,cereals,Cereals
 CROP_EMMER_WHEAT,Emmer wheat,cereals,Cereals
 CROP_BUCKWHEAT,Buckwheat,cereals,Cereals
-CROP_BARLEY,Barley,cereals,Cereals
-malt_barley,Malt barley,cereals,Cereals
+food_barley,Food Barley,cereals,Cereals
+malt_barley,Malt Barley,cereals,Cereals
 sorghum,Sorghum,cereals,Cereals
 finger_millet,Finger millet,cereals,Cereals
 CROP_PEARL_MILLET,Pearl millet,cereals,Cereals
@@ -26,15 +26,15 @@ CROP_MUNG_BEAN,Mung bean,CROPCAT_FOOD_LEGUME,Food legumes
 CROP_ADZUKI_BEAN,Adzuki bean,CROPCAT_FOOD_LEGUME,Food legumes
 CROP_LIMA_BEAN,Lima bean,CROPCAT_FOOD_LEGUME,Food legumes
 CROP_COMMON_BEAN,Common bean,CROPCAT_FOOD_LEGUME,Food legumes
-CROP_NOUG,Noug,CROPCAT_OILSEED,Oilseeds
-CROP_LINSEED,Linseed,CROPCAT_OILSEED,Oilseeds
-CROP_RAPESEED,Rapeseed,CROPCAT_OILSEED,Oilseeds
-CROP_ETHIOPIAN_MUSTARD,Ethiopian mustard,CROPCAT_OILSEED,Oilseeds
-sunflower,Sunflower,CROPCAT_OILSEED,Oilseeds
-CROP_SAFFLOWER,Safflower,CROPCAT_OILSEED,Oilseeds
-soybean,Soybean,CROPCAT_OILSEED,Oilseeds
-sesame,Sesame,CROPCAT_OILSEED,Oilseeds
-CROP_GROUNDNUT,Groundnut,CROPCAT_OILSEED,Oilseeds
+nug,Nug,oil_seeds,Oil Seeds
+CROP_LINSEED,Linseed,oil_seeds,Oil Seeds
+CROP_RAPESEED,Rapeseed,oil_seeds,Oil Seeds
+CROP_ETHIOPIAN_MUSTARD,Ethiopian mustard,oil_seeds,Oil Seeds
+sunflower,Sunflower,oil_seeds,Oil Seeds
+CROP_SAFFLOWER,Safflower,oil_seeds,Oil Seeds
+soybean,Soybean,oil_seeds,Oil Seeds
+sesame,Sesame,oil_seeds,Oil Seeds
+CROP_GROUNDNUT,Groundnut,oil_seeds,Oil Seeds
 CROP_WINE_GRAPE,Wine grape,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables
 CROP_PEACH,Peach,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables
 banana,Banana,CROPCAT_FRUIT_VEGETABLE,Fruits and vegetables
@@ -117,7 +117,7 @@ CROP_BLACK_CUMIN,Black cumin,CROPCAT_SPICE_MEDICINAL_AROMATIC,"Spices, condiment
 CROP_WHITE_CUMIN,White cumin,CROPCAT_SPICE_MEDICINAL_AROMATIC,"Spices, condiments, medicinal and aromatic plants"
 fenugreek,Fenugreek,CROPCAT_SPICE_MEDICINAL_AROMATIC,"Spices, condiments, medicinal and aromatic plants"
 CROP_BASIL,Basil,CROPCAT_SPICE_MEDICINAL_AROMATIC,"Spices, condiments, medicinal and aromatic plants"
-CROP_KORARIMA,Korarima,CROPCAT_SPICE_MEDICINAL_AROMATIC,"Spices, condiments, medicinal and aromatic plants"
+korerima,Korerima,CROPCAT_SPICE_MEDICINAL_AROMATIC,"Spices, condiments, medicinal and aromatic plants"
 CROP_ROSE,Rose,CROPCAT_SPICE_MEDICINAL_AROMATIC,"Spices, condiments, medicinal and aromatic plants"
 CROP_OTHER,Other,CROPCAT_OTHER,Other
 CROP_OAT,Oat,cereals,Cereals
@@ -152,6 +152,3 @@ CROP_LOCAL_FORAGE_LEGUME,Local forage legume,CROPCAT_FORAGE_PASTURE,Forage and P
 CROP_MULBERRY,Mulberry,CROPCAT_FORAGE_PASTURE,Forage and Pasture Crops
 CROP_SORGHUM_FORAGE,Sorghum forage,CROPCAT_FORAGE_PASTURE,Forage and Pasture Crops
 CROP_FORAGE_SOYABEAN,Forage Soyabean,CROPCAT_FORAGE_PASTURE,Forage and Pasture Crops
-food_barley,Food Barley,cereals,Cereals
-korerima,Korerima,vegetables,Vegetables
-nug,Nug,pulses,Pulses

@@ -38,10 +38,10 @@ def test_the_odk_crop_list_offers_no_code_the_overlay_replaces():
     with open(REPO / "odk" / "media" / "mds" / "crop_name.csv", encoding="utf-8", newline="") as fh:
         rows = list(csv.reader(fh))[1:]
     crops, categories = {r[0] for r in rows}, {r[2] for r in rows}
-    # The pack keeps CROP_KORARIMA next to the Gen1 korerima (no exact name match), so ODK still lists it;
-    # the overlay moves it to korerima as the Farmer registry does.
-    assert crops and crops & set(renamed()["CROP_COMMODITY"]) == {"CROP_KORARIMA"}
+    assert crops and not crops & set(renamed()["CROP_COMMODITY"])
     assert not categories & set(renamed()["CROP_CATEGORY"])
+    # One value per crop: Barley, Noug and Korarima took the Gen1 code and name.
+    assert {"food_barley", "nug", "korerima"} <= crops and "oil_seeds" in categories
 
 
 def test_gender_is_the_gender_code_everywhere_crop_sown_sets_it():
