@@ -3,7 +3,8 @@
 -- crosswalk.csv). This file moves what Crop Sown already holds to the new codes:
 --
 -- 1. coded columns of the register, history and intake tables: the crop lists
---    Crop Sown records (crop, category, water source, disease, ownership type,
+--    Crop Sown records (crop, category, water source, disease, ownership type
+--    (the forms offer LAND_OWNERSHIP_TYPE there, so its CROP_SHARE moves too),
 --    and cultivation_type, which ODK fills from FARM_MACHINERY), and the copy
 --    of the farmer's details it keeps (farmers.*, crop_sowns.farmer_*);
 -- 2. change request payloads, so a request made before and approved after the
@@ -106,6 +107,7 @@ INSERT INTO codelist_renamed (list_id, old_code, new_code) VALUES
   ('OWNERSHIP_TYPE', 'OWNER', 'owner'),
   ('OWNERSHIP_TYPE', 'TENANT', 'tenant'),
   ('OWNERSHIP_TYPE', 'CROP_SHARING', 'crop_share'),
+  ('OWNERSHIP_TYPE', 'CROP_SHARE', 'crop_share'),
   ('OWNERSHIP_TYPE', 'FAMILY_GIFT', 'family_gift'),
   ('SOURCE_OF_INCOME', 'SOI_CROP_PRODUCTION', 'crop'),
   ('SOURCE_OF_INCOME', 'SOI_LIVESTOCK_PRODUCTION', 'livestock'),
@@ -199,6 +201,7 @@ INSERT INTO codelist_labels (old_code, new_code) VALUES
   ('CROP_RICE', 'rice'),
   ('CROP_SESAME', 'sesame'),
   ('CROP_SHALLOT', 'shallot'),
+  ('CROP_SHARE', 'crop_share'),
   ('CROP_SHARING', 'crop_share'),
   ('CROP_SORGHUM', 'sorghum'),
   ('CROP_SOYBEAN', 'soybean'),
