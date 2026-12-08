@@ -6,7 +6,7 @@ ARG PYTHON_IMAGE=python:3.11-slim
 FROM ${PYTHON_IMAGE}
 
 # Same openg2p-data commit as docker/db-seed, so kebele codes match the registry's locations.
-ARG OPENG2P_DATA_REF=cda0281a3922b070294f3581cf881b1f991640da
+ARG OPENG2P_DATA_REF=22bdfd892067433f76c84a5ec590676bc333998a
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

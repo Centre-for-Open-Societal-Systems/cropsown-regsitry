@@ -1,4 +1,7 @@
-"""Translate iFarm's 12-digit kebele codes into the codes of the ETH-OAN data pack."""
+"""Translate iFarm's 12-digit kebele codes into the codes of the ETH-OAN data pack.
+
+With the Gen1 geography (openg2p-data #97) iFarm's code is the pack code: only the
+leading zero iFarm keeps for regions 01-09 is dropped (030407888001 -> 30407888001)."""
 from __future__ import annotations
 
 import argparse
@@ -46,7 +49,7 @@ class KebeleCodes:
                     row = dict(row)
                     for field, woreda_field in FIELDS:
                         code = self._code_for(event, field, row.get(field), row.get(woreda_field))
-                        if code:
+                        if code and code != row.get(field):
                             changes.append(Translation(section, index, field, row[field], code))
                             row[field] = code
                 new_rows.append(row)
@@ -74,16 +77,26 @@ class KebeleCodes:
 
 
 def build_table(id_map_csv: str, values_json: str) -> list[tuple[str, str, str]]:
-    """(old code, pack code, woreda) for every kebele the pack knows an old code of."""
+    """(old code, pack code, woreda) for every kebele the pack knows an old code of.
+
+    Since openg2p-data #97 the pack's kebeles carry Gen1's own codes, which are iFarm's:
+    a numeric kebele id (10101888001, 140101101001; never zero-padded) is its own pack
+    code, keyed by the 12 digits iFarm sends. migration/id_map.csv still maps iFarm codes
+    to the previous geography's ids, which #97 removed; its rows count only while the
+    pack still has those ids (a pin before #97)."""
     woredas = {
         unit["level_value_id"]: unit["parent_level_value_id"]
         for unit in json.loads(values_json) if unit.get("level_id") == "l4"
     }
-    return [
-        (row["source_id"].removeprefix("kebele-ET"), row["pack_id"], woredas[row["pack_id"]])
+    rows = {
+        row["source_id"].removeprefix("kebele-ET"): (row["pack_id"], woredas[row["pack_id"]])
         for row in csv.DictReader(io.StringIO(id_map_csv))
         if row["level"] == "kebele" and row["pack_id"] in woredas
-    ]
+    }
+    for code, woreda in woredas.items():
+        if code.isdigit() and len(code) in (11, 12):
+            rows.setdefault(code.zfill(12), (code, woreda))
+    return [(old, code, woreda) for old, (code, woreda) in rows.items()]
 
 
 def main(argv: list[str] | None = None) -> None:
