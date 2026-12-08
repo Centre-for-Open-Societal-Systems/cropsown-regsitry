@@ -20,7 +20,7 @@
 -- data path: a jsonb text keeps the label before the data path and no object
 -- braces lie between them.
 UPDATE "public"."g2p_register_sections"
-SET "section_ui_schema" = regexp_replace(regexp_replace(regexp_replace(
+SET "section_ui_schema" = regexp_replace(regexp_replace(regexp_replace(regexp_replace(
     section_ui_schema::text,
     '("widget-label": )"Is plot not registered\?"([^{}]*"widget-data-path": "is_plot_not_registered")', '\1"Plot is not yet registered"\2', 'g'),
     '("widget-label": )"Method"([^{}]*"widget-data-path": "water_source_method")', '\1"Water application method"\2', 'g'),
