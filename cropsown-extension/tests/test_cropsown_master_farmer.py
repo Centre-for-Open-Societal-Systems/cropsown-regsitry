@@ -37,9 +37,10 @@ def test_overlay_makes_farmer_the_master_of_crop_sown():
             assert "master_register_id" not in _sql(path), path.name
 
 
-def test_overlay_copies_farmer_uuid_into_the_link_of_existing_records():
+def test_overlay_links_existing_records_to_their_one_active_farmer_by_farmer_id():
     overlay = META / "zz-oan" / "97t_cropsown_master_farmer.sql"
     sql = " ".join(_sql(overlay).split())
-    assert 'UPDATE "public"."g2p_register_crop_sowns" c SET link_internal_record_id = c.farmer_uuid' in sql
-    assert "f.internal_record_id = c.farmer_uuid" in sql
+    assert 'UPDATE "public"."g2p_register_crop_sowns" c SET link_internal_record_id = f.internal_record_id' in sql
+    assert "f.functional_record_id = c.farmer_id" in sql and "f.record_status = 'ACTIVE'" in sql
+    assert "= 1" in sql and "farmer_uuid" not in sql
     assert "history" not in sql and "g2p_intake_form_crop_sowns" not in sql

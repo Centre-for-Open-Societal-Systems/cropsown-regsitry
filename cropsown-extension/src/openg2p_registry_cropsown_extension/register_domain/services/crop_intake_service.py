@@ -43,6 +43,15 @@ _SESSION_ARG = 6  # index of session in *args (after submission_id)
 _SEASON_SECTIONS = {"cs_intake_season", "cs_common_intake_season"}
 
 
+ROW_REQUIRED_CODE = "CROPSOWN_INTAKE_ROW_REQUIRED"
+ROW_REQUIRED = ("The Crop Sown intake must hold exactly one crop record, so the farmer and the season cannot be "
+                "checked. Check the intake form and submit again")
+
+
+class CropIntakeRowError(Exception):
+    """A Crop Sown submission without exactly one root row: never finalised unchecked."""
+
+
 def _refuse(message):
     raise G2PRegistryException(code=G2PRegistryErrorCodes.INVALID_REQUEST.value[1], message=message)
 
@@ -84,7 +93,8 @@ class CropIntakeService(FaydaIdMixin, RequiredFieldsMixin, DirectApprovalClosed,
             submission_ctx.reset(token)
 
     async def _crop_root(self, submission_id, session):
-        """(root intake row, sections) of a Crop Sown submission, else (None, None)."""
+        """(root intake row, sections) of a Crop Sown submission; (None, None) for any other
+        register. A Crop Sown submission without exactly one root row raises CropIntakeRowError."""
         from ..models import G2PIntakeFormCropSown
         submission = await self._get_submission_or_error(submission_id, session)
         definition = await self._get_register_definition(submission.register_id, session)
@@ -93,7 +103,7 @@ class CropIntakeService(FaydaIdMixin, RequiredFieldsMixin, DirectApprovalClosed,
         root = G2PIntakeFormCropSown
         rows = (await session.execute(select(root).where(root.submission_id == submission_id))).scalars().all()
         if len(rows) != 1:
-            return None, None
+            raise CropIntakeRowError
         return rows[0], await self._get_form_sections(submission.form_id, session)
 
     @staticmethod
@@ -113,7 +123,12 @@ class CropIntakeService(FaydaIdMixin, RequiredFieldsMixin, DirectApprovalClosed,
         from openg2p_registry_core.schemas.intake_form import IntakeSubmissionValidationIssue
 
         result = await super().validate_submission_for_approval_with_session(submission_id, session)
-        row, sections = await self._crop_root(submission_id, session)
+        try:
+            row, sections = await self._crop_root(submission_id, session)
+        except CropIntakeRowError:
+            result.issues.append(IntakeSubmissionValidationIssue(code=ROW_REQUIRED_CODE, message=ROW_REQUIRED + "."))
+            result.is_valid = False
+            return result
         if row is not None:
             problems = [self._season_problem(row, sections), await farmer_problem(row)]
             for problem in problems:
@@ -127,7 +142,10 @@ class CropIntakeService(FaydaIdMixin, RequiredFieldsMixin, DirectApprovalClosed,
     async def finalize_submission_with_session(self, submission_id, session, finalized_by=None,
                                                 bearer_token=None, requester_sub=None):
         await self.ensure_form_complete(submission_id, session)
-        row, sections = await self._crop_root(submission_id, session)
+        try:
+            row, sections = await self._crop_root(submission_id, session)
+        except CropIntakeRowError:
+            _refuse(ROW_REQUIRED)
         if row is not None:
             try:
                 declared = intake_identity({key: getattr(row, key, None)

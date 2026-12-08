@@ -88,6 +88,13 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
         if await self._oan_reuse_existing_parent(register_row, session):
             # Reused an existing parent; this just-created root was retired.
             return
+        await self._link_local_farmer(register_row, session)
+
+    async def _link_local_farmer(self, crop, session) -> None:
+        """Parent link to the local Farmer with this Farmer ID, when exactly one is active."""
+        from ...farmer_reference.link import link_local_farmer
+        from ..models import G2PRegisterFarmer
+        await link_local_farmer(session, G2PRegisterFarmer, crop)
 
     async def _oan_reuse_existing_parent(self, register_row, session) -> bool:
         """Parent reuse. If an ACTIVE Crop Sown parent already exists for the same
@@ -1316,6 +1323,7 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
         if record is None:
             return
 
+        await self._link_local_farmer(record, session)
         section_mnemonic = await self._resolve_section_mnemonic(change_request, session)
         new_stage = _SECTION_LIFECYCLE_STAGE_MAP.get(section_mnemonic)
         if new_stage:
