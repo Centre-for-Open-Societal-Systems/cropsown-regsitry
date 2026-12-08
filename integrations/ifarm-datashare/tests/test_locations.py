@@ -65,6 +65,29 @@ def test_table_is_built_from_the_pack_files(tmp_path):
     assert KebeleCodes.load(path).table == {"100109888001": ("ET07011004", "ET070110")}
 
 
+def test_gen1_pack_codes_are_ifarm_codes_without_the_padding_zero(caplog):
+    # openg2p-data #97: the pack's kebeles carry Gen1's own codes, and the id map points
+    # only at ids the pack no longer has.
+    id_map = "source_id,pack_id,level,change\nkebele-ET030407888001,ET03040706,kebele,reminted\n"
+    values = json.dumps([
+        {"level_value_id": "30407888001", "level_id": "l4", "parent_level_value_id": "ET030407"},
+        {"level_value_id": "100109888001", "level_id": "l4", "parent_level_value_id": "ET070110"},
+        {"level_value_id": "01010496_pula_new", "level_id": "l4", "parent_level_value_id": "ET010104"},
+    ])
+    table = build_table(id_map, values)
+    assert sorted(table) == [("030407888001", "30407888001", "ET030407"),
+                             ("100109888001", "100109888001", "ET070110")]
+    codes = KebeleCodes({old: (code, woreda) for old, code, woreda in table})
+    event, changes = codes.translate(_event(kebele="030407888001", woreda="ET030407",
+                                            cluster_kebele="100109888001", cluster_woreda="ET070110"))
+    row = event.record["cs_sowing_details"][0]
+    assert (row["kebele"], row["cluster_kebele"]) == ("30407888001", "100109888001")
+    assert [(c.field, c.original) for c in changes] == [("kebele", "030407888001")]
+    # Already the pack code: nothing to translate, and nothing logged.
+    assert codes.translate(_event(kebele="30407888001", woreda="ET030407"))[1] == []
+    assert caplog.text == ""
+
+
 def test_image_pins_the_same_data_commit_as_db_seed():
     pins = {
         re.search(r"^ARG OPENG2P_DATA_REF=(\w+)$", (ROOT / "docker" / name / "Dockerfile").read_text(
