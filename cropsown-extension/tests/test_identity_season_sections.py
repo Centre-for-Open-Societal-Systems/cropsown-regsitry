@@ -176,9 +176,7 @@ def test_native_record_payload_keeps_established_year_and_season(
 )
 class NativeSectionTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
-        self.fixture = importlib.import_module(
-            "test_farmer_reference_native"
-        ).NativeReferenceTests()
+        self.fixture = importlib.import_module("native_db_fixture").NativeDbFixture()
         await self.fixture.asyncSetUp()
         from openg2p_fastapi_common.context import dbengine
 
