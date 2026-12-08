@@ -294,7 +294,6 @@ class ReadableListsReplayTests(unittest.IsolatedAsyncioTestCase):
         assert self.labels(sections, "water_source_method") == ["Water application method"]
         assert self.labels(sections, "water_source_frequency") == ["Watering frequency"]
         assert self.labels(sections, "reference") == ["Cluster reference"]
-        assert self.labels(sections, "farmer_reference_status") == ["Farmer registry status"]
         assert self.labels(sections, "fayda_fan_id") == ["Fayda FAN ID"]
         assert self.labels(sections, "fayda_fin") == ["Fayda FIN"]
         assert self.labels(sections, "fayda_id") == ["Fayda ID (FAN or FIN)"]

@@ -174,7 +174,6 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
                 validation_error("; ".join(problems))
         section_id = kwargs.get("section_id")
         for record in records:
-            record.pop("farmer_reference_status", None)
             sec_id = section_id or record.get("section_id") or record.get("_section_id")
 
             if "latitude" in record and record["latitude"] is not None:
