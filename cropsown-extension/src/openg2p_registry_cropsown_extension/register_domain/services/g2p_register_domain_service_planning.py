@@ -64,6 +64,8 @@ class G2PRegisterDomainServicePlanning(G2PRegisterDomainService):
                     validation_error(
                         f"Season '{season}' in Crop planning details does not match the Production season '{prod_season}' specified in Farmer identity."
                     )
+            from .domain_validation_utils import validate_water_source_for_season
+            validate_water_source_for_season(record, prod_season)
 
 
             compute_season_parts(record)
@@ -73,6 +75,12 @@ class G2PRegisterDomainServicePlanning(G2PRegisterDomainService):
             self._validate_planned_date(record)
         self._validate_cumulative_planned_area(active_records)
         self._validate_no_duplicate_commodity_season(active_records)
+        # One Land ID, one location: within these rows, then against the intake's other
+        # sections and the farmer's registered crop records.
+        from .land_location import section_check, validate_rows_one_location
+        validate_rows_one_location(active_records)
+        from .domain_validation_utils import run_previous_section_validation
+        await run_previous_section_validation(section_check("plannings"), active_records, session)
 
     def _validate_planned_area(self, record: dict) -> None:
         planned_area = as_float(record.get("planned_area"))

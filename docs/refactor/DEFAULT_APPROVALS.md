@@ -27,8 +27,6 @@ New `.default` policy keys isolate these definitions from old geographic policy
 versions. Only the extension-owned future-request bindings are reset, retaining
 their IDs. Existing policies, stages, tasks, decisions, assignments and IAM/DP
 grants are neither edited nor deleted. Existing open tasks retain their policy.
-The former geographic seed/administration examples are retained under
-`configuration/deferred-geographic/` and are not included in the seed image.
 
 Farmer itself already inherits the native two-stage defaults. No upstream
 OpenG2P source or chart dependency was changed. Chart/seed promotion gates are
@@ -36,12 +34,39 @@ separate and remain closed; this source change does not claim a live reset.
 
 Restored databases also contain competing legacy bindings. The native resolver
 uses a single result per scope, so these must be reconciled during the reset.
-The registered extension migration creates `g2p_approval_binding_archive`.
-Seeding snapshots original configurations before edits, resets future routing,
-and retains the canonical binding ID for duplicate scopes. Retired metadata IDs
-and complete row values remain in the archive for restoration through native
-administration. Existing AWE policy/task rows are unchanged. No geographic IAM
+Seeding resets future routing and retains the canonical binding ID for duplicate scopes. (The
+`g2p_approval_binding_archive` snapshot table was removed with the Farmer-reference tables.) Existing AWE policy/task rows are unchanged. No geographic IAM
 or data-policy assignment is removed.
+
+## Staff portal roles approve
+
+A role on the staff portal client grants nothing in the approval workflow engine by
+itself. AWE gives a stage's tasks only to the users its approver rules resolve, and
+the staff portal shows **Approve** and **Reject** only on a task assigned to the
+signed-in user. With only the named-officer rules above, a user given Data
+Supervisor (or Intake Validator, or Data Validator) on
+`cropsown-registry-staff-portal` was never assigned a task and saw no buttons.
+
+`awe_meta_data/70_staff_role_approvers.sql` adds AWE `role` rules
+(`{"role": "<role>", "client": "cropsown-registry-staff-portal"}`) following the
+OpenG2P registry roles: the validator verifies, the Data Supervisor approves the
+verified record.
+
+| Policy | Stage 1 | Stage 2 |
+| --- | --- | --- |
+| `registry.change_request.cropsown.default` | Data Validator | Data Supervisor |
+| `registry.change_request.cropsown-farmer.default` (and `.verified-update-skips-review`) | Data Validator | Data Supervisor |
+| `registry.intake_form.cropsown.default` | Intake Validator | Data Supervisor |
+
+AWE looks up the role's holders through Keycloak when the stage starts, with its
+`awe-admin-resolver` service account (the OpenG2P AWE chart grants it `view-users`
+and `view-clients`). The named officer and `admin` rules stay, and a stage still
+completes on one decision. Giving a person the role is therefore enough: no seed
+or AWE change is needed per user. Tasks already open keep the approvers they were
+given when their stage started; a role granted later applies to stages that start
+after it. A user who holds only Data Supervisor sees the buttons once stage 1 is
+decided; a user who also holds the stage 1 role can decide both stages
+(`forbid_repeat_approvers` is `false`).
 
 ## No approval outside a task
 
@@ -99,8 +124,8 @@ registry.change_request.<registry>-farmer.verified-update-skips-review
 ```
 
 (`<registry>` is `cropsown` or `livestock`) and seed. The other policy is seeded by
-`awe_meta_data/60_verified_update_skips_review.sql` and is inert until a binding
-names it. It has the same two stages and approvers; each stage carries
+`awe_meta_data/60_verified_update_skips_review.sql` (removed; the policy is no longer seeded) and was inert until a binding
+named it. It has the same two stages and approvers; each stage carries
 
 ```json
 {"and": [{"==": [{"var": "change_type"}, "UPDATE"]}, {"==": [{"var": "source"}, "farmer-registry"]}]}

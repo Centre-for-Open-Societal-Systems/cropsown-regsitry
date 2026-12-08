@@ -1,33 +1,28 @@
-"""Signed, consent-enforced DCI lookup. Notifications are never profile inputs.
+"""Signed, consent-enforced DCI lookup of one Farmer in the Farmer Registry.
 
-The record mapping is server configuration, not an API request parameter. A
-source template that omits provenance or the declared identity fails closed.
-FIN12 and FAN16 are separate alternatives and are never converted.
+POST /dci/registry/sync/search. A Farmer ID is looked up by an idtype-value query
+of type FID; a Fayda ID entered with it is only checked against the signed answer.
+A lookup by Fayda ID alone (resolve.py) uses an expression query. The response
+must be signed by the pinned source key and echo the request.
 """
 from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
-import base64
-import binascii
-from hashlib import sha256
 import json
-import re
-from urllib.parse import urlsplit
 from uuid import uuid4
+
+from urllib.parse import urlsplit
 
 import httpx
 import jwt
 from jwt.utils import base64url_encode
 
-from .profile import (FarmerReferenceError, PHOTO_FIELD, intake_identity, local_profile,
-                      matches_declared_identity, normalize_farmer_id, normalize_fin, normalize_uid)
+from .profile import (FarmerReferenceError, intake_identity, matches_declared_identity,
+                      normalize_farmer_id, normalize_fin, normalize_uid)
 
-# A signed response with the farmer's photo (2 MB at most, base64) still fits.
-MAX_RESPONSE_BYTES = 4 * 1024 * 1024
-MAX_PHOTO_BYTES = 2 * 1024 * 1024
-PHOTO_TYPES = {"image/jpeg": b"\xff\xd8\xff", "image/png": b"\x89PNG\r\n\x1a\n", "image/webp": b"RIFF"}
+MAX_RESPONSE_BYTES = 1024 * 1024
 
 
 def canonical(value: object) -> bytes:
@@ -43,46 +38,15 @@ def detached_sign(value: bytes, key: str, algorithm: str, kid: str) -> str:
 
 @dataclass(frozen=True)
 class RecordContract:
+    """Where the Farmer Registry's record carries what the link needs."""
     source_id: str = "internal_record_id"
     farmer_id: str = "functional_record_id"
     uid: str = "foundational_id"
+    fin: str = "foundational_id"
     approved_at: str = "last_approved_at"
     status: str = "record_status"
-    source_query_field: str = "internal_record_id"
-    # Only fields in the receiving profile allowlist can be selected.
-    profile_paths: Mapping[str, str] = field(default_factory=dict)
-    fin: str = "foundational_id"
     uid_query_field: str = "foundational_id"
     fin_query_field: str = "foundational_id"
-    # Where the record carries the farmer's photo ({content_type, sha256,
-    # data}); None when the source does not share it.
-    photo: str | None = None
-
-
-@dataclass(frozen=True)
-class FarmerPhoto:
-    content_type: str
-    sha256: str
-    data: bytes = field(repr=False)
-
-
-def verified_photo(value: object) -> FarmerPhoto | None:
-    """The source's photo, checked against its own hash and type; None is no photo."""
-    if value is None:
-        return None
-    try:
-        if (not isinstance(value, Mapping) or set(value) != {"content_type", "sha256", "data"} or
-                value["content_type"] not in PHOTO_TYPES or not isinstance(value["data"], str) or
-                not isinstance(value["sha256"], str) or not re.fullmatch(r"[0-9a-f]{64}", value["sha256"]) or
-                len(value["data"]) > (MAX_PHOTO_BYTES * 4) // 3 + 4):
-            raise ValueError
-        data = base64.b64decode(value["data"], validate=True)
-    except (ValueError, binascii.Error):
-        raise FarmerReferenceError("FARMER_REFERENCE_INVALID_PHOTO") from None
-    if (not data or len(data) > MAX_PHOTO_BYTES or sha256(data).hexdigest() != value["sha256"] or
-            not data.startswith(PHOTO_TYPES[value["content_type"]])):
-        raise FarmerReferenceError("FARMER_REFERENCE_INVALID_PHOTO")
-    return FarmerPhoto(value["content_type"], value["sha256"], data)
 
 
 @dataclass(frozen=True)
@@ -125,14 +89,11 @@ class LookupConfig:
 
 @dataclass(frozen=True)
 class VerifiedFarmer:
+    """The Farmer Registry's signed answer: the person's IDs, nothing else."""
     source_system: str
     source_record_id: str
-    source_version: int
-    profile: Mapping
+    identity: Mapping
     fetched_at: datetime
-    response_digest: str
-    # The photo's bytes; the profile carries only its SHA-256.
-    photo: FarmerPhoto | None = None
 
 
 def _at(record: Mapping, path: str):
@@ -155,24 +116,34 @@ def _timestamp(value) -> datetime:
 
 
 class FarmerLookup:
-    def __init__(self, config: LookupConfig, contract: RecordContract):
-        self.config, self.contract = config, contract
+    def __init__(self, config: LookupConfig, contract: RecordContract | None = None):
+        self.config, self.contract = config, contract or RecordContract()
 
-    def build_request(self, farmer_id: str | None, uid: str | None = None, *, fin: str | None = None, now: datetime | None = None,
-                      source_record_id: str | None = None) -> dict:
+    def build_request(self, farmer_id: str | None, uid: str | None = None, *, fin: str | None = None,
+                      now: datetime | None = None) -> dict:
         declared = intake_identity({"farmer_id": farmer_id, "fayda_fan_id": uid, "fayda_fin": fin})
-        identifier_field = "fayda_fan_id" if declared.get("fayda_fan_id") else "fayda_fin"
-        identifier = declared[identifier_field]
         cfg = self.config
         now = now or datetime.now(timezone.utc)
         timestamp = now.isoformat()
+        if declared.get("farmer_id"):
+            subject_type, subject = "farmer_id", declared["farmer_id"]
+            query_type = "idtype-value"
+            query = {"type": "FID", "value": subject}
+        else:
+            # Fayda ID alone (resolving a Farmer ID): an expression on the Fayda ID.
+            field_name = "fayda_fan_id" if declared.get("fayda_fan_id") else "fayda_fin"
+            subject_type, subject = field_name, declared[field_name]
+            query_field = self.contract.uid_query_field if field_name == "fayda_fan_id" else self.contract.fin_query_field
+            query_type = "expression"
+            query = {"type": "expression", "value": {"expression": {"query": {
+                query_field: {"$eq": subject}, self.contract.status: {"$eq": "ACTIVE"}}}}}
         consent = {
             "@context": "https://openg2p.org/contexts/consent_object.jsonld",
             "@type": "ConsentObject", "jti": uuid4().hex, "aud": cfg.consent_audience,
             "data_controller": cfg.consent_controller, "data_scopes": list(cfg.consent_scopes),
             "fetch_type": "oneshot", "issued_at": timestamp,
-            "purpose": {"code": cfg.consent_purpose, "text": "Farmer reference approval"},
-            "subject_id": {"type": identifier_field, "value": identifier},
+            "purpose": {"code": cfg.consent_purpose, "text": "Farmer reference check"},
+            "subject_id": {"type": subject_type, "value": subject},
             "validity": {"valid_from": timestamp, "valid_until": (now + timedelta(minutes=5)).isoformat()},
         }
         consent_jws = jwt.api_jws.PyJWS().encode(canonical(consent), cfg.signing_key,
@@ -183,39 +154,14 @@ class FarmerLookup:
         message = {"transaction_id": uuid4().hex, "search_request": [{"reference_id": uuid4().hex,
             "timestamp": timestamp, "locale": "eng", "search_criteria": {
                 "version": "1.0.0", "reg_type": "Farmer", "reg_record_type": "Farmer",
-                "query_type": "expression", "query": {"type": "expression", "value": {
-                    "expression": {"query": {"functional_record_id": {"$eq": farmer_id},
-                    "foundational_id": {"$eq": uid}, "record_status": {"$eq": "ACTIVE"}}}}},
+                "query_type": query_type, "query": query,
                 "authorize": {"consent_jws": consent_jws}}}]}
-        query = message["search_request"][0]["search_criteria"]["query"]["value"]["expression"]["query"]
-        query.pop("foundational_id")
-        if not declared.get("farmer_id"):
-            query.pop("functional_record_id")
-        else:
-            query["functional_record_id"] = {"$eq": declared["farmer_id"]}
-        if source_record_id:
-            # Same immutable source person; approval may have rotated its ID.
-            query[self.contract.source_query_field] = {"$eq": source_record_id}
-        else:
-            field = self.contract.uid_query_field if identifier_field == "fayda_fan_id" else self.contract.fin_query_field
-            query[field] = {"$eq": identifier}
         return {"signature": detached_sign(canonical({"header": header, "message": message}),
                     cfg.signing_key, cfg.algorithm, cfg.signing_kid), "header": header, "message": message}
 
     async def lookup(self, farmer_id: str | None, uid: str | None = None, *, fin: str | None = None) -> VerifiedFarmer:
         declared = intake_identity({"farmer_id": farmer_id, "fayda_fan_id": uid, "fayda_fin": fin})
         request = self.build_request(declared.get("farmer_id"), declared.get("fayda_fan_id"), fin=declared.get("fayda_fin"))
-        return await self._send(request, declared.get("farmer_id"), declared.get("fayda_fan_id"), fin=declared.get("fayda_fin"))
-
-    async def lookup_current(self, farmer_id: str, approved_uid: str, source_record_id: str) -> VerifiedFarmer:
-        if not source_record_id:
-            raise FarmerReferenceError("FARMER_REFERENCE_SOURCE_ID_REQUIRED")
-        use_fin = isinstance(approved_uid, str) and len(approved_uid) == 12
-        uid, fin = (None, approved_uid) if use_fin else (approved_uid, None)
-        request = self.build_request(farmer_id, uid, fin=fin, source_record_id=source_record_id)
-        return await self._send(request, farmer_id, uid, fin=fin, source_record_id=source_record_id)
-
-    async def _send(self, request, farmer_id, uid, *, fin=None, source_record_id=None):
         try:
             # Redirects may leak signed identity/consent to another endpoint.
             async with httpx.AsyncClient(timeout=self.config.timeout_seconds, follow_redirects=False) as client:
@@ -229,10 +175,11 @@ class FarmerLookup:
             body = json.loads(raw)
         except (httpx.HTTPError, ValueError):
             raise FarmerReferenceError("FARMER_REFERENCE_LOOKUP_UNAVAILABLE") from None
-        return self.verify_response(body, request, farmer_id, uid, fin=fin, expected_source_record_id=source_record_id)
+        return self.verify_response(body, request, declared.get("farmer_id"), declared.get("fayda_fan_id"),
+                                    fin=declared.get("fayda_fin"))
 
-    def verify_response(self, body: object, request: dict, farmer_id: str, uid: str,
-                        *, fin: str | None = None, now: datetime | None = None, expected_source_record_id: str | None = None) -> VerifiedFarmer:
+    def verify_response(self, body: object, request: dict, farmer_id: str | None, uid: str | None,
+                        *, fin: str | None = None, now: datetime | None = None) -> VerifiedFarmer:
         now = now or datetime.now(timezone.utc)
         cfg, contract = self.config, self.contract
         try:
@@ -290,47 +237,19 @@ class FarmerLookup:
             raise FarmerReferenceError("FARMER_REFERENCE_RESPONSE_REJECTED") from None
         declared = intake_identity({"farmer_id": farmer_id, "fayda_fan_id": uid, "fayda_fin": fin})
         actual = {"farmer_id": normalize_farmer_id(_at(record, contract.farmer_id))}
-        # Collect both source identifiers when supplied, so the profile does not
-        # change merely because the caller chose FIN rather than FAN as its query.
+        # Both Fayda IDs are collected when the record has them; a declared one must be there.
         for local_field, path, normalizer in (("fayda_fan_id", contract.uid, normalize_uid),
                                                ("fayda_fin", contract.fin, normalize_fin)):
             try:
-                value = _at(record, path)
-                actual[local_field] = normalizer(value)
+                actual[local_field] = normalizer(_at(record, path))
             except FarmerReferenceError:
                 if declared.get(local_field):
                     raise
-        if (declared.get("farmer_id") and actual["farmer_id"] != declared["farmer_id"]) or (
-                not expected_source_record_id and not matches_declared_identity(declared, actual)):
+        if not matches_declared_identity(declared, actual):
             raise FarmerReferenceError("FARMER_REFERENCE_IDENTITY_MISMATCH")
         source_id = _at(record, contract.source_id)
-        if expected_source_record_id and source_id != expected_source_record_id:
-            raise FarmerReferenceError("FARMER_REFERENCE_SOURCE_ID_MISMATCH")
         approved_at = _timestamp(_at(record, contract.approved_at))
         if (not isinstance(source_id, str) or not source_id.strip() or len(source_id) > 200 or
                 _at(record, contract.status) != "ACTIVE" or approved_at > now + timedelta(seconds=cfg.clock_skew_seconds)):
             raise FarmerReferenceError("FARMER_REFERENCE_SOURCE_NOT_APPROVED")
-        source_profile = {name: _at(record, path) for name, path in contract.profile_paths.items()
-                          if _has_path(record, path)}
-        # Identity fields cannot be redirected through optional profile mappings.
-        source_profile["farmer_id"] = actual["farmer_id"]
-        if "fayda_fan_id" in actual:
-            source_profile["approved_uid"] = actual["fayda_fan_id"]
-        if "fayda_fin" in actual:
-            source_profile["approved_fin"] = actual["fayda_fin"]
-        profile = local_profile(source_profile)
-        photo = None
-        if contract.photo and _has_path(record, contract.photo):
-            # Present: a photo or an explicit "no photo". Absent: not shared.
-            photo = verified_photo(_at(record, contract.photo))
-            profile[PHOTO_FIELD] = photo.sha256 if photo else None
-        return VerifiedFarmer(cfg.source_id, source_id, int(approved_at.timestamp() * 1_000_000),
-                              profile, now, sha256(signed).hexdigest(), photo)
-
-
-def _has_path(record: Mapping, path: str) -> bool:
-    try:
-        _at(record, path)
-        return True
-    except FarmerReferenceError:
-        return False
+        return VerifiedFarmer(cfg.source_id, source_id, actual, now)

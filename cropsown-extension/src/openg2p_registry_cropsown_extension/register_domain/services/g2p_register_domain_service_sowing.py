@@ -2,6 +2,7 @@ import logging
 from datetime import date
 
 from openg2p_registry_core.services import G2PRegisterDomainService
+from .calendar_utils import ethiopian_date_text
 
 from .domain_validation_utils import as_float, parse_date, validation_error, get_attribute_variants
 
@@ -80,6 +81,16 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
                 if isinstance(record.get(key), (int, float)) and not isinstance(record.get(key), bool):
                     record[key] = str(record[key])
         self._validate_no_duplicate_commodity_season(active_records)
+        # The crops sown on one Land ID together: not more than its Total land area.
+        from .domain_validation_utils import run_rows_cross_validation
+        from .cropsown_intake_validation_service import validate_area_sown_per_land
+        await run_rows_cross_validation(validate_area_sown_per_land, active_records, session)
+        # One Land ID, one location: within these rows, then against the intake's other
+        # sections and the farmer's registered crop records.
+        from .land_location import section_check, validate_rows_one_location
+        validate_rows_one_location(active_records)
+        from .domain_validation_utils import run_previous_section_validation
+        await run_previous_section_validation(section_check("sowings"), active_records, session)
         # Cross-section (on Next): Sowing date >= matching Cultivation / Cultivation Cluster date.
         from .domain_validation_utils import run_previous_section_validation
         from .cropsown_intake_validation_service import validate_sowing_against_cultivation
@@ -368,8 +379,8 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
 
         if sowing_date and prior_date and sowing_date < prior_date:
             validation_error(
-                f"Sowing date ({sowing_date.strftime('%Y-%m-%d')}) cannot be earlier than "
-                f"{prior_stage or 'Cultivation date'} ({prior_date.strftime('%Y-%m-%d')})."
+                f"Sowing date ({ethiopian_date_text(sowing_date)}) cannot be earlier than "
+                f"{prior_stage or 'Cultivation date'} ({ethiopian_date_text(prior_date)})."
             )
 
     async def _validate_date_in_season_enhanced(self, record: dict, field: str, session) -> None:
@@ -385,11 +396,11 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
 
         if start_gc and value < start_gc:
             validation_error(
-                f"Sowing date ({value.strftime('%Y-%m-%d')}) is before Season start date ({start_gc.strftime('%Y-%m-%d')})."
+                f"Sowing date ({ethiopian_date_text(value)}) is before Season start date ({ethiopian_date_text(start_gc)})."
             )
         if end_gc and value > end_gc:
             validation_error(
-                f"Sowing date ({value.strftime('%Y-%m-%d')}) is after Season end date ({end_gc.strftime('%Y-%m-%d')})."
+                f"Sowing date ({ethiopian_date_text(value)}) is after Season end date ({ethiopian_date_text(end_gc)})."
             )
 
     async def _resolve_season_bounds(self, record: dict, session) -> tuple[date | None, date | None]:

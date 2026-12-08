@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from datetime import date, datetime
 
 from openg2p_registry_core.errors import G2PRegistryErrorCodes, G2PRegistryException
@@ -8,6 +9,30 @@ def validation_error(message: str) -> None:
         code=G2PRegistryErrorCodes.REQUEST_VALIDATION_ERROR.value[1],
         message=message,
     )
+
+
+@asynccontextmanager
+async def intake_session():
+    """A session for a cross-section check that the platform called without one.
+
+    During an intake section save it is the save's own session (CropIntakeService), inside
+    a savepoint so a failed read cannot spoil the save: the check then sees what the same
+    transaction already wrote, as ODK ingestion needs (it saves the Farmer identity and all
+    sections of a submission before committing). Otherwise a session of its own."""
+    try:
+        from .crop_intake_service import session_ctx
+
+        shared = session_ctx.get()
+    except Exception:
+        shared = None
+    if shared is not None:
+        async with shared.begin_nested():
+            yield shared
+        return
+    from openg2p_fastapi_common.context import get_async_session_maker
+
+    async with get_async_session_maker()() as own_session:
+        yield own_session
 
 
 def parse_date(value) -> date | None:
@@ -90,6 +115,24 @@ def validate_date_in_window(record: dict, field: str, label: str) -> None:
     start, end = parse_date(record.get("start_gc")), parse_date(record.get("end_gc"))
     if value and ((start and value < start) or (end and value > end)):
         validation_error(f"{label} must be between Start date and End date.")
+
+
+# Irrigation (dry season) is farmed without rain, so Rainfed is not a water source for it
+# (Master Data lists CROP_SEASON and WATER_SOURCE).
+DRY_SEASON = "SEASON_IRRIGATION"
+RAINFED = ("WS_RAINFED", "RAINFED")
+
+
+def validate_water_source_for_season(record: dict, prod_season=None) -> None:
+    """Water source Rainfed is refused when the row's Season, else the Production season,
+    is Irrigation (dry season)."""
+    season = str(record.get("season") or prod_season or "").replace("CROP_SEASON_", "").strip().upper()
+    water = str(record.get("water_source") or "").strip().upper()
+    if season == DRY_SEASON and water in RAINFED:
+        validation_error(
+            "Water source cannot be Rainfed when the Season is Irrigation (dry season). "
+            "Choose the irrigation water source."
+        )
 
 
 def validate_not_more_than(record: dict, field: str, limit_field: str, message: str) -> None:
@@ -198,9 +241,7 @@ async def resolve_production_season(record: dict, session) -> str | None:
             if ctx_submission:
                 enriched = {**record, "submission_id": ctx_submission}
         try:
-            from openg2p_fastapi_common.context import get_async_session_maker
-
-            async with get_async_session_maker()() as own_session:
+            async with intake_session() as own_session:
                 return await resolve_production_season(enriched, own_session)
         except Exception:
             return None
@@ -332,14 +373,42 @@ async def run_previous_section_validation(validator, records: list[dict], sessio
         if session is not None:
             await validator(session, rows, submission_id)
         else:
-            from openg2p_fastapi_common.context import get_async_session_maker
-
-            async with get_async_session_maker()() as own_session:
+            async with intake_session() as own_session:
                 await validator(own_session, rows, submission_id)
     except G2PRegistryException:
         raise
     except Exception:
         return
+
+
+async def run_rows_cross_validation(check, records: list[dict], session) -> None:
+    """run_record_cross_validation for a check over all of a section's rows (signature
+    ``check(records, session)``): rows without a submission_id get the intake-save one, and
+    the check reads through intake_session() when the platform supplies no session (when no
+    session can be had, it runs without one). Validation errors propagate; infrastructure
+    errors are swallowed."""
+    rows = [r for r in (records or []) if isinstance(r, dict)]
+    if session is not None:
+        await check(rows, session)
+        return
+    try:
+        from .crop_intake_service import submission_ctx
+
+        sid = submission_ctx.get()
+    except Exception:
+        sid = None
+    if sid:
+        rows = [r if r.get("submission_id") else {**r, "submission_id": sid} for r in rows]
+    started = False
+    try:
+        async with intake_session() as own_session:
+            started = True
+            await check(rows, own_session)
+    except G2PRegistryException:
+        raise
+    except Exception:
+        if not started:
+            await check(rows, None)
 
 
 async def run_record_cross_validation(check, record: dict, session) -> None:
@@ -364,9 +433,7 @@ async def run_record_cross_validation(check, record: dict, session) -> None:
         if sid:
             enriched = {**record, "submission_id": sid}
     try:
-        from openg2p_fastapi_common.context import get_async_session_maker
-
-        async with get_async_session_maker()() as own_session:
+        async with intake_session() as own_session:
             await check(enriched, own_session)
     except G2PRegistryException:
         raise

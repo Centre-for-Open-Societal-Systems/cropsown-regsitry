@@ -76,7 +76,14 @@ def check_identity(survey, form_id):
     assert [r["name"] for r in asked] == ["farmer_id", "fayda_id_entered"], form_id
     assert all(r["required"] == "yes" for r in asked), form_id
     farmer, fayda = asked
-    assert farmer["constraint"] == "regex(., '^FR-[0-9]{12}$')"
+    constraint = re.fullmatch(r"regex\(\., '([^']+)'\)", farmer["constraint"])
+    assert constraint, form_id
+    valid_farmer_id = re.compile(constraint.group(1)).fullmatch
+    for length in (10, 12):
+        assert valid_farmer_id("FR-" + "1" * length), form_id
+    for bad in ("FR-" + "1" * 9, "FR-" + "1" * 11, "FR-" + "1" * 13,
+                "FR-" + "\uff11" * 10, "fr-" + "1" * 10, "1" * 10):
+        assert not valid_farmer_id(bad), (form_id, bad)
     assert fayda["constraint"] == "regex(translate(., ' ', ''), '^([0-9]{12}|[0-9]{16})$')"
     calculates = [r for r in inside if r["type"] == "calculate"]
     # the transform reads fayda_id: the typed value without its spaces
@@ -212,7 +219,7 @@ def test_the_questions_read_as_on_the_web_form(pack, tmp_path):
         assert [(r["name"], r["label"]) for r in choices if r["list_name"] == "yes_no"] == [("yes", "Yes"), ("no", "No")]
     survey = sheet(openpyxl.load_workbook(tmp_path / "forms" / "crop_sown_registry_sown.xlsx"), "survey")
     assert [r["label"] for r in survey if r["name"] == "security_level"] == ["Severity level"]
-    assert [r["type"] for r in survey if r["name"] == "disease_type"] == ["select_one disease_type"]  # CROP_DISEASE
+    assert [r["type"] for r in survey if r["name"] == "disease_type"] == ["select_multiple disease_type"]  # CROP_DISEASE, several allowed
 
 
 def test_committed_forms_offer_the_pack_lists():

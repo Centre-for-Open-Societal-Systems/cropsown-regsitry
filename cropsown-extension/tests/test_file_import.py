@@ -263,18 +263,18 @@ def test_minimal_rows_render_what_the_odk_template_renders_for_the_same_intake()
     season = {'crop_year': '2026', 'production_season': 'SEASON_MEHER'}
     cases = {
         'planning': {'address': {'region_display_id': 'ET04', 'kebele_display_id': 'ET040404888003'},
-                     'planning': [{'land_info_id': 'L1', 'crop_details': {'crop_name_id': 'CROP_TEFF'}}]},
-        'cultivation': {'cult_land_prep': [{'land_info_id': 'L1', 'crop_details': {'crop_name_id': 'CROP_TEFF'}}]},
+                     'planning': [{'land_info_id': 'L1', 'crop_details': {'crop_name_id': 'teff'}}]},
+        'cultivation': {'cult_land_prep': [{'land_info_id': 'L1', 'crop_details': {'crop_name_id': 'teff'}}]},
         'sowing': {'sowing_details': [{'land_info_id': 'L1', 'independant_details': {
-            'crop_name_id': 'CROP_TEFF', 'area_sown': 1.5, 'sowing_date_gc': '2026-06-01'}}]},
+            'crop_name_id': 'teff', 'area_sown': 1.5, 'sowing_date_gc': '2026-06-01'}}]},
         'harvesting': {'harvesting': {'land_info_id': 'L1', 'cluster_status_ids': 'independent', 'independant_details': {
-            'crop_name_id': 'CROP_TEFF', 'harvest_date': '2026-10-01', 'qty_harvested': 3}}},
+            'crop_name_id': 'teff', 'harvest_date': '2026-10-01', 'qty_harvested': 3}}},
     }
     rows = {
-        'planning': {'land_id': 'L1', 'commodity': 'CROP_TEFF', 'region': 'ET04', 'kebele': 'ET040404888003'},
-        'cultivation': {'land_id': 'L1', 'commodity': 'CROP_TEFF'},
-        'sowing': {'land_id': 'L1', 'commodity': 'CROP_TEFF', 'area_sown': '1.5', 'sowing_date': '2026-06-01'},
-        'harvesting': {'land_id': 'L1', 'commodity': 'CROP_TEFF', 'harvest_date': '2026-10-01', 'qty_harvested': '3',
+        'planning': {'land_id': 'L1', 'commodity': 'teff', 'region': 'ET04', 'kebele': 'ET040404888003'},
+        'cultivation': {'land_id': 'L1', 'commodity': 'teff'},
+        'sowing': {'land_id': 'L1', 'commodity': 'teff', 'area_sown': '1.5', 'sowing_date': '2026-06-01'},
+        'harvesting': {'land_id': 'L1', 'commodity': 'teff', 'harvest_date': '2026-10-01', 'qty_harvested': '3',
                        'cluster_status': 'INDEPENDENT'},
     }
     for form, case in cases.items():
@@ -320,6 +320,12 @@ def test_cultivation_land_prep_methods_and_fin_identity():
         'LPM_OXEN,LPM_MANUAL'
     assert result['crop_farmer_lookup'][0]['fayda_fin'] == '123456789012'
     assert result['crop_farmer_lookup'][0]['fayda_fan_id'] is None
+
+
+def test_infestation_disease_type_takes_several_codes():
+    result = render('sowing', {**BASE, 'land_id': 'L1', 'area_sown': '1', 'commodity': 'maize', 'sowing_date': '2025-06-01',
+                               'infestation_1_land_id': 'L1', 'infestation_1_disease_type': 'rust; wilt'})
+    assert result['cs_infestation_details'][0]['disease_type'] == ['rust', 'wilt']
 
 
 def test_sowing_and_harvest_cluster_status_are_lists_and_headers_ignore_case():
@@ -517,3 +523,20 @@ def test_a_sowing_row_carries_its_infestations():
 def test_a_child_value_the_register_cannot_take_fails_the_row_naming_the_column(form, change, message):
     with pytest.raises(UndefinedError, match=message):
         render(form, {**BASE, 'land_id': 'L1', 'commodity': 'CROP_TEFF', **change})
+
+
+@pytest.mark.parametrize('form', sorted(FORMS))
+@pytest.mark.parametrize('farmer_id', ['FR-0123456789', 'FR-012345678901', 'fr-0123456789'])
+def test_file_import_takes_a_ten_or_twelve_digit_farmer_id(form, farmer_id):
+    extra = {'sowing': {'area_sown': '1', 'sowing_date': '2026-06-01'},
+             'harvesting': {'harvest_date': '2026-06-01', 'qty_harvested': '1'}}.get(form, {})
+    row = render(form, {**BASE, 'farmer_id': farmer_id, 'land_id': 'L1', 'commodity': 'CROP_TEFF', **extra})
+    assert row['crop_farmer_lookup'][0]['farmer_id'] == farmer_id.upper()
+
+
+@pytest.mark.parametrize('form', sorted(FORMS))
+@pytest.mark.parametrize('farmer_id', ['FR-', 'FR-123456789', 'FR-12345678901', 'FR-1234567890123', 'FR-12345A7890', '1234567890',
+                                       'FR-' + '١' * 10, 'FR-' + '١' * 12, 'FR-' + '１' * 10])
+def test_file_import_rejects_other_farmer_id_lengths(form, farmer_id):
+    with pytest.raises(UndefinedError, match='column farmer_id must be FR- followed by 10 or 12 digits'):
+        render(form, {**BASE, 'farmer_id': farmer_id, 'land_id': 'L1', 'commodity': 'CROP_TEFF'})

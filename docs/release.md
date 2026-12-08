@@ -22,6 +22,9 @@ it packages.
 
 ## Release flow
 
+Opening the `develop` to `staging` pull request bumps the repository version on `develop` when both branches
+still have the same one. See [promotion version](../ci/release/README.md).
+
 1. **Merge to `develop`.** The build validates, publishes the images and deploys them to New Dev. It then publishes
    the packaged chart to oan-helm `repository/develop/`, where oan-helm's workflow updates the index, changelog and
    rollback history.
@@ -48,7 +51,7 @@ The script does not move the other copies of the version, so move them by hand w
 - the test image, `ci/refactor/profile-tests.Dockerfile`;
 - the platform images `ci/pipelines/dev.groovy` runs directly (the port check and the chart prefetch);
 - the refactor checks and probes in `ci/refactor/` (`check_port.py`, `metadata_probe.py`,
-  `notification_pipeline_probe.py`, `rehearse_metadata.py`, `verify_onboarding.py`).
+  `rehearse_metadata.py`).
 
 `grep -rn 'rc\.[0-9]' Jenkinsfile ci/pipelines ci/refactor docker` lists them. No test checks these copies yet.
 

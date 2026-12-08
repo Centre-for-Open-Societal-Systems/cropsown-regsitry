@@ -8,6 +8,13 @@ the git log and the pull requests.
 
 ### Added
 
+- An infestation row can name several diseases: Disease type is a list of CROP_DISEASE codes (a jsonb column, a multi-select on the
+  form, a select_multiple question on the Sowing ODK form, semicolon separated in file import). Existing text columns are
+  converted by `native_schema_compat.sql`.
+- Staff portal roles approve through the workflow engine: Data Validator (change requests) or Intake Validator
+  (intake) at stage 1 and Data Supervisor at stage 2, as AWE role rules on the staff portal client
+  (`awe_meta_data/70_staff_role_approvers.sql`). Before, only the named officers and `admin` were ever assigned an
+  approval task, so a Data Supervisor saw no Approve or Reject buttons.
 - `ci/validate.sh` runs every test in `test/`, and GitHub runs the staff UI widget tests on Node 22 (#318).
 - Guard tests for contracts between files that nothing checks at runtime (#319):
   - base model columns match the platform pin, and the models match the register definitions;
@@ -26,6 +33,20 @@ the git log and the pull requests.
 - Sowing date and Date of observation may be future dates (#317).
 - ODK forms 2026.11.20.2: land area row checks, Crop Year required in all four forms, and text answers that keep
   a new line, quote or backslash from breaking ingestion (#317).
+- A change request on the Crop record's status section changes only the status and its reason (other values it
+  carries must be the record's current ones). Closing a record runs none of the whole-record data checks, so its
+  final approval no longer fails and leaves it Pending with the record Active. Reopening a record is refused while
+  the farmer has another active record for the crop year or the linked Farmer is not active.
+- A farmer deactivated (or reactivated) in the Farmer Registry gets a change request here that sets the Farmer's
+  status, approved through the Farmer register's approval policy; the Crop records that name the farmer then say
+  "Farmer inactive in the Farmer Registry".
+
+### Fixed
+
+- A field's validation message shows its sentence in the registry's language instead of its key: a wrong Farmer
+  ID said `validation_farmer_id`, an early date `validation_sowing_date_min`. The pinned widget package shows a
+  schema's `patternMessage` / `minDateMessage` as it is, so the staff UI override translates `validation_*` keys in
+  every widget error (`ui/staff-ui/overrides/src/oan/validationMessages.ts`). Platform code is unchanged.
 
 ### Known issues
 

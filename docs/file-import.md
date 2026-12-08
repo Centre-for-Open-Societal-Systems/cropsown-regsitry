@@ -25,7 +25,7 @@ Import configuration: `file_import_to_crop_planning_intake`.
 
 | Column | Maps to | Required | Format or allowed codes |
 |---|---|---|---|
-| `farmer_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | FR- followed by 12 digits, for example FR-000000000001 |
+| `farmer_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | FR- followed by 10 or 12 digits, for example FR-000000000001 |
 | `fayda_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | A 12-digit FIN or a 16-digit FAN, digits only (spaces are dropped) |
 | `crop_year` | Production Season (`cs_intake_season`) | Yes | Four-digit year, for example 2026 |
 | `production_season` | Production Season (`cs_intake_season`) | Yes | Code from the CROP_SEASON list below. |
@@ -46,7 +46,7 @@ Import configuration: `file_import_to_crop_planning_intake`.
 | `scientific_name` | `cs_planning_details` | No | Text |
 | `seed_variety` | `cs_planning_details` | No | The variety (shown as "Variety"): code from the SEED_VARIETY list below. |
 | `planned_fertilizer_type` | `cs_planning_details` | No | Code from the FERTILIZER_TYPE list below. |
-| `water_source` | `cs_planning_details` | No | Code from the WATER_SOURCE list below. |
+| `water_source` | `cs_planning_details` | No | Code from the WATER_SOURCE list below. Not `WS_RAINFED` when the season is `SEASON_IRRIGATION`. |
 | `water_source_method` | `cs_planning_details` | No | Code from the WATER_SOURCE_METHOD list below. |
 | `water_source_frequency` | `cs_planning_details` | No | Code from the WATER_SOURCE_FREQUENCY list below. |
 | `da_name` | `cs_planning_details` | No | Text |
@@ -118,7 +118,7 @@ Import configuration: `file_import_to_crop_cultivation_intake`.
 
 | Column | Maps to | Required | Format or allowed codes |
 |---|---|---|---|
-| `farmer_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | FR- followed by 12 digits, for example FR-000000000001 |
+| `farmer_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | FR- followed by 10 or 12 digits, for example FR-000000000001 |
 | `fayda_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | A 12-digit FIN or a 16-digit FAN, digits only (spaces are dropped) |
 | `crop_year` | Production Season (`cs_common_intake_season`) | Yes | Four-digit year, for example 2026 |
 | `production_season` | Production Season (`cs_common_intake_season`) | Yes | Code from the CROP_SEASON list below. |
@@ -131,7 +131,7 @@ Import configuration: `file_import_to_crop_cultivation_intake`.
 | `cultivation_type` | `cs_cultivation_details` | No | Code from the FARM_MACHINERY list below. |
 | `seed_variety` | `cs_cultivation_details` | No | The variety (shown as "Variety"): code from the SEED_VARIETY list below. |
 | `actual_fertilizer_type` | `cs_cultivation_details` | No | Code from the FERTILIZER_TYPE list below. |
-| `water_source` | `cs_cultivation_details` | No | Code from the WATER_SOURCE list below. |
+| `water_source` | `cs_cultivation_details` | No | Code from the WATER_SOURCE list below. Not `WS_RAINFED` when the season is `SEASON_IRRIGATION`. |
 | `water_source_method` | `cs_cultivation_details` | No | Code from the WATER_SOURCE_METHOD list below. |
 | `water_source_frequency` | `cs_cultivation_details` | No | Code from the WATER_SOURCE_FREQUENCY list below. |
 | `da_name` | `cs_cultivation_details` | No | Text |
@@ -212,7 +212,7 @@ Import configuration: `file_import_to_crop_sowing_intake`.
 
 | Column | Maps to | Required | Format or allowed codes |
 |---|---|---|---|
-| `farmer_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | FR- followed by 12 digits, for example FR-000000000001 |
+| `farmer_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | FR- followed by 10 or 12 digits, for example FR-000000000001 |
 | `fayda_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | A 12-digit FIN or a 16-digit FAN, digits only (spaces are dropped) |
 | `crop_year` | Production Season (`cs_common_intake_season`) | Yes | Four-digit year, for example 2026 |
 | `production_season` | Production Season (`cs_common_intake_season`) | Yes | Code from the CROP_SEASON list below. |
@@ -226,10 +226,10 @@ Import configuration: `file_import_to_crop_sowing_intake`.
 | `da_mobile_number` | `cs_sowing_details` | No | Text |
 | `supervisor_name` | `cs_sowing_details` | No | Text |
 | `supervisor_mobile_number` | `cs_sowing_details` | No | Text |
-| `area_sown` | `cs_sowing_details` | Yes | Number, digits and an optional decimal point |
+| `area_sown` | `cs_sowing_details` | Yes | Number, digits and an optional decimal point. Not more than the land's Total land area; the rows of one Land ID together not more than it either. |
 | `fertilizer_qty` | `cs_sowing_details` | No | Number, digits and an optional decimal point |
-| `cluster_area_hectare` | `cs_sowing_details` | No | Number, digits and an optional decimal point. Required when `cluster_area_sown` is given on a Clustered row. |
-| `cluster_area_sown` | `cs_sowing_details` | No | Number, digits and an optional decimal point |
+| `cluster_area_hectare` | `cs_sowing_details` | No | Number, digits and an optional decimal point. Required when `cluster_area_sown` is given on a Clustered row. With `is_cluster_land_recorded` yes, not more than the Total cultivated area of the land's Cultivation cluster, else Planning cluster. |
+| `cluster_area_sown` | `cs_sowing_details` | No | Number, digits and an optional decimal point. Not more than `cluster_area_hectare`, nor, with `is_cluster_land_recorded` yes, the earlier Total cultivated area. |
 | `sowing_date` | `cs_sowing_details` | Yes | YYYY-MM-DD (a future date is allowed) |
 | `has_pest_disease` | `cs_sowing_details` | No | yes or no (also true/false, 1/0) |
 | `cluster_has_pest_disease` | `cs_sowing_details` | No | yes or no (also true/false, 1/0) |
@@ -273,7 +273,7 @@ Import configuration: `file_import_to_crop_sowing_intake`.
 | `infestation_<n>_weedicide_type` | `cs_infestation_details` | No | `pre_emergent`, `post_emergent`, `systemic`, `contact`, `graminicide`, `broadleaf`, `sedge`, `aquatic`, `foliar`, `soil`. Weed rows. |
 | `infestation_<n>_weedicide_name` | `cs_infestation_details` | No | Text. Weed rows. |
 | `infestation_<n>_weedicide_frequency` | `cs_infestation_details` | No | Text. Weed rows. |
-| `infestation_<n>_disease_type` | `cs_infestation_details` | No | Code from the CROP_DISEASE list. Disease rows. |
+| `infestation_<n>_disease_type` | `cs_infestation_details` | No | Codes from the CROP_DISEASE list; several separated by a semicolon. Disease rows. |
 | `infestation_<n>_disease_name` | `cs_infestation_details` | No | Text. Disease rows. |
 | `infestation_<n>_disease_control_method` | `cs_infestation_details` | No | `chemical_spray`, `hand_picking`, `early_harvesting`. Disease rows. |
 | `infestation_<n>_fungicide_type` | `cs_infestation_details` | No | `fungicide`, `bactericide`. Disease rows. |
@@ -292,12 +292,12 @@ Import configuration: `file_import_to_crop_harvesting_intake`.
 
 | Column | Maps to | Required | Format or allowed codes |
 |---|---|---|---|
-| `farmer_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | FR- followed by 12 digits, for example FR-000000000001 |
+| `farmer_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | FR- followed by 10 or 12 digits, for example FR-000000000001 |
 | `fayda_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | A 12-digit FIN or a 16-digit FAN, digits only (spaces are dropped) |
 | `crop_year` | Production Season (`cs_common_intake_season`) | Yes | Four-digit year, for example 2026 |
 | `production_season` | Production Season (`cs_common_intake_season`) | Yes | Code from the CROP_SEASON list below. |
 | `land_id` | `cs_harvest_details` | Yes | Plain text, as on the land certificate; only spaces is refused. |
-| `commodity` | `cs_harvest_details` | Yes | Code from the CROP_COMMODITY list below. |
+| `commodity` | `cs_harvest_details` | Yes | Code from the CROP_COMMODITY list below. When the farmer's Sowing (else Cultivation, else Planning) of the same crop year and season already holds the `land_id`, one of the crops recorded for that land there. |
 | `cluster_name` | `cs_harvest_details` | No | Text |
 | `da_name` | `cs_harvest_details` | No | Text |
 | `da_mobile_number` | `cs_harvest_details` | No | Text |
@@ -396,7 +396,7 @@ Master Data list `PLOT_CATEGORY` as the ETH-OAN pack seeds it.
 
 Master Data list `LAND_OWNERSHIP_TYPE` as the ETH-OAN pack seeds it.
 
-`OWNER`, `TENANT`, `CROP_SHARE`
+`owner`, `tenant`, `crop_share`, `family_gift`, `hybrid`
 
 ### WATER_SOURCE_METHOD
 

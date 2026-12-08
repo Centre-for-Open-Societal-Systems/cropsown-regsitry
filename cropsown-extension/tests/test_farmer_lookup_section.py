@@ -51,7 +51,7 @@ def test_overlay_runs_after_every_register_metadata_file():
 @unittest.skipUnless(os.environ.get("FARMER_TEST_DATABASE_URL"), "Requires disposable PostgreSQL")
 class FarmerLookupSectionTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
-        self.fixture = importlib.import_module("test_farmer_reference_native").NativeReferenceTests()
+        self.fixture = importlib.import_module("native_db_fixture").NativeDbFixture()
         await self.fixture.asyncSetUp()
 
     async def asyncTearDown(self):
@@ -91,15 +91,17 @@ class FarmerLookupSectionTests(unittest.IsolatedAsyncioTestCase):
                              list(range(1, len(ordered) + 1)))
         self.assertFalse(OLD & {section for _, section, _ in first})
 
-        native = importlib.import_module("openg2p_registry_extensions.farmer_reference.native")
-        service = native.G2PIntakeFormDataService.get_component()
-        root = native.domain_models().G2PIntakeFormCropSown
+        from openg2p_registry_core.services.intake_form_data_service import G2PIntakeFormDataService
+        service = G2PIntakeFormDataService.get_component()
+        root = importlib.import_module("openg2p_registry_extensions.register_domain.models").G2PIntakeFormCropSown
         async with self.fixture.sessions.begin() as session:
             section = await session.get(G2PRegisterSection, LOOKUP)
             self.assertEqual(section.section_mnemonic, LOOKUP)
             fields = [w for w in widgets(section.section_ui_schema)]
             self.assertEqual([w["widget-id"] for w in fields], ["farmer_id", "fayda_id"])
-            self.assertTrue(all(w["widget-required"] is True and w["widget"] == "text" for w in fields))
+            self.assertTrue(all(w["widget"] == "text" for w in fields))
+            # Farmer ID is required; Fayda ID is optional (Farmer-ID-only lookup).
+            self.assertEqual([w["widget-required"] for w in fields], [True, False])
             self.assertEqual([w["widget-label"] for w in fields], ["Farmer ID", "Fayda ID (FAN or FIN)"])
             self.assertNotIn("identity_verification", str(section.section_ui_schema))
 

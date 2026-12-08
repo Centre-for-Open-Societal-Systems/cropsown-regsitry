@@ -14,7 +14,7 @@ BEGIN
    SELECT COALESCE(jsonb_object_agg(key,pg_temp.oan_identity_alternatives(value)),'{}'::jsonb)
      INTO result FROM jsonb_each(node);
    IF node->>'widget-data-path' = '6b06a95a-9a6c-5a33-a33d-c1625716c59c.farmer_id' THEN
-     result := result || '{"widget-required":true,"widget-label":"Farmer ID","widget-data-placeholder":"FR- followed by 12 digits"}'::jsonb;
+     result := result || '{"widget-required":true,"widget-label":"Farmer ID","widget-data-placeholder":"FR- followed by 10 or 12 digits"}'::jsonb;
    ELSIF node->>'widget-data-path' = '6b06a95a-9a6c-5a33-a33d-c1625716c59c.farmer_name' THEN
      result := (result - 'widget-data-validation') || '{"widget":"display","widget-type":"display","widget-readonly":true,"widget-required":false,"widget-label":"Farmer name (from the Farmer Registry)"}'::jsonb;
    ELSIF node->>'widget-data-path' = '6b06a95a-9a6c-5a33-a33d-c1625716c59c.fayda_fan_id' THEN
@@ -23,10 +23,6 @@ BEGIN
      result := result || jsonb_build_object('widget-required',false,'widget-label','Fayda FIN (12 digits)','widget-data-placeholder','FIN, or use Verify with Fayda','widget-data-options','{"actions": [{"action": "disable", "condition": {"field": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.last_authentication_status", "operator": "equals", "value": "SUCCESS"}}]}'::jsonb);
    ELSIF node->>'widget-data-path' = 'fa120001-0000-4000-8000-000000000001.fayda_fan_id' THEN
      result := result || '{"widget-required":false}'::jsonb;
-   END IF;
-   IF jsonb_typeof(node->'widgets')='array' AND (node->'widgets')::text LIKE '%6b06a95a-9a6c-5a33-a33d-c1625716c59c.farmer_id%'
-      AND NOT jsonb_path_exists(node->'widgets','lax $.** ? (@."widget-id" == "farmer_reference_status")') THEN
-     result := jsonb_set(result,'{widgets}',result->'widgets' || jsonb_build_array('{"widget": "display", "widget-id": "farmer_reference_status", "widget-type": "display", "widget-label": "Farmer reference", "widget-readonly": true, "widget-required": false, "widget-data-path": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.farmer_reference_status"}'::jsonb));
    END IF;
    IF jsonb_typeof(node->'widgets')='array' AND (node->'widgets')::text LIKE '%fa120001-0000-4000-8000-000000000001.farmer_id%'
       AND NOT jsonb_path_exists(node->'widgets','lax $.** ? (@."widget-data-path" == "fa120001-0000-4000-8000-000000000001.fayda_fin")') THEN

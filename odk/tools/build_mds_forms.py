@@ -9,7 +9,7 @@ never change). Their published workbooks are kept unchanged in odk/source/. This
 builder rewrites them:
 
 1. Identity. The first group of every form is "farmer_identity" and holds exactly two
-   required questions: Farmer ID (FR- and 12 digits) and Fayda ID (a 16 digit FAN or a
+   required questions: Farmer ID (FR- and 10 or 12 digits) and Fayda ID (a 16 digit FAN or a
    12 digit FIN, spaces allowed). The registry transform
    (odk_to_crop_intake.j2) reads the fields farmer_id and fayda_id from that group and
    tells a FIN from a FAN by length, so the typed Fayda ID (fayda_id_entered) is copied
@@ -74,7 +74,7 @@ REPO = Path(__file__).resolve().parents[2]
 SOURCE = REPO / "odk/source"
 FORMS = REPO / "odk/forms"
 MEDIA = REPO / "odk/media/mds"
-VERSION = "2026.11.26.1"
+VERSION = "2026.12.08.1"
 FORM_IDS = ("crop_sown_registry_plan", "crop_sown_registry_prep", "crop_sown_registry_sown", "crop_sown_registry_harvest")
 LEVELS = ("region", "zone", "woreda", "kebele")
 
@@ -123,7 +123,8 @@ LABELS = {"security_level": "Severity level", "cluster_status_ids": "Cluster / n
 # answer per incident, as the web form's single select (the published form let several be ticked,
 # which the transform joined into one value the web form cannot show).
 QUESTION_TYPES = {"pest_pesticide_method": "select_one pest_control_action",
-                  "infestation_type_ids": "select_one infestation_type"}
+                  "infestation_type_ids": "select_one infestation_type",
+                  "disease_type": "select_multiple disease_type"}
 # The web form does not check these Land IDs against planning / cultivation / sowing; neither does ODK.
 NO_RULE = {"cluster_land_info_id", "infestation_land_info_id"}
 
@@ -252,10 +253,10 @@ NOT_MASTER_DATA = {
 IDENTITY_ROWS = [
     {"type": "begin_group", "name": "farmer_identity", "label": "Farmer Identity", "appearance": "field-list"},
     {"type": "text", "name": "farmer_id", "label": "Farmer ID",
-     "hint": "FR- followed by 12 digits, for example FR-123456789012", "required": "yes",
+     "hint": "FR- followed by 10 or 12 digits, for example FR-1234567890.", "required": "yes",
      "required_message": "Enter the Farmer ID.",
-     "constraint": "regex(., '^FR-[0-9]{12}$')",
-     "constraint_message": "The Farmer ID must be FR- followed by 12 digits, for example FR-123456789012."},
+     "constraint": "regex(., '^FR-([0-9]{10}|[0-9]{12})$')",
+     "constraint_message": "The Farmer ID must be FR- followed by 10 or 12 digits, for example FR-1234567890."},
     {"type": "text", "name": "fayda_id_entered", "label": "Fayda ID",
      "hint": "The 16 digit FAN or the 12 digit FIN. Spaces are allowed.", "required": "yes",
      "required_message": "Enter the Fayda ID.",

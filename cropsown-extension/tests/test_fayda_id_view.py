@@ -5,14 +5,14 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 PACKAGE = "openg2p_registry_cropsown_extension"
-native = importlib.import_module(PACKAGE + ".farmer_reference.native")
+intake = importlib.import_module(PACKAGE + ".register_domain.services.crop_intake_service")
 view = importlib.import_module(PACKAGE + ".fayda_id_view")
 rules = importlib.import_module(PACKAGE + ".register_domain.services.field_rules")
 
 FIN = "808745702436"
 FAN = "1234567890123456"
 OTHER_FIN = "111122223333"
-Platform = native.G2PIntakeFormDataService
+Platform = intake.G2PIntakeFormDataService
 
 
 def item(*records):
@@ -28,10 +28,10 @@ class Row:
 
 class ReadTests(unittest.IsolatedAsyncioTestCase):
     def test_service_uses_the_mixin_first(self):
-        self.assertIs(native.ReferenceIntakeService.__mro__[1], view.FaydaIdMixin)
+        self.assertIs(intake.CropIntakeService.__mro__[1], view.FaydaIdMixin)
 
     async def read(self, method, *records):
-        service = object.__new__(native.ReferenceIntakeService)
+        service = object.__new__(intake.CropIntakeService)
         with patch.object(Platform, method, AsyncMock(return_value=[item(*records)])):
             if method == "get_tab_records":
                 return (await service.get_tab_records("s1", "t1"))[0].records
@@ -55,7 +55,7 @@ class ReadTests(unittest.IsolatedAsyncioTestCase):
 
 class SaveTests(unittest.IsolatedAsyncioTestCase):
     async def save(self, payload, stored_rows):
-        service = object.__new__(native.ReferenceIntakeService)
+        service = object.__new__(intake.CropIntakeService)
         service._resolve_intake_form_class = AsyncMock(return_value=Row)
         service._get_intake_rows = AsyncMock(return_value=stored_rows)
         # The required-fields check runs after this mixin; it is tested on its own.
@@ -100,11 +100,18 @@ class SaveTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(rules.clean_records(sent), [])
         self.assertEqual((sent[0]["fayda_fin"], sent[0]["fayda_fan_id"]), (None, FAN))
 
-    async def test_blank_box_with_nothing_stored_is_still_refused(self):
+    async def test_blank_box_with_a_farmer_id_is_accepted(self):
+        # Fayda is optional: the Farmer ID alone identifies the farmer.
         for rows in ({}, {"r1": Row()}):
             payload = [{"internal_record_id": "r1", "farmer_id": "FR-906129387150", "fayda_id": ""}]
             sent = await self.save(payload, rows)
             self.assertIn("fayda_id", sent[0])
+            self.assertEqual(rules.clean_records(sent), [])
+
+    async def test_blank_box_and_no_farmer_id_is_still_refused(self):
+        for rows in ({}, {"r1": Row()}):
+            payload = [{"internal_record_id": "r1", "farmer_id": "", "fayda_id": ""}]
+            sent = await self.save(payload, rows)
             self.assertTrue(rules.clean_records(sent))
 
     async def test_a_new_record_does_not_borrow_another_records_value(self):

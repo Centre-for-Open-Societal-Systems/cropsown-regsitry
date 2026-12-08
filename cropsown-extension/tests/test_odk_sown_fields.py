@@ -65,10 +65,21 @@ def test_disease_type_is_kept_as_the_crop_disease_code():
     # The Sowing form asks Disease Type from CROP_DISEASE (odk/tools/build_mds_forms.py), as the web form does.
     inc = render([{'land_info_id': 'L1'}], [{
         'infestation_land_info_id': 'L1', 'infestation_type_ids': 'disease',
-        'disease': {'disease_type': 'RUST', 'disease_name': 'Wheat stem rust'},
+        'disease': {'disease_type': 'rust', 'disease_name': 'Wheat stem rust'},
     }])['cs_infestation_details'][0]
-    assert (inc['disease_type'], inc['disease_name']) == ('RUST', 'Wheat stem rust')
+    assert (inc['disease_type'], inc['disease_name']) == ('rust', 'Wheat stem rust')
+    # An older form's code (before the pack took the Gen1 code) is read as the new one.
+    old = render([{'land_info_id': 'L1'}], [{'infestation_land_info_id': 'L1', 'disease': {'disease_type': 'RUST'}}])
+    assert old['cs_infestation_details'][0]['disease_type'] == 'rust'
     assert render([{'land_info_id': 'L1'}], [{'infestation_land_info_id': 'L1'}])['cs_infestation_details'][0]['disease_type'] == ''
+
+
+def test_several_diseases_are_kept_as_a_list_of_codes():
+    # select_multiple answers arrive space separated; each is read as its current code, once, in order.
+    row = lambda value: render([{'land_info_id': 'L1'}], [{'infestation_land_info_id': 'L1',
+                                                           'disease': {'disease_type': value}}])['cs_infestation_details'][0]
+    assert row('rust wilt')['disease_type'] == 'rust,wilt'
+    assert row('RUST wilt rust')['disease_type'] == 'rust,wilt'
 
 
 def test_one_infestation_type_is_stored_as_its_single_code():

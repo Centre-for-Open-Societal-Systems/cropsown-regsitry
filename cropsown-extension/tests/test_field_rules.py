@@ -151,22 +151,6 @@ def test_actual_domain_entry_rejects_bad_fields_before_section_branching(
     )
 
 
-def test_managed_snapshot_name_whitespace_is_frozen_canonically_without_touching_other_values():
-    onboarding = importlib.import_module(PACKAGE + ".farmer_reference.onboarding")
-    source = {
-        "first_name": "  Abebe  ",
-        "first_name_amh": "  አበበ  ",
-        "email": " keep spaces ",
-    }
-    snapshot = onboarding._json_profile(source)
-    assert snapshot == {
-        "first_name": "Abebe",
-        "first_name_amh": "አበበ",
-        "email": " keep spaces ",
-    }
-    assert source["first_name"] == "  Abebe  "
-
-
 @pytest.mark.parametrize(
     "fake_delete",
     [
@@ -238,6 +222,14 @@ def test_farmer_lookup_refuses_a_fayda_id_that_is_neither_fan_nor_fin(typed):
     message = rules.explain(problems[0])
     assert message == "Fayda ID (FAN or FIN): enter the 16-digit FAN or the 12-digit FIN, digits only."
     assert "fayda_fan_id" not in record and "fayda_fin" not in record
+
+
+@pytest.mark.parametrize("blank", ["", "  ", None])
+def test_a_blank_fayda_box_clears_the_stored_fan_and_fin(blank):
+    for prefix in ("", "register."):
+        record = {prefix + "farmer_id": "FR-000000000001", prefix + "fayda_id": blank}
+        assert rules.clean_records([record]) == []
+        assert record[prefix + "fayda_fan_id"] is None and record[prefix + "fayda_fin"] is None
 
 
 def test_farmer_lookup_needs_both_fields_and_says_so_in_plain_words():

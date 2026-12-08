@@ -2,6 +2,7 @@ import logging
 from datetime import date
 
 from openg2p_registry_core.services import G2PRegisterDomainService
+from .calendar_utils import ethiopian_date_text
 
 from .domain_compute_utils import (
     compute_season_parts,
@@ -66,6 +67,8 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
                     validation_error(
                         f"Season '{season}' in Cultivation details does not match the Production season '{prod_season}' specified in Farmer identity."
                     )
+            from .domain_validation_utils import validate_water_source_for_season
+            validate_water_source_for_season(record, prod_season)
 
 
             compute_season_parts(record)
@@ -81,6 +84,12 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
             #     await self._validate_date_after_planning(record, session)
         self._validate_cumulative_actual_crop_area(active_records)
         self._validate_no_duplicate_commodity_season(active_records)
+        # One Land ID, one location: within these rows, then against the intake's other
+        # sections and the farmer's registered crop records.
+        from .land_location import section_check, validate_rows_one_location
+        validate_rows_one_location(active_records)
+        from .domain_validation_utils import run_previous_section_validation
+        await run_previous_section_validation(section_check("cultivations"), active_records, session)
         # Retired (see above): Cultivation date >= matching Planning date on Next.
         # from .domain_validation_utils import run_previous_section_validation
         # from .cropsown_intake_validation_service import validate_cultivation_against_planning
@@ -322,11 +331,11 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
 
         if start_gc and value < start_gc:
             validation_error(
-                f"Cultivation date ({value.strftime('%Y-%m-%d')}) is before Season start date ({start_gc.strftime('%Y-%m-%d')})."
+                f"Cultivation date ({ethiopian_date_text(value)}) is before Season start date ({ethiopian_date_text(start_gc)})."
             )
         if end_gc and value > end_gc:
             validation_error(
-                f"Cultivation date ({value.strftime('%Y-%m-%d')}) is after Season end date ({end_gc.strftime('%Y-%m-%d')})."
+                f"Cultivation date ({ethiopian_date_text(value)}) is after Season end date ({ethiopian_date_text(end_gc)})."
             )
 
         if not is_date_in_season(value, record.get("start_month"), record.get("start_day"),

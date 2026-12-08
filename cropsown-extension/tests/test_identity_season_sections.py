@@ -70,10 +70,8 @@ def test_missing_season_values_name_the_owning_section(values, field):
 def test_identity_required_values_still_apply():
     with pytest.raises(G2PRegistryException):
         validate({"farmer_id": "", "fayda_fin": "001234567890", "fayda_fan_id": None})
-    with pytest.raises(G2PRegistryException):
-        validate(
-            {"farmer_id": "FR-000000000001", "fayda_fin": None, "fayda_fan_id": None}
-        )
+    # Fayda is optional: a Farmer ID alone identifies the farmer.
+    validate({"farmer_id": "FR-000000000001", "fayda_fin": None, "fayda_fan_id": None})
 
 
 def test_submit_validation_keeps_season_required_even_when_not_visited():
@@ -178,9 +176,7 @@ def test_native_record_payload_keeps_established_year_and_season(
 )
 class NativeSectionTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
-        self.fixture = importlib.import_module(
-            "test_farmer_reference_native"
-        ).NativeReferenceTests()
+        self.fixture = importlib.import_module("native_db_fixture").NativeDbFixture()
         await self.fixture.asyncSetUp()
         from openg2p_fastapi_common.context import dbengine
 
@@ -203,9 +199,7 @@ class NativeSectionTests(unittest.IsolatedAsyncioTestCase):
         )
         from sqlalchemy import func, select
 
-        native = importlib.import_module(
-            "openg2p_registry_extensions.farmer_reference.native"
-        )
+        from openg2p_registry_core.services.intake_form_data_service import G2PIntakeFormDataService
         package = importlib.import_module("openg2p_registry_cropsown_extension")
         paths = sorted(
             (Path(package.__file__).parent / "meta_data/register-metadata").glob(
@@ -238,8 +232,8 @@ class NativeSectionTests(unittest.IsolatedAsyncioTestCase):
                     )
                 )
         self.assertEqual(*snapshots)
-        service = native.G2PIntakeFormDataService.get_component()
-        root = native.domain_models().G2PIntakeFormCropSown
+        service = G2PIntakeFormDataService.get_component()
+        root = importlib.import_module("openg2p_registry_extensions.register_domain.models").G2PIntakeFormCropSown
         async with self.fixture.sessions.begin() as session:
             bindings = (
                 await session.execute(
