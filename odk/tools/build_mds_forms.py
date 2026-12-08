@@ -123,7 +123,8 @@ LABELS = {"security_level": "Severity level", "cluster_status_ids": "Cluster / n
 # answer per incident, as the web form's single select (the published form let several be ticked,
 # which the transform joined into one value the web form cannot show).
 QUESTION_TYPES = {"pest_pesticide_method": "select_one pest_control_action",
-                  "infestation_type_ids": "select_one infestation_type"}
+                  "infestation_type_ids": "select_one infestation_type",
+                  "disease_type": "select_multiple disease_type"}
 # The web form does not check these Land IDs against planning / cultivation / sowing; neither does ODK.
 NO_RULE = {"cluster_land_info_id", "infestation_land_info_id"}
 
