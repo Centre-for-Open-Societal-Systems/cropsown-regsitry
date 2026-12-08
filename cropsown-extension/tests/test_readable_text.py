@@ -162,7 +162,6 @@ def test_every_farmer_lookup_refusal_has_a_sentence():
     raised = set()
     for path in SRC.rglob("*.py"):
         raised.update(re.findall(r'FarmerReferenceError\("(FARMER_REFERENCE_[A-Z_]+)"\)', path.read_text(encoding="utf-8")))
-    raised.update({"FARMER_REFERENCE_DEPENDENCY_PENDING", "FARMER_REFERENCE_DEPENDENCY_REJECTED"})
     missing = sorted(code for code in raised if code not in messages.MESSAGES and code not in messages.UNAVAILABLE)
     assert missing == []
     for code, sentence in messages.MESSAGES.items():

@@ -47,10 +47,9 @@ class G2PCropSown:
     land_id: Mapped[str] = mapped_column(String, nullable=True)
     # farmer_photo_upload: Mapped[str] = mapped_column(String, nullable=True)
     record_image_document_id: Mapped[str] = mapped_column(String, nullable=True)
-    # The farmer's personal details, copied from the approved Farmer reference
-    # (farmer_reference/projection.py, MIRRORED_PROFILE_FIELDS) and shown read-only on the
-    # record's first tab. Refreshed when the record is written and when a change
-    # to the Farmer is approved here; never cleared by a Farmer without a value.
+    # The farmer's personal details, shown read-only on the record's first tab. Nothing in this
+    # registry writes them any more (the Crop registry keeps only the Farmer ID link); the
+    # columns stay for the tab layout and are removed with it.
     farmer_gender: Mapped[str] = mapped_column(String, nullable=True)
     farmer_date_of_birth: Mapped[date] = mapped_column(Date, nullable=True)
     farmer_mobile_number: Mapped[str] = mapped_column(String, nullable=True)

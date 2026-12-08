@@ -61,7 +61,7 @@ def test_the_save_shares_its_session_and_submission_while_it_runs():
 
     session = SaveSession()
     service = crop_intake_service.CropIntakeService.__new__(crop_intake_service.CropIntakeService)
-    parent = crop_intake_service.ReferenceIntakeService
+    parent = crop_intake_service.CropIntakeService.__mro__[1]
     with patch.object(parent, "save_intake_form_submission_with_session", platform_save):
         asyncio.run(service.save_intake_form_submission_with_session(
             "sub-1", section_id="s", section_payload=[], section_register_id="r", form_id="f",
