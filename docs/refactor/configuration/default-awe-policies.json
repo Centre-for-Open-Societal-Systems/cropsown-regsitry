@@ -14,6 +14,22 @@
         "on_empty": "block",
         "rules": [
           {
+            "rule_type": "user",
+            "rule_value": {
+              "user_id": "alex.carter"
+            },
+            "kind": "approver",
+            "required": false
+          },
+          {
+            "rule_type": "user",
+            "rule_value": {
+              "user_id": "admin"
+            },
+            "kind": "approver",
+            "required": false
+          },
+          {
             "rule_type": "role",
             "rule_value": {
               "role": "Data Validator",
@@ -31,6 +47,22 @@
         "mode": "any-n",
         "on_empty": "block",
         "rules": [
+          {
+            "rule_type": "user",
+            "rule_value": {
+              "user_id": "nina.patel"
+            },
+            "kind": "approver",
+            "required": false
+          },
+          {
+            "rule_type": "user",
+            "rule_value": {
+              "user_id": "admin"
+            },
+            "kind": "approver",
+            "required": false
+          },
           {
             "rule_type": "role",
             "rule_value": {
@@ -60,6 +92,22 @@
         "on_empty": "block",
         "rules": [
           {
+            "rule_type": "user",
+            "rule_value": {
+              "user_id": "alex.carter"
+            },
+            "kind": "approver",
+            "required": false
+          },
+          {
+            "rule_type": "user",
+            "rule_value": {
+              "user_id": "admin"
+            },
+            "kind": "approver",
+            "required": false
+          },
+          {
             "rule_type": "role",
             "rule_value": {
               "role": "Data Validator",
@@ -77,6 +125,22 @@
         "mode": "any-n",
         "on_empty": "block",
         "rules": [
+          {
+            "rule_type": "user",
+            "rule_value": {
+              "user_id": "nina.patel"
+            },
+            "kind": "approver",
+            "required": false
+          },
+          {
+            "rule_type": "user",
+            "rule_value": {
+              "user_id": "admin"
+            },
+            "kind": "approver",
+            "required": false
+          },
           {
             "rule_type": "role",
             "rule_value": {
@@ -106,6 +170,22 @@
         "on_empty": "block",
         "rules": [
           {
+            "rule_type": "user",
+            "rule_value": {
+              "user_id": "alex.carter"
+            },
+            "kind": "approver",
+            "required": false
+          },
+          {
+            "rule_type": "user",
+            "rule_value": {
+              "user_id": "admin"
+            },
+            "kind": "approver",
+            "required": false
+          },
+          {
             "rule_type": "role",
             "rule_value": {
               "role": "Intake Validator",
@@ -123,6 +203,22 @@
         "mode": "any-n",
         "on_empty": "block",
         "rules": [
+          {
+            "rule_type": "user",
+            "rule_value": {
+              "user_id": "nina.patel"
+            },
+            "kind": "approver",
+            "required": false
+          },
+          {
+            "rule_type": "user",
+            "rule_value": {
+              "user_id": "admin"
+            },
+            "kind": "approver",
+            "required": false
+          },
           {
             "rule_type": "role",
             "rule_value": {
