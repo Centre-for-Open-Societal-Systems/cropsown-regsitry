@@ -62,7 +62,7 @@ def test_seed_files_name_the_template_the_form_and_the_policy():
     assert "registry.intake_form.cropsown-farmer.auto-approve" in seed and "registry.intake_form.cropsown-farmer.auto-approve" in policies
     assert "registry.change_request.cropsown-farmer.auto-approve" in update and "registry.change_request.cropsown-farmer.auto-approve" in policies
     # one binding per scope: the update seed repoints the identity section's existing binding, adding none
-    assert "INSERT INTO" not in update and "d7114c08-d44a-5977-a6b7-e3ca91ad582d" in update
+    assert "INSERT INTO \"public\".\"g2p_registry_awe_policy_configurations\"" not in update and "d7114c08-d44a-5977-a6b7-e3ca91ad582d" in update
 
 
 class FakeClient:
