@@ -7,6 +7,8 @@
 -- known one a change request for the identity section (UPDATE). Only the message shape differs: the Crop
 -- connector wraps the notice in its own signed envelope, so the notice is at $.body.message.payload and the
 -- signature is the connector's (the receiver in ci/deploy/definitions.*.yaml signs it).
+-- The record is identified by farmer_reference.farmer_id, the same field the template renders, so the record
+-- targeted and the data written cannot name different farmers.
 -- Ids are uuid5 over the URL namespace of
 -- https://oan.invalid/seed/inbound/farmer-registry.farmer-profile.v1/<row kind>.
 
@@ -19,7 +21,7 @@ INSERT INTO public.incoming_model_key_paths ("key_path_id","data_model_id","key_
 ON CONFLICT ("key_path_id") DO NOTHING;
 
 INSERT INTO public.incoming_model_register_semantic_patterns ("register_semantic_pattern_id","data_model_id","register_id","pattern_for_register","key_path_for_record_identifier") VALUES
-('495e04c3-6a8f-52a9-9d9f-e888cbf4faf4','ff2f9803-5f2a-51e2-ab70-225cb58c01e6','fa120001-0000-4000-8000-000000000001','$.body.message.payload.event_type=>^farmer-registry[.]farmer-profile[.]v1$','$.body.message.payload.farmer_id')
+('495e04c3-6a8f-52a9-9d9f-e888cbf4faf4','ff2f9803-5f2a-51e2-ab70-225cb58c01e6','fa120001-0000-4000-8000-000000000001','$.body.message.payload.event_type=>^farmer-registry[.]farmer-profile[.]v1$','$.body.message.payload.farmer_reference.farmer_id')
 ON CONFLICT ("register_semantic_pattern_id") DO UPDATE SET "pattern_for_register" = EXCLUDED."pattern_for_register", "key_path_for_record_identifier" = EXCLUDED."key_path_for_record_identifier";
 
 INSERT INTO public.incoming_model_semantic_patterns ("semantic_pattern_id","data_model_id","register_id","intake_form_id","section_id","pattern_for_register","pattern_for_intake_form","pattern_for_section","key_path_for_business_payload","raw_payload_enricher_class") VALUES

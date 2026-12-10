@@ -39,6 +39,12 @@ The profile notice is not consent-checked per request (the search is); it goes t
 at the WebSub hub. The topic is therefore seeded inactive in the Farmer Registry: enable it (`is_active`) only after hub subscriptions are
 limited to the Crop connector and the ministry has accepted the exposure.
 
+Origin: the notice is not signed by the Farmer Registry. The hub-to-connector call is authenticated (HMAC), but
+the connector then signs the notice as the Crop partner, so the platform cannot tell who published it. A second
+condition for enabling the topic is therefore that only the Farmer Registry may publish to it at the hub; the
+better fix is for the Farmer Registry to sign the notice, so the receiver can use `sign_registry_payload: false`
+and verify it against `PARTNER_FARMER_REGISTRY`, as for the search answer.
+
 ## Deployed by
 
 | What | Where |
