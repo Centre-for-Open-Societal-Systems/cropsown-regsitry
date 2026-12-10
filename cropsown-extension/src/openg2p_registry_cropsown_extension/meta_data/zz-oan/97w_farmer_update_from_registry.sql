@@ -15,6 +15,8 @@ INSERT INTO public.incoming_model_semantic_patterns ("semantic_pattern_id","data
 ('10e105e8-1a13-5658-8567-3d299f9ce42e','609e3d74-6701-5051-915e-c4a9b3c65b5b','fa120001-0000-4000-8000-000000000001',NULL,'cropsown_farmer_identity_section_01','$.body.header.action=>^on-search$','$.body.header.action=>^NEVER_CLASSIFY$','$.body.header.action=>^on-search$','$.body.message.search_response[0].data.reg_records[0]','G2PPassThroughEnricherService')
 ON CONFLICT ("semantic_pattern_id") DO UPDATE SET "pattern_for_register" = EXCLUDED."pattern_for_register", "pattern_for_section" = EXCLUDED."pattern_for_section", "key_path_for_business_payload" = EXCLUDED."key_path_for_business_payload", "raw_payload_enricher_class" = EXCLUDED."raw_payload_enricher_class";
 
-INSERT INTO "public"."g2p_registry_awe_policy_configurations" ("awe_policy_config_id","policy_scope","register_id","intake_form_id","section_id","policy_type","policy_key") VALUES
-('7eb9c4f9-fc04-518d-bb82-4a9bc62b40b1','SECTION','fa120001-0000-4000-8000-000000000001',NULL,'cropsown_farmer_identity_section_01','registry.change_request','registry.change_request.cropsown-farmer.auto-approve')
-ON CONFLICT ("awe_policy_config_id") DO UPDATE SET "policy_key" = EXCLUDED."policy_key";
+-- The identity section already has its binding (register-metadata/zzz_farmer_reference_awe.sql); a second one
+-- for the same scope would make the policy lookup fail ("Multiple rows were found"), so that row is repointed.
+UPDATE "public"."g2p_registry_awe_policy_configurations"
+SET "policy_key" = 'registry.change_request.cropsown-farmer.auto-approve'
+WHERE "awe_policy_config_id" = 'd7114c08-d44a-5977-a6b7-e3ca91ad582d';
