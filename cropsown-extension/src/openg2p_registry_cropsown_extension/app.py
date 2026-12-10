@@ -30,6 +30,8 @@ class Initializer(BaseInitializer):
         install_attribute_messages()
         from .register_domain.services.crop_intake_service import install as install_crop_intake
         install_crop_intake()
+        from .pipeline_change_request import protect_approval_facts
+        protect_approval_facts()
 
     async def fastapi_app_startup(self, app):
         await super().fastapi_app_startup(app)
