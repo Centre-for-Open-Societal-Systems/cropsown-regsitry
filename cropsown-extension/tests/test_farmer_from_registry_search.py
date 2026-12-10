@@ -60,7 +60,7 @@ def test_seed_files_name_the_template_the_form_and_the_policy():
     policies = (PACKAGE / "awe_meta_data/60_farmer_from_registry_auto_approve.sql").read_text(encoding="utf-8")
     assert "crop_farmer_search_response_intake.j2" in seed
     assert "registry.intake_form.cropsown-farmer.auto-approve" in seed and "registry.intake_form.cropsown-farmer.auto-approve" in policies
-    assert "registry.change_request.cropsown-farmer.auto-approve" in update and "registry.change_request.cropsown-farmer.auto-approve" in policies
+    assert "registry.change_request.cropsown-farmer.verified-update-skips-review" in update and "registry.change_request.cropsown-farmer.verified-update-skips-review" in policies
     # one binding per scope: the update seed repoints the identity section's existing binding, adding none
     assert "INSERT INTO \"public\".\"g2p_registry_awe_policy_configurations\"" not in update and "d7114c08-d44a-5977-a6b7-e3ca91ad582d" in update
 

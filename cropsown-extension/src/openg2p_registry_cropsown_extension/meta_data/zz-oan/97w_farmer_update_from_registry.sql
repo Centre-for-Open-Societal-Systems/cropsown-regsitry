@@ -5,9 +5,10 @@
 -- exists the platform classifies it as UPDATE and raises one Farmer change request, for the one section
 -- whose pattern matches (the platform raises one request per message), from the same template (that
 -- section's part of crop_farmer_search_response_intake.j2). The identity section is the one kept in step.
--- Approval follows the section bindings below: by default none (auto approve). To require people, change
--- the policy_key to registry.change_request.cropsown-farmer.default (two officer stages) or to a policy
--- the ministry builds in AWE with as many stages as it wants; nothing in code decides this.
+-- Approval follows the binding below: an UPDATE signed by the Farmer Registry skips the two officer stages
+-- (awe_meta_data/60_farmer_from_registry_auto_approve.sql); a staff edit of the same section does not. To
+-- change the levels, edit that policy's stages or point the binding at another policy; nothing in code
+-- decides it.
 -- Ids are uuid5 over the URL namespace of
 -- https://oan.invalid/seed/inbound/farmer-registry.search-response.crop.v1/<row kind>.
 
@@ -18,5 +19,5 @@ ON CONFLICT ("semantic_pattern_id") DO UPDATE SET "pattern_for_register" = EXCLU
 -- The identity section already has its binding (register-metadata/zzz_farmer_reference_awe.sql); a second one
 -- for the same scope would make the policy lookup fail ("Multiple rows were found"), so that row is repointed.
 UPDATE "public"."g2p_registry_awe_policy_configurations"
-SET "policy_key" = 'registry.change_request.cropsown-farmer.auto-approve'
+SET "policy_key" = 'registry.change_request.cropsown-farmer.verified-update-skips-review'
 WHERE "awe_policy_config_id" = 'd7114c08-d44a-5977-a6b7-e3ca91ad582d';

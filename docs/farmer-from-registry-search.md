@@ -17,11 +17,18 @@ Submit (Crop)            Farmer Registry                 Crop connector / pipeli
   `templates/crop_farmer_search_response_intake.j2` (seed `meta_data/zz-oan/97v_farmer_from_registry_search.sql`).
 * **Farmer already here: a change request.** An UPDATE of a known record is always a change request in the OpenG2P
   pipeline; one request per message, for the identity section (seed `97w_farmer_update_from_registry.sql`).
-* **Approval is configuration.** Both are bound to auto-approve policies (`awe_meta_data/60_farmer_from_registry_auto_approve.sql`):
-  one stage whose `skip_if` is always true, so the workflow engine approves without a task. To require people, change
-  the `policy_key` of the binding (the intake form binding in 97v, the identity section binding in 97w) to
-  `registry.intake_form.cropsown.default`, `registry.change_request.cropsown-farmer.default` (two officer stages),
-  or a policy the ministry builds in AWE with as many stages as it wants.
+* **Approval is configuration.**
+  * A new farmer arrives through a form only the pipeline fills, so its intake binding is an auto-approve policy
+    (one stage whose `skip_if` is always true; the workflow engine approves without a task).
+  * An update of a farmer already here is a change request on the identity section, whose binding is shared with
+    staff edits. Its policy (`registry.change_request.cropsown-farmer.verified-update-skips-review`) has the two
+    officer stages, each skipped only when `change_type` is `UPDATE` and `source` is `farmer-registry`. The
+    pipeline sets `source` to `farmer-registry` only when the message was signed by the Farmer Registry's own key
+    (partner `PARTNER_FARMER_REGISTRY`); a staff edit, or a notice the connector signed itself, still goes to two
+    people.
+  * The levels are the ministry's: edit that policy's stages in the AWE editor (a stage without `skip_if` is
+    always required), point the binding at `registry.change_request.cropsown-farmer.default`, or at any policy
+    it builds.
 * **Submit.** With `REGISTRY_FARMER_REFERENCE_ASYNC_SEARCH_URL` set, a crop record whose Farmer is not in the Farmer
   register asks the Farmer Registry for it (`farmer_reference/request.py`) and is refused with "Submit again in a
   minute"; once the answer has added the Farmer, Submit goes through. Unset, behaviour is unchanged.
