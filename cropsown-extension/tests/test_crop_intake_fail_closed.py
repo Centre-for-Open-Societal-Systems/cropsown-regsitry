@@ -91,33 +91,21 @@ def test_submit_refuses_a_blank_or_malformed_farmer_id(farmer_id):
     assert "Farmer ID" in caught.value.message and "_" not in caught.value.message.replace("Farmer_", "")
 
 
-def test_submit_asks_for_a_farmer_this_registry_does_not_hold_and_stops():
+def test_submit_is_stopped_with_the_sentence_of_the_farmer_gate_and_does_not_continue():
     svc, session = service([row()])
-    with patch.object(intake, "farmer_request_enabled", return_value=True), \
-            patch.object(intake, "farmer_is_here", AsyncMock(return_value=False)), \
-            patch.object(intake, "request_farmer", AsyncMock(return_value=True)) as ask:
+    with patch.object(intake, "farmer_gate", AsyncMock(return_value="The farmer FR-0123456789 is being added")) as gate:
         with pytest.raises(G2PRegistryException) as caught:
             submit(svc, session)
-    assert "FR-0123456789 is being added from the Farmer Registry" in caught.value.message
-    ask.assert_awaited_once()
+    assert caught.value.message == "The farmer FR-0123456789 is being added"
+    gate.assert_awaited_once()
 
 
-def test_submit_goes_through_once_the_farmer_is_here():
+def test_submit_goes_through_when_the_farmer_gate_lets_it():
     svc, session = service([row()])
-    with patch.object(intake, "farmer_request_enabled", return_value=True), \
-            patch.object(intake, "farmer_is_here", AsyncMock(return_value=True)), \
-            patch.object(intake, "request_farmer", AsyncMock()) as ask:
+    with patch.object(intake, "farmer_gate", AsyncMock(return_value=None)) as gate:
         result, platform = submit(svc, session)
     assert result == "finalised"
-    ask.assert_not_awaited()
-    platform.assert_awaited_once()
-
-
-def test_submit_of_one_good_row_reaches_the_platform_with_the_request_switched_off():
-    svc, session = service([row()])
-    with patch.object(intake, "farmer_request_enabled", return_value=False):
-        result, platform = submit(svc, session)
-    assert result == "finalised"
+    gate.assert_awaited_once()
     platform.assert_awaited_once()
 
 
@@ -129,7 +117,7 @@ def test_validate_of_one_good_row_is_valid():
 
 def test_another_register_is_skipped_and_never_looked_up():
     svc, session = service([], mnemonic="Planning")
-    with patch.object(intake, "request_farmer", AsyncMock()) as ask:
+    with patch.object(intake, "farmer_gate", AsyncMock()) as ask:
         result, platform = submit(svc, session)
         assert result == "finalised"
         assert validate(svc, session).is_valid

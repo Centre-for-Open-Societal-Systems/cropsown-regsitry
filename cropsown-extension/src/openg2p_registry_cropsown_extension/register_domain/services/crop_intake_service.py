@@ -25,8 +25,7 @@ from ...direct_approval import DirectApprovalClosed
 from ...farmer_reference import messages
 from ...farmer_reference.configuration import setting
 from ...farmer_reference.profile import FarmerReferenceError, intake_identity
-from ...farmer_reference.request import enabled as farmer_request_enabled
-from ...farmer_reference.request import farmer_is_here, request_farmer
+from ...farmer_reference.request import farmer_gate
 from ...fayda_id_view import FaydaIdMixin
 from ...required_intake import RequiredFieldsMixin
 
@@ -158,12 +157,9 @@ class CropIntakeService(FaydaIdMixin, RequiredFieldsMixin, DirectApprovalClosed,
             problem = self._season_problem(row, sections)
             if problem:
                 _refuse(problem[1])
-            if farmer_request_enabled() and not await farmer_is_here(session, row.farmer_id):
-                # The record can only follow its Farmer: ask the Farmer Registry to send it and stop here. The
-                # answer adds the Farmer; submit again once it has.
-                await request_farmer(row.farmer_id, row.fayda_fan_id, row.fayda_fin)
-                _refuse(f"The farmer {row.farmer_id} is being added from the Farmer Registry. "
-                        "Submit again in a minute")
+            held = await farmer_gate(session, row.farmer_id, row.fayda_fan_id, row.fayda_fin)
+            if held:
+                _refuse(held)
             await session.flush()
         if not bearer_token:
             # Ingestion workers have no human bearer; a narrowly scoped service

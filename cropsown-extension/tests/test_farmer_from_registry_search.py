@@ -84,7 +84,6 @@ class FakeClient:
 
 @pytest.fixture
 def sender(monkeypatch):
-    pytest.importorskip("openg2p_registry_core")
     from openg2p_registry_cropsown_extension.farmer_reference import request
     monkeypatch.setenv("REGISTRY_FARMER_REFERENCE_ASYNC_SEARCH_URL", "http://farmer/dci/async/search")
     lookup = SimpleNamespace(config=SimpleNamespace(timeout_seconds=1),
@@ -106,7 +105,6 @@ def test_a_refused_request_is_reported_not_raised(sender):
 
 
 def test_without_the_url_the_feature_is_off(monkeypatch):
-    pytest.importorskip("openg2p_registry_core")
     from openg2p_registry_cropsown_extension.farmer_reference import request
     monkeypatch.delenv("REGISTRY_FARMER_REFERENCE_ASYNC_SEARCH_URL", raising=False)
     assert request.enabled() is False
@@ -120,3 +118,39 @@ def test_the_profile_notice_goes_through_the_same_form_template_and_identity_sec
     assert "crop_farmer_search_response_intake_document" in notice     # the same template
     assert "$.body.message.payload.farmer_reference.farmer_id" in notice and "G2PPassThroughEnricherService" in notice
     assert "awe_policy_configurations" not in notice                   # approval stays with 97v and 97w
+
+
+class _Gate:
+    """farmer_gate with the register read, the setting and the request replaced."""
+
+    def __init__(self, request, monkeypatch, local, enabled):
+        self.asked = []
+
+        async def local_farmer(session, farmer_id):
+            return local
+
+        async def request_farmer(farmer_id, fan=None, fin=None):
+            self.asked.append((farmer_id, fan, fin))
+            return True
+        monkeypatch.setattr(request, "local_farmer", local_farmer)
+        monkeypatch.setattr(request, "request_farmer", request_farmer)
+        monkeypatch.setattr(request, "enabled", lambda: enabled)
+        self.run = lambda *ids: asyncio.run(request.farmer_gate(None, "FR-0123456789", *ids))
+
+
+def test_the_gate_asks_for_a_farmer_that_is_not_here_when_switched_on(sender, monkeypatch):
+    gate = _Gate(sender, monkeypatch, None, True)
+    assert "is being added from the Farmer Registry" in gate.run("0012 3456 7890 1234", None)
+    assert gate.asked == [("FR-0123456789", "0012 3456 7890 1234", None)]
+
+
+def test_the_gate_refuses_a_farmer_that_is_not_here_when_switched_off(sender, monkeypatch):
+    gate = _Gate(sender, monkeypatch, None, False)
+    assert "not switched on" in gate.run(None, None) and gate.asked == []
+
+
+def test_the_gate_lets_a_farmer_through_whose_ids_agree_and_refuses_one_whose_ids_differ(sender, monkeypatch):
+    gate = _Gate(sender, monkeypatch, ("0012345678901234", None), True)
+    assert gate.run("0012 3456 7890 1234", None) is None and gate.run(None, None) is None
+    assert "does not belong to farmer FR-0123456789" in gate.run("9999999999999999", None)
+    assert gate.asked == []
