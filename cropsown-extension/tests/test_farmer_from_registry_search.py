@@ -1,0 +1,110 @@
+"""A Farmer taken from the Farmer Registry's answer to Crop's asynchronous search.
+
+The intake template turns the answer's farmer_reference block into the Farmer sections; the request sender
+asks the Farmer Registry for a Farmer this registry does not hold. No network, no database."""
+import asyncio
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from jinja2 import Environment
+
+PACKAGE = Path(__file__).resolve().parents[1] / "src/openg2p_registry_cropsown_extension"
+
+REFERENCE = {
+    "farmer_id": "FR-8137503625", "fan": "0000202611240001", "fin": None, "first_name": "Abebe",
+    "middle_name": "Kebede", "last_name": "Tadesse", "gender": "Female", "birth_date": "1985-03-15",
+    "language_spoken": "Amharic", "first_name_amh": "አበበ", "marital_status": "single", "disabled": False,
+    "income_sources": ["crop", "livestock"], "mobile_number": "912345678", "email": None,
+    "latitude": 9.0054, "geo_lowest_level_value_id": "ET14010101", "geo_code_hierarchy_json": {"l0": "ET"},
+}
+
+
+def render(reference):
+    environment = Environment()
+    environment.filters["tojson"] = lambda value: json.dumps(value, ensure_ascii=False)
+    template = (PACKAGE / "templates/crop_farmer_search_response_intake.j2").read_text(encoding="utf-8")
+    return json.loads(environment.from_string(template).render(expanded={"farmer_reference": reference}))
+
+
+def test_the_answer_fills_the_farmer_sections():
+    sections = render(REFERENCE)
+    assert set(sections) == {"cs_farmer_identity", "cs_farmer_personal", "cs_farmer_socio_economic",
+                             "cs_farmer_contact", "cs_farmer_location"}
+    identity = sections["cs_farmer_identity"][0]
+    assert identity["farmer_id"] == "FR-8137503625"
+    assert identity["fayda_fan_id"] == "0000202611240001"
+    assert identity["date_of_birth"] == "1985-03-15"
+    assert sections["cs_farmer_personal"][0]["first_name_amh"] == "አበበ"
+    assert sections["cs_farmer_socio_economic"][0]["income_sources"] == ["crop", "livestock"]
+    assert sections["cs_farmer_location"][0]["geo_lowest_level_value_id"] == "ET14010101"
+
+
+def test_a_value_the_answer_lacks_is_left_out_but_false_is_kept():
+    sections = render(REFERENCE)
+    assert "fayda_fin" not in sections["cs_farmer_identity"][0]
+    assert "email" not in sections["cs_farmer_contact"][0]
+    assert sections["cs_farmer_socio_economic"][0]["disabled"] is False
+
+
+def test_a_farmer_with_only_an_id_still_renders():
+    sections = render({"farmer_id": "FR-0123456789"})
+    assert sections["cs_farmer_identity"] == [{"farmer_id": "FR-0123456789"}]
+    assert all(rows == [{}] for name, rows in sections.items() if name != "cs_farmer_identity")
+
+
+def test_seed_files_name_the_template_the_form_and_the_policy():
+    seed = (PACKAGE / "meta_data/zz-oan/97v_farmer_from_registry_search.sql").read_text(encoding="utf-8")
+    update = (PACKAGE / "meta_data/zz-oan/97w_farmer_update_from_registry.sql").read_text(encoding="utf-8")
+    policies = (PACKAGE / "awe_meta_data/60_farmer_from_registry_auto_approve.sql").read_text(encoding="utf-8")
+    assert "crop_farmer_search_response_intake.j2" in seed
+    assert "registry.intake_form.cropsown-farmer.auto-approve" in seed and "registry.intake_form.cropsown-farmer.auto-approve" in policies
+    assert "registry.change_request.cropsown-farmer.auto-approve" in update and "registry.change_request.cropsown-farmer.auto-approve" in policies
+    # one binding per scope: the update seed binds only the identity section
+    assert update.count("'SECTION'") == 1
+
+
+class FakeClient:
+    response = SimpleNamespace(status_code=200, json=lambda: {"message": {"ack_status": "ACK"}})
+
+    def __init__(self, **kwargs):
+        pass
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *args):
+        return False
+
+    async def post(self, url, json=None):
+        FakeClient.sent = (url, json)
+        return FakeClient.response
+
+
+@pytest.fixture
+def sender(monkeypatch):
+    from openg2p_registry_cropsown_extension.farmer_reference import request
+    monkeypatch.setenv("REGISTRY_FARMER_REFERENCE_ASYNC_SEARCH_URL", "http://farmer/dci/async/search")
+    lookup = SimpleNamespace(config=SimpleNamespace(timeout_seconds=1),
+                             build_request=lambda farmer_id, uid, fin=None: {"farmer": farmer_id})
+    monkeypatch.setattr(request, "configured_lookup", lambda: lookup)
+    monkeypatch.setattr(request.httpx, "AsyncClient", FakeClient)
+    return request
+
+
+def test_the_request_is_sent_to_the_async_search_and_acknowledged(sender):
+    assert sender.enabled()
+    assert asyncio.run(sender.request_farmer("FR-0123456789")) is True
+    assert FakeClient.sent == ("http://farmer/dci/async/search", {"farmer": "FR-0123456789"})
+
+
+def test_a_refused_request_is_reported_not_raised(sender):
+    FakeClient.response = SimpleNamespace(status_code=200, json=lambda: {"message": {"ack_status": "ERR", "error": {}}})
+    assert asyncio.run(sender.request_farmer("FR-0123456789")) is False
+
+
+def test_without_the_url_the_feature_is_off(monkeypatch):
+    from openg2p_registry_cropsown_extension.farmer_reference import request
+    monkeypatch.delenv("REGISTRY_FARMER_REFERENCE_ASYNC_SEARCH_URL", raising=False)
+    assert request.enabled() is False
