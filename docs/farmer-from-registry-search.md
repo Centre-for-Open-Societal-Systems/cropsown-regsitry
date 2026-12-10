@@ -36,7 +36,8 @@ So an approved change in the Farmer Registry reaches Crop without anyone searchi
 farmer only (`farmer-registry.farmer-profile.changed.v1`) is unchanged, for Livestock.
 
 The profile notice is not consent-checked per request (the search is); it goes to whoever subscribes to the topic
-at the WebSub hub. Restrict the hub's subscriptions to the Crop connector, or tell the ministry before enabling it.
+at the WebSub hub. The topic is therefore seeded inactive in the Farmer Registry: enable it (`is_active`) only after hub subscriptions are
+limited to the Crop connector and the ministry has accepted the exposure.
 
 ## Deployed by
 
