@@ -26,13 +26,25 @@ Submit (Crop)            Farmer Registry                 Crop connector / pipeli
   register asks the Farmer Registry for it (`farmer_reference/request.py`) and is refused with "Submit again in a
   minute"; once the answer has added the Farmer, Submit goes through. Unset, behaviour is unchanged.
 
+## The Farmer's own change notice
+
+On every approved farmer change the Farmer Registry also publishes `farmer-registry.farmer-profile.v1`: the farmer
+id and the same `farmer_reference` block as the search answer (without the photo and the land list). The Crop
+connector receiver wraps and signs it, and the pipeline treats it exactly like the search answer (seed `97x`):
+a new Farmer becomes an intake, a known one an identity change request, both under the same approval bindings.
+So an approved change in the Farmer Registry reaches Crop without anyone searching. The notice that names the
+farmer only (`farmer-registry.farmer-profile.changed.v1`) is unchanged, for Livestock.
+
+The profile notice is not consent-checked per request (the search is); it goes to whoever subscribes to the topic
+at the WebSub hub. Restrict the hub's subscriptions to the Crop connector, or tell the ministry before enabling it.
+
 ## Deployed by
 
 | What | Where |
 |---|---|
-| Farmer PARTNER topic `farmer-registry.search-response.crop.v1` | farmer-registry `50_outgestion.sql` |
+| Farmer topics `farmer-registry.search-response.crop.v1` (PARTNER) and `farmer-registry.farmer-profile.v1` | farmer-registry `50_outgestion.sql` |
 | Partner `PARTNER_FARMER_REGISTRY` and its key | oan-helm `environments/*/values/commons-partners.yaml` |
-| WebSub receiver (`sign_registry_payload: false`: the Farmer already signed the answer) | `ci/deploy/definitions.{newdev,staging}.yaml` |
+| WebSub receivers: search answer (`sign_registry_payload: false`, the Farmer signed it) and profile notice (`true`) | `ci/deploy/definitions.{newdev,staging}.yaml` |
 | `REGISTRY_FARMER_REFERENCE_ASYNC_SEARCH_URL` | oan-helm `environments/*/values/cropsown.yaml` |
 | Seeds, template, policies | this package |
 

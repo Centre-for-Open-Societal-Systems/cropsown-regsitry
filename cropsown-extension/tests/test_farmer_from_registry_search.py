@@ -110,3 +110,13 @@ def test_without_the_url_the_feature_is_off(monkeypatch):
     from openg2p_registry_cropsown_extension.farmer_reference import request
     monkeypatch.delenv("REGISTRY_FARMER_REFERENCE_ASYNC_SEARCH_URL", raising=False)
     assert request.enabled() is False
+
+
+def test_the_profile_notice_goes_through_the_same_form_template_and_identity_section():
+    notice = (PACKAGE / "meta_data/zz-oan/97x_farmer_profile_notice.sql").read_text(encoding="utf-8")
+    assert "farmer-registry[.]farmer-profile[.]v1" in notice
+    assert "farmer_registry_search_response_form" in notice            # ADD: the same intake form
+    assert "cropsown_farmer_identity_section_01" in notice             # UPDATE: the same section
+    assert "crop_farmer_search_response_intake_document" in notice     # the same template
+    assert "$.body.message.payload.farmer_id" in notice and "G2PPassThroughEnricherService" in notice
+    assert "awe_policy_configurations" not in notice                   # approval stays with 97v and 97w
