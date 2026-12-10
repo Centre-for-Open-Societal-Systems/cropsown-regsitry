@@ -45,6 +45,7 @@ class RecordContract:
     fin: str = "foundational_id"
     approved_at: str = "last_approved_at"
     status: str = "record_status"
+    farmer_id_query_field: str = "functional_record_id"
     uid_query_field: str = "foundational_id"
     fin_query_field: str = "foundational_id"
 
@@ -127,8 +128,11 @@ class FarmerLookup:
         timestamp = now.isoformat()
         if declared.get("farmer_id"):
             subject_type, subject = "farmer_id", declared["farmer_id"]
-            query_type = "idtype-value"
-            query = {"type": "FID", "value": subject}
+            # The same expression search as for a Fayda ID, on the Farmer ID: the Farmer Registry answers it
+            # with the whole record (the ID-type search returns another shape).
+            query_type = "expression"
+            query = {"type": "expression", "value": {"expression": {"query": {
+                self.contract.farmer_id_query_field: {"$eq": subject}, self.contract.status: {"$eq": "ACTIVE"}}}}}
         else:
             # Fayda ID alone (resolving a Farmer ID): an expression on the Fayda ID.
             field_name = "fayda_fan_id" if declared.get("fayda_fan_id") else "fayda_fin"

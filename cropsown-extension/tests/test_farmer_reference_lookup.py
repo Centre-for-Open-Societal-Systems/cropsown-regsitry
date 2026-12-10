@@ -75,10 +75,11 @@ def consent(request):
     return jwt.decode(criteria(request)["authorize"]["consent_jws"], options={"verify_signature": False})
 
 
-def test_a_farmer_id_is_searched_as_an_idtype_value_query_of_type_fid():
+def test_a_farmer_id_is_searched_as_an_expression_on_the_farmer_id():
     request = lookup().build_request(FARMER)
-    assert criteria(request)["query_type"] == "idtype-value"
-    assert criteria(request)["query"] == {"type": "FID", "value": FARMER}
+    assert criteria(request)["query_type"] == "expression"
+    assert criteria(request)["query"] == {"type": "expression", "value": {"expression": {"query": {
+        "functional_record_id": {"$eq": FARMER}, "record_status": {"$eq": "ACTIVE"}}}}}
     assert consent(request)["subject_id"] == {"type": "farmer_id", "value": FARMER}
 
 
