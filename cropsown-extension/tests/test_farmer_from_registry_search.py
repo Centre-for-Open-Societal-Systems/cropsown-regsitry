@@ -50,7 +50,7 @@ def test_a_value_the_answer_lacks_is_left_out_but_false_is_kept():
 
 def test_a_farmer_with_only_an_id_still_renders():
     sections = render({"farmer_id": "FR-0123456789"})
-    assert sections["cs_farmer_identity"] == [{"farmer_id": "FR-0123456789"}]
+    assert sections["cs_farmer_identity"] == [{"functional_record_id": "FR-0123456789", "farmer_id": "FR-0123456789"}]
     assert all(rows == [{}] for name, rows in sections.items() if name != "cs_farmer_identity")
 
 
