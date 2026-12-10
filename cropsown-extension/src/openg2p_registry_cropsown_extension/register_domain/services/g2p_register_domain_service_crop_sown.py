@@ -650,12 +650,10 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
         if not reopening:
             return
         await self._check_unique_farmer_per_year(change_request, session)
-        from ...farmer_reference.validate import farmer_problem
-        problem = await farmer_problem(record)
-        if problem:
+        from ...farmer_reference.request import farmer_is_here
+        if not await farmer_is_here(session, record.farmer_id):
             validation_error(
-                "This crop sown record cannot be reactivated: its farmer is not active in the Farmer Registry. "
-                + problem[1]
+                "This crop sown record cannot be reactivated: its farmer is not an active farmer in this registry."
             )
 
     async def _check_immutable_header_season_and_year(

@@ -43,3 +43,10 @@ Consent: the Crop partner's Consent Manager policy must allow the subject type `
 * `pipeline_change_request.py`: the Celery worker lacks the section payload validator and never starts the approval
   workflow of a pipeline change request. Both are added for the Celery worker only; remove when the platform does them.
 * The Farmer register's `post_ingest` no longer refuses writes: a Farmer can now be added by an approved intake.
+
+## Python removed
+
+`farmer_reference/validate.py` (the synchronous "does this Farmer exist" check, 53 lines) and its tests. Still
+present because other callers need them: `farmer_reference/lookup.py` response verification and
+`controllers/farmer_resolve.py` + `resolve.py`, which serve `POST /oan/farmer-reference/resolve` for the iFarm
+integration and the sample-data loader.

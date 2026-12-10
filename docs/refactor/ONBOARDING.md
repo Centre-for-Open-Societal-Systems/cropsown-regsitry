@@ -26,11 +26,11 @@ echo the request, hold exactly one ACTIVE record and carry the declared IDs. A F
 `/oan/farmer-reference/resolve` endpoint used by the iFarm integration) is searched with an expression query on the
 Fayda ID and returns the Farmer ID.
 
-`farmer_reference/validate.py` applies the check, read only, on Validate and on Submit of a Crop Sown intake
-(`CropIntakeService`) and before a closed record is reopened. A missing or malformed ID is reported by the field
-checks; an unknown farmer, IDs of different farmers, an unapproved farmer and an unreachable registry each get their
-own plain sentence (`farmer_reference/messages.py`) and issue code (`FARMER_NOT_FOUND`, `FARMER_IDENTITY_MISMATCH`,
-`LOOKUP_UNAVAILABLE`).
+On Submit of a Crop Sown intake (`CropIntakeService`), a Farmer that is not yet in this registry's Farmer register
+is requested from the Farmer Registry (`farmer_reference/request.py`, see `docs/farmer-from-registry-search.md`) and
+Submit stops until it has arrived. A missing or malformed ID is reported by the field checks. The earlier
+synchronous existence check (`farmer_reference/validate.py`) was removed; before a closed record is reopened its
+Farmer must be an active Farmer here.
 
 ## Configuration
 

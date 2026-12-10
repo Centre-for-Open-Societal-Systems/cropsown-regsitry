@@ -84,6 +84,7 @@ class FakeClient:
 
 @pytest.fixture
 def sender(monkeypatch):
+    pytest.importorskip("openg2p_registry_core")
     from openg2p_registry_cropsown_extension.farmer_reference import request
     monkeypatch.setenv("REGISTRY_FARMER_REFERENCE_ASYNC_SEARCH_URL", "http://farmer/dci/async/search")
     lookup = SimpleNamespace(config=SimpleNamespace(timeout_seconds=1),
@@ -105,6 +106,7 @@ def test_a_refused_request_is_reported_not_raised(sender):
 
 
 def test_without_the_url_the_feature_is_off(monkeypatch):
+    pytest.importorskip("openg2p_registry_core")
     from openg2p_registry_cropsown_extension.farmer_reference import request
     monkeypatch.delenv("REGISTRY_FARMER_REFERENCE_ASYNC_SEARCH_URL", raising=False)
     assert request.enabled() is False
