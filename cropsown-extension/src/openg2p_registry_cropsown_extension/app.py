@@ -35,9 +35,8 @@ class Initializer(BaseInitializer):
         await super().fastapi_app_startup(app)
         from importlib.util import find_spec
         if find_spec("openg2p_registry_staff_api"):
-            from .controllers import OANFarmerResolveController, OANIdentityVerificationController
+            from .controllers import OANIdentityVerificationController
             OANIdentityVerificationController().post_init()
-            OANFarmerResolveController().post_init()
 
     def migrate_database(self, args):
         async def migrate():

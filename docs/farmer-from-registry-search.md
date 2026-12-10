@@ -46,7 +46,8 @@ Consent: the Crop partner's Consent Manager policy must allow the subject type `
 
 ## Python removed
 
-`farmer_reference/validate.py` (the synchronous "does this Farmer exist" check, 53 lines) and its tests. Still
-present because other callers need them: `farmer_reference/lookup.py` response verification and
-`controllers/farmer_resolve.py` + `resolve.py`, which serve `POST /oan/farmer-reference/resolve` for the iFarm
-integration and the sample-data loader.
+`farmer_reference/validate.py` (the synchronous "does this Farmer exist" check) and the Fayda-to-Farmer-ID
+resolver (`controllers/farmer_resolve.py`, `farmer_reference/resolve.py`, `POST /oan/farmer-reference/resolve`).
+The iFarm integration now holds an event that has no Farmer ID until one is supplied (it no longer fills it from
+the Fayda ID), and the sample-data loader reads the Farmer ID from this registry's Farmer register (a person
+not there yet waits for the next run). Kept: `farmer_reference/lookup.py`, which the reactivation check uses.
