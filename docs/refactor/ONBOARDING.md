@@ -30,7 +30,7 @@ On Submit of a Crop Sown intake (`CropIntakeService`), a Farmer that is not yet 
 is requested from the Farmer Registry (`farmer_reference/request.py`, see `docs/farmer-from-registry-search.md`) and
 Submit stops until it has arrived. A missing or malformed ID is reported by the field checks. The earlier
 synchronous existence check (`farmer_reference/validate.py`) was removed; before a closed record is reopened its
-Farmer must be an active Farmer here.
+Farmer is checked as active against the Farmer Registry (signed lookup).
 
 ## Configuration
 

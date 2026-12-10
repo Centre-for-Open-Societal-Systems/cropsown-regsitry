@@ -61,7 +61,9 @@ def run_pre_approve(section_id, payload_row=None, farmer_status="ACTIVE", unique
     service = G2PRegisterDomainServiceCropSown()
     mocks = {name: AsyncMock(side_effect=AssertionError(name + " ran")) for name in CHECKS}
     mocks["_check_unique_farmer_per_year"] = unique or AsyncMock()
-    here = AsyncMock(return_value=farmer_status == "ACTIVE")
+    from openg2p_registry_cropsown_extension.farmer_reference.profile import FarmerReferenceError
+    lookup = AsyncMock(side_effect=None if farmer_status == "ACTIVE" else FarmerReferenceError("FARMER_REFERENCE_NOT_FOUND"))
+    configured = lambda: SimpleNamespace(lookup=lookup)
 
     async def get(model, key):
         return RECORD
@@ -70,7 +72,7 @@ def run_pre_approve(section_id, payload_row=None, farmer_status="ACTIVE", unique
         return_value=SimpleNamespace(change_payload=[payload_row or {**ECHO, "record_status": "INACTIVE",
                                                                      "record_status_reason": "closed"}])))
     with patch.multiple(G2PRegisterDomainServiceCropSown, **mocks), \
-            patch("openg2p_registry_cropsown_extension.farmer_reference.request.farmer_is_here", here), \
+            patch("openg2p_registry_cropsown_extension.farmer_reference.configuration.configured_lookup", configured), \
             patch.object(cr_module.G2PRegisterChangeRequestService, "get_component", return_value=cr_service):
         asyncio.run(service.pre_approve(change_request(section_id), session=session))
     return mocks
@@ -97,7 +99,7 @@ def test_reopening_with_another_active_record_that_year_is_refused():
 
 
 def test_reopening_for_an_inactive_farmer_is_refused():
-    with pytest.raises(G2PRegistryException, match="not an active farmer"):
+    with pytest.raises(G2PRegistryException, match="not active in the Farmer Registry"):
         run_pre_approve("cropsown_record_header", {**ECHO, "record_status": "ACTIVE"}, farmer_status="INACTIVE")
 
 
