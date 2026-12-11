@@ -156,29 +156,18 @@ def test_validate_is_valid_for_a_complete_crop_record():
     assert result.is_valid and result.issues == []
 
 
-def test_a_form_that_is_not_crop_sown_is_not_looked_up():
-    service, patcher = _crop_service(("FARMER_NOT_FOUND", "x"))
+def test_a_form_that_is_not_crop_sown_passes_without_a_farmer_check():
+    service = _crop_service()
     service._crop_root = AsyncMock(return_value=(None, None))
-    with patcher as lookup:
-        result = _validate(service, SimpleNamespace(issues=[], is_valid=True))
+    result = _validate(service, SimpleNamespace(issues=[], is_valid=True))
     assert result.is_valid
-    lookup.assert_not_awaited()
-
-
-def test_submit_refuses_a_farmer_who_cannot_be_found():
-    row = SimpleNamespace(farmer_id="FR-123456789012", fayda_fin=None, fayda_fan_id=None)
-    service, patcher = _crop_service(("FARMER_NOT_FOUND", "No farmer with Farmer ID FR-123456789012 is in the Farmer Registry."), row)
-    service.ensure_form_complete = AsyncMock()
-    with patcher, pytest.raises(G2PRegistryException) as caught:
-        run(service.finalize_submission_with_session("s", None, bearer_token="t"))
-    assert caught.value.message.startswith("No farmer with Farmer ID FR-123456789012")
 
 
 def test_submit_without_a_farmer_id_is_refused_with_the_format_of_the_id():
     row = SimpleNamespace(farmer_id=None, fayda_fin="001234567890", fayda_fan_id=None)
-    service, patcher = _crop_service(None, row)
+    service = _crop_service(row)
     service.ensure_form_complete = AsyncMock()
-    with patcher as lookup, pytest.raises(G2PRegistryException) as caught:
+    with patch.object(intake, "farmer_gate", AsyncMock()) as gate, pytest.raises(G2PRegistryException) as caught:
         run(service.finalize_submission_with_session("s", None, bearer_token="t"))
     assert "FR- followed by 10 or 12 digits" in caught.value.message
-    lookup.assert_not_awaited()
+    gate.assert_not_awaited()

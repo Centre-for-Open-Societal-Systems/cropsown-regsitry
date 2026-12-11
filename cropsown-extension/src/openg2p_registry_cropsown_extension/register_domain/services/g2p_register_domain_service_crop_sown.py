@@ -659,9 +659,9 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
         try:
             await asyncio.wait_for(configured_lookup().lookup(record.farmer_id), 8.0)
         except FarmerReferenceError as error:
+            reason = messages.explain(str(error), {"farmer_id": record.farmer_id}, getattr(error, "detail", None))
             validation_error(
-                "This crop sown record cannot be reactivated: its farmer is not active in the Farmer Registry. "
-                + messages.explain(str(error), {"farmer_id": record.farmer_id}, getattr(error, "detail", None))
+                "This crop sown record cannot be reactivated: its farmer is not active in the Farmer Registry. " + reason
             )
         except Exception:  # noqa: BLE001 - signing, transport or timeout: refuse rather than reopen unchecked
             validation_error(
