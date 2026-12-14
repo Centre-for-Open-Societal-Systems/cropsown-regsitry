@@ -1,3 +1,5 @@
+-- Stored cluster status values move to the current list.
+
 -- Sowing and Harvest rows take "Cluster / non cluster status" from the Master Data
 -- list CLUSTER_STATUS (CLUSTERED, INDEPENDENT), as the Infestation rows already do,
 -- instead of the form's own options (CLUSTER, INDEPENDENT).

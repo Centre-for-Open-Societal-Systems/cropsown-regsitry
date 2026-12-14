@@ -1,3 +1,5 @@
+-- Stored Master Data codes move to the Gen1 codes of the ETH-OAN pack.
+
 -- Master Data codes: the ETH-OAN pack (openg2p-data PR #94) renamed codes of
 -- the lists below to the Gen1 codes (scripts/packs/sources/gen1_alignment/
 -- crosswalk.csv). This file moves what Crop Sown already holds to the new codes:
@@ -24,6 +26,7 @@
 -- skipped.
 
 CREATE TEMP TABLE codelist_renamed (list_id text, old_code text, new_code text, PRIMARY KEY (list_id, old_code));
+
 INSERT INTO codelist_renamed (list_id, old_code, new_code) VALUES
   ('CROP_CATEGORY', 'CROPCAT_CEREAL', 'cereals'),
   ('CROP_CATEGORY', 'CROPCAT_OILSEED', 'oil_seeds'),
@@ -284,6 +287,7 @@ INSERT INTO codelist_renamed (list_id, old_code, new_code) VALUES
 ON CONFLICT DO NOTHING;
 
 CREATE TEMP TABLE codelist_stored (column_name text, list_id text, register text, PRIMARY KEY (column_name, register));
+
 INSERT INTO codelist_stored (column_name, list_id, register) VALUES
   ('commodity', 'CROP_COMMODITY', 'harvests'),
   ('commodity', 'CROP_COMMODITY', 'sowings'),
@@ -318,6 +322,7 @@ INSERT INTO codelist_stored (column_name, list_id, register) VALUES
 ON CONFLICT DO NOTHING;
 
 CREATE TEMP TABLE codelist_labels (old_code text, new_code text, PRIMARY KEY (old_code, new_code));
+
 INSERT INTO codelist_labels (old_code, new_code) VALUES
   ('AFAAN_OROMO', 'Afaan Oromoo'),
   ('AFAR', 'Afar'),
@@ -703,5 +708,7 @@ UPDATE "public"."registry_languages" l
  WHERE l."language_id" = add."language_id";
 
 DROP FUNCTION pg_temp.codelist_recode(jsonb);
+
 DROP FUNCTION pg_temp.codelist_recode_text(text, text);
+
 DROP TABLE codelist_renamed, codelist_stored, codelist_labels;

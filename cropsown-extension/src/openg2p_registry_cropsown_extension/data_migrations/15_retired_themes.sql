@@ -1,3 +1,5 @@
+-- Themes no longer shipped. A theme the registry is set to use is kept.
+
 -- The seven ATI brand themes are retired: the staff-portal theme is data in
 -- openg2p-data (oan_theme, rendered into 90_oan_theme.sql), which holds the crop
 -- palette (#009147, #91AC34). Seed upserts never delete, so long-lived
