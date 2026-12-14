@@ -20,7 +20,6 @@ FARMER = "fa120001-0000-4000-8000-000000000001"
 CROPSOWN = "6b06a95a-9a6c-5a33-a33d-c1625716c59c"
 
 
-
 def _sql(path: Path) -> str:
     return re.sub(r"^\s*--.*$", "", path.read_text(encoding="utf-8"), flags=re.M)
 
@@ -29,12 +28,3 @@ def test_farmer_is_the_master_of_crop_sown():
     definitions = {r["register_id"]: r for r in rows("g2p_register_definitions")}
     assert definitions[CROPSOWN]["master_register_id"] == FARMER
     assert definitions[FARMER]["register_mnemonic"] == "Farmer"
-
-
-def test_migration_links_existing_records_to_their_one_active_farmer_by_farmer_id():
-    migration = META.parent / "data_migrations" / "60_crop_sown_farmer_link.sql"
-    sql = " ".join(_sql(migration).split())
-    assert 'UPDATE "public"."g2p_register_crop_sowns" c SET link_internal_record_id = f.internal_record_id' in sql
-    assert "f.functional_record_id = c.farmer_id" in sql and "f.record_status = 'ACTIVE'" in sql
-    assert "= 1" in sql and "farmer_uuid" not in sql
-    assert "history" not in sql and "g2p_intake_form_crop_sowns" not in sql

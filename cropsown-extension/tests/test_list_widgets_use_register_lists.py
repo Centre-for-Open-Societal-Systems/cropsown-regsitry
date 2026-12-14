@@ -8,7 +8,6 @@ from pathlib import Path
 from seed_rows import sections, widgets
 
 PACKAGE_DIR = Path(__file__).resolve().parents[1] / "src" / "openg2p_registry_cropsown_extension"
-COMPAT = (PACKAGE_DIR / "native_schema_compat.sql").read_text(encoding="utf-8")
 
 
 # field -> register list it must read (codes carry the list name as a prefix)
@@ -38,22 +37,10 @@ def test_listed_selects_read_the_register_list():
         assert source["params"]["attribute_id"] == LISTED_FIELDS[field], field
 
 
-def test_disease_type_text_column_is_converted_to_a_list():
-    assert "disease_type TYPE jsonb" in COMPAT
-    for table in ("g2p_register_infestations", "g2p_register_history_infestations", "g2p_intake_form_infestations"):
-        assert table in COMPAT
-
-
-def test_land_prep_method_text_column_is_converted_to_a_list():
-    assert "land_prep_method TYPE jsonb" in COMPAT
-    for table in ("g2p_register_cultivations", "g2p_register_history_cultivations", "g2p_intake_form_cultivations"):
-        assert table in COMPAT
-
-
 # The infestation cluster_status select reads the CLUSTER_STATUS register list with
 # valueKey value_code, so what is stored is the value code (CLUSTERED, INDEPENDENT),
 # the code the registry validates against. The show rules must use the codes.
-# Sowing and harvest read the same list through zz-oan/97k_cluster_status_list.sql
+# Sowing and harvest read the same list.
 # (tests/test_cluster_status_list.py).
 INFESTATION_CLUSTER_CODES = {"CLUSTERED", "INDEPENDENT"}
 

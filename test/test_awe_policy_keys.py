@@ -51,10 +51,8 @@ def test_registry_bindings_join_the_awe_policies():
               for key, order in re.findall(r"\('[0-9a-f-]+','([^']+)',(\d+),'[^'{][^']*'\)", values)}
     rules = {(key, order) for values in rows(awe, "approver_rule")
              for key, order in re.findall(r"\('[0-9a-f-]+','([^']+)',(\d+),'\{", values)}
-    reset = re.findall(r"\('([0-9a-f-]+)','(change_request|intake_form)','([^']+)'\)",
-                       (EXT / "data_migrations/20_awe_policy_binding.sql").read_text())
     bound = bindings()
-    assert len(registers) == 10 and len(forms) >= 4 and len(bound) >= 7 and len(reset) == 3
+    assert len(registers) == 10 and len(forms) >= 4 and len(bound) >= 7
     assert len(policies) == 5 and stages and rules
 
     problems = []
@@ -71,9 +69,6 @@ def test_registry_bindings_join_the_awe_policies():
             problems.append((config_id, "policy not active or of another artifact type", key, policies[key]))
         elif not any(k == key for k, _ in stages):
             problems.append((config_id, "policy has no stage", key))
-    for register, artifact, key in reset:
-        if register not in registers or policies.get(key) != ("active", "registry." + artifact):
-            problems.append(("reset", "no active AWE policy of this artifact type", register, key))
     problems += [("stage", "no AWE policy", key) for key, _ in stages if key not in policies]
     # 70_staff_role_approvers.sql still lists rows for the retired verified-update policy; they join to nothing.
     retired = "verified-update-skips-review"

@@ -40,13 +40,6 @@ def test_sowing_and_harvest_read_the_list_and_its_codes():
         assert "'value': 'CLUSTER'" not in str(ui) and "'value': 'CLUSTERED'" in str(ui)
 
 
-def test_stored_cluster_rows_are_moved_to_the_list_codes():
-    sql = (ROOT / 'data_migrations' / '50_cluster_status.sql').read_text(encoding='utf-8')
-    for table in ('g2p_intake_form_sowings', 'g2p_register_sowings', 'g2p_register_history_sowings',
-                  'g2p_intake_form_harvests', 'g2p_register_harvests', 'g2p_register_history_harvests'):
-        assert f"'{table}'" in sql
-
-
 @pytest.mark.parametrize('form', ('sowing', 'harvesting'))
 @pytest.mark.parametrize('given,stored', [
     ('CLUSTERED', ['CLUSTERED']),

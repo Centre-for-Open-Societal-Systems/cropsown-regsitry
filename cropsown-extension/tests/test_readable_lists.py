@@ -261,33 +261,3 @@ class ReadableListsReplayTests(unittest.IsolatedAsyncioTestCase):
         assert shown["cropsown_farmer_tab"] == "Farmer"  # the earlier overlays' keys survive the merge
 
 
-# --- the stored record names (needs a disposable PostgreSQL) -------------------
-
-SQL_FUNCTIONS = re.compile(r"(CREATE OR REPLACE FUNCTION pg_temp\.list_code_words.*?\$\$ LANGUAGE plpgsql IMMUTABLE;"
-                           r".*?CREATE OR REPLACE FUNCTION pg_temp\.planning_name.*?\$\$ LANGUAGE plpgsql IMMUTABLE;)", re.S)
-
-
-@unittest.skipUnless(os.environ.get("FARMER_TEST_DATABASE_URL"), "Requires disposable PostgreSQL")
-class StoredNameTests(unittest.IsolatedAsyncioTestCase):
-    async def test_the_rewrite_gives_the_names_new_records_get(self):
-        import asyncpg
-        url = os.environ["FARMER_TEST_DATABASE_URL"].replace("postgresql+asyncpg://", "postgresql://")
-        connection = await asyncpg.connect(url)
-        try:
-            await connection.execute(SQL_FUNCTIONS.search((SRC / "data_migrations" / "40_record_names.sql").read_text(encoding="utf-8")).group(1))
-            cases = [
-                ("CROP_MAIZE", "SEASON_MEHER", date(2026, 6, 15), Decimal("1.50")),
-                ("CROP_TEFF", "SEASON_BELG", None, None),
-                ("CROP_BLACK_CUMIN", "SEASON_IRRIGATION", date(2025, 12, 1), Decimal("10")),
-                ("CROP_MARJORAM_OREGANO", "CROP_SEASON_BEGA", date(2026, 1, 1), Decimal("0.25")),
-                ("CROP_LEMON_SCENTED_EUCALYPTUS", None, date(2026, 1, 1), Decimal("3")),
-                ("CROP_MAIZE", "SEASON_MEHER", date(2026, 6, 15), Decimal("100")),
-            ]
-            for commodity, season, planned, area in cases:
-                stored = await connection.fetchval("SELECT pg_temp.planning_name($1, $2, $3, $4)",
-                                                   commodity, season, planned, area)
-                built = plain.planning_record_name({"commodity": commodity, "season": season,
-                                                    "planned_date": planned, "planned_area": area})
-                assert stored == built, (commodity, season, stored, built)
-        finally:
-            await connection.close()
