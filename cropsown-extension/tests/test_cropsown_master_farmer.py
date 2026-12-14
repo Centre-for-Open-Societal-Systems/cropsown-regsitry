@@ -9,6 +9,7 @@ import pytest
 from sqlalchemy import String
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from seed_rows import rows
 
 PACKAGE = "openg2p_registry_cropsown_extension"
 if os.environ.get("REGISTRY_EXTENSION_MODULE", PACKAGE) != PACKAGE:
@@ -24,22 +25,15 @@ def _sql(path: Path) -> str:
     return re.sub(r"^\s*--.*$", "", path.read_text(encoding="utf-8"), flags=re.M)
 
 
-def test_overlay_makes_farmer_the_master_of_crop_sown():
-    overlay = META / "zz-oan" / "97t_cropsown_master_farmer.sql"
-    sql = " ".join(_sql(overlay).split())
-    assert f"""SET "master_register_id" = '{FARMER}'""" in sql
-    assert f"""WHERE "register_id" = '{CROPSOWN}'""" in sql
-    # The Farmer register row is created by zz_farmer_register.sql; the overlay waits for it.
-    assert f"""WHERE "register_id" = '{FARMER}' AND "register_mnemonic" = 'Farmer'""" in sql
-    # Nothing later puts Crop Sown back at the top level.
-    for path in sorted((META / "zz-oan").glob("*.sql")):
-        if path.name > overlay.name:
-            assert "master_register_id" not in _sql(path), path.name
+def test_farmer_is_the_master_of_crop_sown():
+    definitions = {r["register_id"]: r for r in rows("g2p_register_definitions")}
+    assert definitions[CROPSOWN]["master_register_id"] == FARMER
+    assert definitions[FARMER]["register_mnemonic"] == "Farmer"
 
 
-def test_overlay_links_existing_records_to_their_one_active_farmer_by_farmer_id():
-    overlay = META / "zz-oan" / "97t_cropsown_master_farmer.sql"
-    sql = " ".join(_sql(overlay).split())
+def test_migration_links_existing_records_to_their_one_active_farmer_by_farmer_id():
+    migration = META.parent / "data_migrations" / "60_crop_sown_farmer_link.sql"
+    sql = " ".join(_sql(migration).split())
     assert 'UPDATE "public"."g2p_register_crop_sowns" c SET link_internal_record_id = f.internal_record_id' in sql
     assert "f.functional_record_id = c.farmer_id" in sql and "f.record_status = 'ACTIVE'" in sql
     assert "= 1" in sql and "farmer_uuid" not in sql

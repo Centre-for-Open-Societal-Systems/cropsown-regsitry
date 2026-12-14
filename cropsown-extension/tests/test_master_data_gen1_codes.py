@@ -1,20 +1,20 @@
 """Master Data codes follow the Gen1 codes of the ETH-OAN pack (openg2p-data PR #94): what Crop Sown
-offers and writes is the new code, and 97s_master_data_gen1_codes.sql moves what it already holds."""
+offers and writes is the new code, and data_migrations/30_codelist_codes.sql moves what it already holds."""
 
 import csv
 import importlib.util
 import pathlib
 import re
+from seed_rows import sections
 
 ROOT = pathlib.Path(__file__).resolve().parents[1] / "src" / "openg2p_registry_cropsown_extension"
 REPO = pathlib.Path(__file__).resolve().parents[2]
-ZZ_OAN = ROOT / "meta_data" / "zz-oan"
-OVERLAY = ZZ_OAN / "97s_master_data_gen1_codes.sql"
+MIGRATION = ROOT / "data_migrations" / "30_codelist_codes.sql"
 
 
 def renamed():
-    """list -> {old: new} from the overlay's codelist_renamed rows."""
-    sql = OVERLAY.read_text(encoding="utf-8")
+    """list -> {old: new} from the migration's codelist_renamed rows."""
+    sql = MIGRATION.read_text(encoding="utf-8")
     block = sql.split("INSERT INTO codelist_renamed")[1].split("ON CONFLICT")[0]
     out = {}
     for list_id, old, new in re.findall(r"\('([A-Z_]+)', '((?:[^']|'')*)', '((?:[^']|'')*)'\)", block):
@@ -22,16 +22,14 @@ def renamed():
     return out
 
 
-def test_the_overlay_moves_every_coded_column_and_keeps_the_dates_last():
-    sql = OVERLAY.read_text(encoding="utf-8")
+def test_the_migration_moves_every_coded_column():
+    sql = MIGRATION.read_text(encoding="utf-8")
     for column, register in (("commodity", "cultivations"), ("disease_type", "infestations"),
                              ("ownership_type", "plannings"), ("water_source", "clusters"),
                              ("gender", "farmers")):
         assert f"('{column}', " in sql and f", '{register}')" in sql
     assert renamed()["CROP_COMMODITY"]["CROP_TEFF"] == "teff"
     assert renamed()["GENDER"] == {"MALE": "Male", "FEMALE": "Female"}
-    names = sorted(p.name for p in ZZ_OAN.glob("*.sql"))
-    assert names[-1] == "98_ethiopian_dates.sql" and len({n.split("_")[0] for n in names}) == len(names)
 
 
 def test_the_odk_crop_list_offers_no_code_the_overlay_replaces():
@@ -45,11 +43,9 @@ def test_the_odk_crop_list_offers_no_code_the_overlay_replaces():
 
 
 def test_gender_is_the_gender_code_everywhere_crop_sown_sets_it():
-    for path in (ROOT / "meta_data" / "register-metadata" / "zz_farmer_register.sql",
-                 ZZ_OAN / "40_farmer_tab_layout.sql"):
-        text = path.read_text(encoding="utf-8")
-        assert not re.search(r'"value": ?"(MALE|FEMALE)"', text), path.name
-        assert re.search(r'"value": ?"Male"', text) and re.search(r'"value": ?"Female"', text), path.name
+    text = str(sections())
+    assert not re.search(r"'value': '(MALE|FEMALE)'", text)
+    assert re.search(r"'value': 'Male'", text) and re.search(r"'value': 'Female'", text)
     spec = importlib.util.spec_from_file_location("claims", ROOT / "register_domain" / "identity_claims.py")
     claims = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(claims)
