@@ -3,7 +3,7 @@
 -- Native policy resolution requires exactly one binding per effective scope.
 -- Retire duplicate binding metadata only. AWE
 -- policies, requests, tasks, decisions, IAM grants and domain rows are untouched.
--- The Farmer-reference section binding is owned by zzz_farmer_reference_awe.sql
+-- The Farmer-reference section binding is owned by the seeded AWE bindings
 -- (policy switch and context fields) and is excluded from the reset.
 
 UPDATE "public".g2p_registry_awe_policy_configurations c
