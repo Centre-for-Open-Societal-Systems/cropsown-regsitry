@@ -70,9 +70,7 @@ def test_registry_bindings_join_the_awe_policies():
         elif not any(k == key for k, _ in stages):
             problems.append((config_id, "policy has no stage", key))
     problems += [("stage", "no AWE policy", key) for key, _ in stages if key not in policies]
-    # 70_staff_role_approvers.sql still lists rows for the retired verified-update policy; they join to nothing.
-    retired = "verified-update-skips-review"
     problems += [("rule", "no such stage", key, order) for key, order in rules
-                 if (key, order) not in stages and not key.endswith(retired)]
+                 if (key, order) not in stages]
     problems += [("stage", "no approver rule", key, order) for key, order in stages if (key, order) not in rules]
     assert not problems, problems
