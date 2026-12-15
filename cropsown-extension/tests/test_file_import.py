@@ -316,7 +316,6 @@ def test_sowing_and_harvest_cluster_status_are_lists_and_headers_ignore_case():
 
 
 @pytest.mark.parametrize('form,change,message', [
-    ('planning', {'farmer_id': 'FR-1'}, 'column farmer_id'),
     ('planning', {'fayda_id': '12345'}, 'column fayda_id'),
     ('planning', {'crop_year': '26'}, 'column crop_year'),
     ('planning', {'production_season': ''}, 'column production_season'),
@@ -508,8 +507,23 @@ def test_file_import_takes_a_ten_digit_farmer_id(form, farmer_id):
 
 
 @pytest.mark.parametrize('form', sorted(FORMS))
+@pytest.mark.parametrize('farmer_id', ['FR-123456789012', 'FR-123456789', ''])
+def test_file_import_refuses_a_farmer_id_with_the_readable_message(form, farmer_id):
+    with pytest.raises(UndefinedError) as refused:
+        render(form, {**BASE, 'farmer_id': farmer_id, 'land_id': 'L1', 'commodity': 'CROP_TEFF'})
+    assert str(refused.value) == 'Farmer ID must be FR- plus 10 digits'
+
+
+@pytest.mark.parametrize('form', sorted(FORMS))
+def test_file_import_without_a_farmer_id_column_is_still_refused(form):
+    row = {key: value for key, value in BASE.items() if key != 'farmer_id'}
+    with pytest.raises(UndefinedError, match='^Farmer ID must be FR- plus 10 digits$'):
+        render(form, {**row, 'land_id': 'L1', 'commodity': 'CROP_TEFF'})
+
+
+@pytest.mark.parametrize('form', sorted(FORMS))
 @pytest.mark.parametrize('farmer_id', ['FR-', 'FR-123456789', 'FR-12345678901', 'FR-1234567890123', 'FR-12345A7890', '1234567890',
                                        'FR-' + '١' * 10, 'FR-' + '١' * 12, 'FR-' + '１' * 10])
 def test_file_import_rejects_other_farmer_id_lengths(form, farmer_id):
-    with pytest.raises(UndefinedError, match='column farmer_id must be FR- followed by 10 digits'):
+    with pytest.raises(UndefinedError, match='^Farmer ID must be FR- plus 10 digits$'):
         render(form, {**BASE, 'farmer_id': farmer_id, 'land_id': 'L1', 'commodity': 'CROP_TEFF'})
