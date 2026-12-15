@@ -219,7 +219,8 @@ async def resolve_production_season(record: dict, session) -> str | None:
     refuses a blank or invalid crop year and season (CropIntakeService._season_problem), and a
     saved Crop record keeps its season (_validate_immutability_of_season_and_year). A mismatch
     that was found is always refused. tests/test_season_check_fails_open.py pins both sides.
-    Neither the repository docs nor the OpenG2P docs ask for the check to fail closed."""
+    The repository docs and CONTRIBUTING do not ask for the check to fail closed; the OpenG2P
+    docs were not checked."""
     if not isinstance(record, dict):
         return None
 

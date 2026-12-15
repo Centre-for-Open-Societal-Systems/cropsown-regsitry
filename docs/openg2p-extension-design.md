@@ -72,7 +72,7 @@ fails open on purpose:
 
 A database fault therefore never blocks a save. It is not the only guard: Submit refuses a blank or
 invalid crop year and production season, and a saved Crop record keeps its season. Neither this
-repository's docs nor the OpenG2P docs call for the check to fail closed, so it stays as it is. The
+repository's docs nor CONTRIBUTING call for the check to fail closed, so it stays as it is. The OpenG2P docs were not checked. The
 cases are pinned in `cropsown-extension/tests/test_season_check_fails_open.py`; changing the
 behaviour means changing that file with it.
 
