@@ -61,9 +61,9 @@ helm status "$HELM_RELEASE" -n "$HELM_NAMESPACE" > /dev/null
 kubectl get secret -n "$HELM_NAMESPACE" commons-postgresql -o name > /dev/null
 remote true
 IDGEN_DB="${IDGEN_DB:-$(kubectl get deployment -n "$HELM_NAMESPACE" "$HELM_RELEASE-id-generator" \
-  -o jsonpath='{.spec.template.spec.containers[*].env[?(@.name=="DB_NAME")].value}' 2> /dev/null || true)}"
+  -o jsonpath='{.spec.template.spec.containers[?(@.name=="id-generator")].env[?(@.name=="DB_NAME")].value}' 2> /dev/null || true)}"
 [ -n "$IDGEN_DB" ] || {
-  echo "Cannot tell the ID-generator database: Deployment $HELM_RELEASE-id-generator has no DB_NAME. Set IDGEN_DB; nothing was changed." >&2
+  echo "Cannot tell the ID-generator database: Deployment $HELM_RELEASE-id-generator has no DB_NAME on its id-generator container. Set IDGEN_DB; nothing was changed." >&2
   exit 1
 }
 
@@ -125,23 +125,23 @@ spec:
               # Stay up until the archive is copied out and the databases are dropped.
               while [ ! -f DONE ]; do sleep 5; done
 EOF
-kubectl wait -n "$HELM_NAMESPACE" --for=condition=Ready pod -l "job-name=$JOB" --timeout=300s > /dev/null || {
-  kubectl logs -n "$HELM_NAMESPACE" "job/$JOB" --tail=20 >&2 || true
-  echo 'Database archive failed; nothing was changed.' >&2
-  exit 1
-}
-POD=$(kubectl get pod -n "$HELM_NAMESPACE" -l "job-name=$JOB" -o name | head -n 1)
-POD=${POD#pod/}
-test -n "$POD"
+# The Job's pod stays up until the databases are dropped, so it never completes on success; a Job
+# that failed (a missing database, a failed dump) is seen at once instead of after a timeout.
+POD=
 for _ in $(seq 1 120); do
-  if kubectl exec -n "$HELM_NAMESPACE" "$POD" -- test -f /tmp/READY 2> /dev/null; then break; fi
-  if [[ "$(kubectl get pod -n "$HELM_NAMESPACE" "$POD" -o jsonpath='{.status.phase}')" == Failed ]]; then
+  if [[ "$(kubectl get job -n "$HELM_NAMESPACE" "$JOB" -o jsonpath='{.status.conditions[?(@.type=="Failed")].status}')" == True ]]; then
+    kubectl logs -n "$HELM_NAMESPACE" "job/$JOB" --tail=20 >&2 || true
     echo 'Database archive failed; nothing was changed.' >&2
     exit 1
   fi
+  POD=$(kubectl get pod -n "$HELM_NAMESPACE" -l "job-name=$JOB" -o jsonpath='{.items[0].metadata.name}' 2> /dev/null || true)
+  if [ -n "$POD" ] && kubectl exec -n "$HELM_NAMESPACE" "$POD" -- test -f /tmp/READY 2> /dev/null; then break; fi
   sleep 5
 done
-kubectl exec -n "$HELM_NAMESPACE" "$POD" -- test -f /tmp/READY
+if [ -z "$POD" ] || ! kubectl exec -n "$HELM_NAMESPACE" "$POD" -- test -f /tmp/READY 2> /dev/null; then
+  echo 'Database archive did not finish in time; nothing was changed.' >&2
+  exit 1
+fi
 mkdir -p "$STATE/backup"
 for name in "$REGISTRY_DB.dump" "$IDGEN_DB.dump" SHA256SUMS; do
   kubectl cp -n "$HELM_NAMESPACE" "$POD:/tmp/$name" "$STATE/backup/$name" > /dev/null
