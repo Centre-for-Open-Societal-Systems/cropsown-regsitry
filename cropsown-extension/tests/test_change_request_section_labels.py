@@ -26,3 +26,28 @@ def test_record_header_mnemonics_have_labels_in_every_seeded_language():
         messages = json.loads(row["domain_translation"])
         for key in keys:
             assert messages[key] == messages["record_status"], (row["language_code"], key)
+
+
+def test_crop_record_section_mnemonics_read_as_words_in_every_seeded_language():
+    """The change request list and card print the section mnemonic through the translations."""
+    sections = {
+        "cs_cluster_details": "cs_cluster_details_table",
+        "cs_cultivation_details": "cs_cultivation_details_table",
+        "cs_harvest_details": "cs_harvest_details_table",
+        "cs_infestation_details": "cs_infestation_details_table",
+        "cs_planning_details": "cs_planning_details_table",
+        "cs_production_details": "cs_production_details_table",
+        "cs_sowing_details": "cs_sowing_details_table",
+    }
+    seeded = {row["section_mnemonic"] for row in rows("g2p_register_sections")}
+    assert set(sections) <= seeded
+
+    domain_file = Path(__file__).resolve().parents[2] / "translation/domain.json"
+    english = json.loads(domain_file.read_text(encoding="utf-8"))
+    for key, table_key in sections.items():
+        assert english[key] == english[table_key]
+
+    for row in rows("registry_languages"):
+        messages = json.loads(row["domain_translation"])
+        for key, table_key in sections.items():
+            assert messages[key] == messages[table_key], (row["language_code"], key)
