@@ -319,11 +319,12 @@ async def validate_area_sown_within_crop_area(record: dict, session) -> None:
     sown = as_float(record.get("area_sown"))
     if sown is None:
         return
+    land = str(record.get("land_id") or "").strip()
     allowed = await _cultivated_crop_area(record, session)
     if allowed is not None and sown > allowed + 1e-6:
         validation_error(
             f"Area sown ({area_text(sown)} hectares) for {commodity_label(record.get('commodity'))} on Land ID "
-            f"'{str(record.get('land_id')).strip()}' cannot be more than the Actual crop area "
+            f"'{land}' cannot be more than the Actual crop area "
             f"({area_text(allowed)} hectares) in Cultivation."
         )
 
