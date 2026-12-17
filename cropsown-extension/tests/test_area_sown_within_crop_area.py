@@ -48,7 +48,7 @@ class Session:
 
 def sowing(session=None, **row):
     record = {"cluster_status": ["INDEPENDENT"], "land_id": "L1", "commodity": "CROP_TEFF",
-              "season": "SEASON_MEHER", "is_land_recorded": False, "land_area": 20.0,
+              "season": "SEASON_MEHER", "production_season": "SEASON_MEHER", "is_land_recorded": False, "land_area": 20.0,
               "submission_id": "sub-1", **row}
     session = session or Session()
     master = (["rec-1"], "fan", "2026", "SEASON_MEHER")
@@ -59,7 +59,7 @@ def sowing(session=None, **row):
 
 def harvest(**row):
     record = {"cluster_status": ["INDEPENDENT"], "land_id": "L1", "commodity": "CROP_TEFF",
-              "season": "SEASON_MEHER", "is_land_recorded": False, "submission_id": "sub-1", **row}
+              "season": "SEASON_MEHER", "production_season": "SEASON_MEHER", "is_land_recorded": False, "submission_id": "sub-1", **row}
     asyncio.run(G2PRegisterDomainServiceHarvest().validate_domain_attributes([record], session=Session()))
 
 
