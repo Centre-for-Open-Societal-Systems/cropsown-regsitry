@@ -66,9 +66,9 @@ jobs:
           helm repo add openg2p https://openg2p.github.io/openg2p-helm
           helm dependency build helm/openg2p-cropsown-registry
       - name: Lint
-        run: helm lint helm/openg2p-cropsown-registry
-      - name: Render with default values
-        run: helm template oan-check helm/openg2p-cropsown-registry --namespace oan-check > /dev/null
+        run: helm lint helm/openg2p-cropsown-registry --set-string global.keycloakBaseUrl=https://keycloak.example.invalid
+      - name: Render with default values and a Keycloak URL
+        run: helm template oan-check helm/openg2p-cropsown-registry --namespace oan-check --set-string global.keycloakBaseUrl=https://keycloak.example.invalid > /dev/null
       - name: Chart contracts
         run: |
           pip install PyYAML==6.0.2
