@@ -29,9 +29,9 @@ class Database:
 
     def __init__(self, rows):
         self.db = sqlite3.connect(":memory:")
-        self.db.execute("CREATE TABLE g2p_register_plannings "
+        self.db.execute("CREATE TABLE earlier_plannings "
                         "(link TEXT, land_id TEXT, land_area NUMERIC, last_approved_at TEXT)")
-        self.db.executemany("INSERT INTO g2p_register_plannings VALUES ('rec-1', '9657', ?, ?)", rows)
+        self.db.executemany("INSERT INTO earlier_plannings VALUES ('rec-1', '9657', ?, ?)", rows)
 
     async def execute(self, statement, params=None):
         cursor = self.db.execute(str(statement), params or {})
@@ -40,7 +40,7 @@ class Database:
 
 def chosen(rows, newest_first=True):
     found = asyncio.run(checks._earlier_land(
-        Database(rows), ("plannings",), "land_area", "g2p_register_", "link = :link",
+        Database(rows), ("plannings",), "land_area", "earlier_", "link = :link",
         {"link": "rec-1", "land": "9657"}, newest_first=newest_first))
     return found and found[0]
 
