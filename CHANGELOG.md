@@ -14,6 +14,10 @@ the git log and the pull requests.
 
 - The crop year may be last year, this year or next year, on save, on file import and in the four ODK forms (form version 2026.12.18, to be republished). The window is `crop_year_window.json`; `REGISTRY_CROP_YEAR_YEARS_BEFORE` and `REGISTRY_CROP_YEAR_YEARS_AFTER` override it per deployment, and the ODK builder reads the same file.
 
+### Fixed
+
+- A Farmer deactivated (or reactivated) in the Farmer Registry now changes the Farmer's status here: the Farmer profile notice asks for a change on the Farmer record status section, which follows the same approval policy as the identity update from the notice.
+
 ### Added
 
 - A production release from `main`: `ci/deploy/oan-chart-prod.json` pins the staging rc UAT ran with ATI's values from
