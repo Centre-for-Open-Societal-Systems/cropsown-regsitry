@@ -11,7 +11,7 @@ The Crop Sown registry takes intakes from a CSV or Excel file through the staff 
 
 ## File rules
 
-- One file per form. The first row holds the column names exactly as below (letter case is ignored). A column not listed for that form fails the row, naming the column, so a file made for another form is not imported by mistake. Columns may be in any order.
+- One file per form. The first row holds the column names exactly as below (letter case is ignored). A column not listed for that form fails the row, naming the unexpected columns and the sample file to use, so a file made for another form (for example a Planning file in the Cultivation import) is not imported by mistake. A file with none of the form's columns (an image or any file that is not a CSV or Excel sheet of the template) fails the row saying so. The file itself is accepted at upload and the failure shows in Incoming Messages: refusing a file at upload time needs a change in the platform. Columns may be in any order.
 - One row is one intake. A planning, cultivation or sowing row can also carry up to **three child rows** of its form (clusters, cultivation clusters or infestations) in numbered column groups, see each form below. More child rows: add them in the staff portal or by change request after the intake exists.
 - A blank cell means "not given". Required columns are checked when the intake is saved and submitted.
 - Numbers use a decimal point and no thousands separator. Dates are `YYYY-MM-DD` (a time after the date is dropped, as Excel writes it). Yes/no columns take `yes`, `no`, `true`, `false`, `1` or `0`.
@@ -46,7 +46,7 @@ Import configuration: `file_import_to_crop_planning_intake`.
 | `scientific_name` | `cs_planning_details` | No | Text |
 | `seed_variety` | `cs_planning_details` | No | The variety (shown as "Variety"): code from the SEED_VARIETY list below. |
 | `planned_fertilizer_type` | `cs_planning_details` | No | Code from the FERTILIZER_TYPE list below. |
-| `water_source` | `cs_planning_details` | No | Code from the WATER_SOURCE list below. Not `WS_RAINFED` when the season is `SEASON_IRRIGATION`. |
+| `water_source` | `cs_planning_details` | No | Code from the WATER_SOURCE list below. Not `rainfall` when the season is `SEASON_IRRIGATION`. |
 | `water_source_method` | `cs_planning_details` | No | Code from the WATER_SOURCE_METHOD list below. |
 | `water_source_frequency` | `cs_planning_details` | No | Code from the WATER_SOURCE_FREQUENCY list below. |
 | `da_name` | `cs_planning_details` | No | Text |
@@ -131,7 +131,7 @@ Import configuration: `file_import_to_crop_cultivation_intake`.
 | `cultivation_type` | `cs_cultivation_details` | No | Code from the FARM_MACHINERY list below. |
 | `seed_variety` | `cs_cultivation_details` | No | The variety (shown as "Variety"): code from the SEED_VARIETY list below. |
 | `actual_fertilizer_type` | `cs_cultivation_details` | No | Code from the FERTILIZER_TYPE list below. |
-| `water_source` | `cs_cultivation_details` | No | Code from the WATER_SOURCE list below. Not `WS_RAINFED` when the season is `SEASON_IRRIGATION`. |
+| `water_source` | `cs_cultivation_details` | No | Code from the WATER_SOURCE list below. Not `rainfall` when the season is `SEASON_IRRIGATION`. |
 | `water_source_method` | `cs_cultivation_details` | No | Code from the WATER_SOURCE_METHOD list below. |
 | `water_source_frequency` | `cs_cultivation_details` | No | Code from the WATER_SOURCE_FREQUENCY list below. |
 | `da_name` | `cs_cultivation_details` | No | Text |
@@ -384,7 +384,7 @@ Master Data list `FERTILIZER_TYPE` as the ETH-OAN pack seeds it.
 
 Master Data list `WATER_SOURCE` as the ETH-OAN pack seeds it.
 
-`WS_RAINFED`, `WS_IRRIGATION_GROUND`, `WS_IRRIGATION_SURFACE`, `WS_WELL_GROUND`, `WS_WATER_HARVESTING`, `WS_SURFACE_WATER`
+`rainfall`, `irrigation_ground`, `irrigation_surface`, `well_water`, `water_harvesting`, `surface_water`
 
 ### PLOT_CATEGORY
 

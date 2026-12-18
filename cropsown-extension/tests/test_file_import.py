@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 import pytest
-from jinja2 import Environment
+from jinja2 import ChainableUndefined, Environment, Undefined
 from jinja2.exceptions import UndefinedError
 from seed_rows import rows, widgets
 
@@ -44,9 +44,13 @@ def sql(folder, name):
     return (META / folder / name).read_text(encoding='utf-8')
 
 
-def render(form, row):
+# The platform worker renders in ChainableUndefined (a missing key never raises) from 1.2 on, in plain Undefined before.
+ENVIRONMENTS = [Undefined, ChainableUndefined]
+
+
+def render(form, row, undefined=Undefined):
     template = (ROOT / 'templates' / f'crop_file_import_{form}_intake.j2').read_text(encoding='utf-8')
-    return json.loads(Environment().from_string(template).render(expanded=row))
+    return json.loads(Environment(undefined=undefined).from_string(template).render(expanded=row))
 
 
 def header(form):
@@ -316,7 +320,6 @@ def test_sowing_and_harvest_cluster_status_are_lists_and_headers_ignore_case():
 
 
 @pytest.mark.parametrize('form,change,message', [
-    ('planning', {'farmer_id': 'FR-1'}, 'column farmer_id'),
     ('planning', {'fayda_id': '12345'}, 'column fayda_id'),
     ('planning', {'crop_year': '26'}, 'column crop_year'),
     ('planning', {'production_season': ''}, 'column production_season'),
@@ -394,12 +397,30 @@ def test_the_template_knows_exactly_the_columns_of_its_blank_file(form):
     assert json.loads(listed.replace("'", '"')) == header(form)
 
 
+@pytest.mark.parametrize('undefined', ENVIRONMENTS)
 @pytest.mark.parametrize('form,other', [(f, o) for f in FORMS for o in FORMS if f != o])
-def test_a_file_made_for_another_form_fails_the_row(form, other):
-    # e.g. a Planning file uploaded under the Cultivation import must not become a Cultivation intake.
+def test_a_file_made_for_another_form_fails_the_row_naming_its_unexpected_columns(form, other, undefined):
+    # e.g. a Planning file uploaded under the Cultivation import must not become a Cultivation intake, in either Jinja environment.
     label = {'harvesting': 'Harvest'}.get(form, form.capitalize())
-    with pytest.raises(UndefinedError, match=rf'is not a {label} column: check that this file is for the {label} import'):
-        render(form, full_row(other))
+    unexpected = [c for c in header(other) if c not in header(form)]
+    with pytest.raises(UndefinedError) as error:
+        render(form, full_row(other), undefined)
+    message = str(error.value)
+    assert message.startswith(f'This file is not made for the {label} import. Unexpected columns: {", ".join(unexpected[:5])}')
+    assert f'Use the {label} sample file (Download sample file in Import from file)' in message
+    assert (f' and {len(unexpected) - 5} more.' in message) == (len(unexpected) > 5)
+
+
+@pytest.mark.parametrize('form', FORMS)
+@pytest.mark.parametrize('undefined', ENVIRONMENTS)
+@pytest.mark.parametrize('columns', [
+    {'\ufffdPNG\x1a': '', 'IHDR\x00\x00': '\x00'},   # the bytes of an image read as a sheet
+    {'name': 'Abebe', 'village': 'Gara'},                 # a sheet with other columns
+])
+def test_a_file_with_no_column_of_the_form_says_it_is_not_a_csv_or_excel_file_of_the_template(form, undefined, columns):
+    label = {'harvesting': 'Harvest'}.get(form, form.capitalize())
+    with pytest.raises(UndefinedError, match=rf'This file is not a CSV or Excel file of the {label} template.*Download sample file'):
+        render(form, columns, undefined)
 
 
 def test_the_upload_message_says_the_file_was_uploaded_not_imported():
@@ -484,8 +505,8 @@ def test_a_sowing_row_carries_its_infestations():
      'column cluster_1_number_of_smallholders must be a whole number'),
     ('planning', {'cluster_3_land_id': 'C1', 'cluster_3_end_gc': '31/12/2026'}, 'column cluster_3_end_gc must be a date'),
     ('planning', {'cluster_1_land_id': 'C1', 'cluster_1_fpc_type': 'BLUE'}, 'column cluster_1_fpc_type must be one of GREEN'),
-    ('planning', {'cluster_4_land_id': 'C4'}, 'column cluster_4_land_id is not a Planning column'),
-    ('planning', {'cluster_land_id': 'C1'}, 'column cluster_land_id is not a Planning column'),
+    ('planning', {'cluster_4_land_id': 'C4'}, 'Unexpected columns: cluster_4_land_id'),
+    ('planning', {'cluster_land_id': 'C1'}, 'Unexpected columns: cluster_land_id'),
     ('cultivation', {'cluster_1_plan': '2'}, 'column cluster_1_land_id is required when the row has cultivation cluster 1'),
     ('sowing', {'infestation_1_type': 'INFT_PEST'}, 'column infestation_1_land_id is required when the row has infestation 1'),
     ('sowing', {'infestation_2_land_id': 'L1', 'infestation_2_pesticide_type': 'poison'},
@@ -508,8 +529,25 @@ def test_file_import_takes_a_ten_digit_farmer_id(form, farmer_id):
 
 
 @pytest.mark.parametrize('form', sorted(FORMS))
+@pytest.mark.parametrize('undefined', ENVIRONMENTS)
+@pytest.mark.parametrize('farmer_id', ['FR-123456789012', 'FR-123456789', ''])
+def test_file_import_refuses_a_farmer_id_with_the_readable_message(form, farmer_id, undefined):
+    with pytest.raises(UndefinedError) as refused:
+        render(form, {**BASE, 'farmer_id': farmer_id, 'land_id': 'L1', 'commodity': 'CROP_TEFF'}, undefined)
+    assert str(refused.value) == 'Farmer ID must be FR- plus 10 digits'
+
+
+@pytest.mark.parametrize('form', sorted(FORMS))
+@pytest.mark.parametrize('undefined', ENVIRONMENTS)
+def test_file_import_without_a_farmer_id_column_is_still_refused(form, undefined):
+    row = {key: value for key, value in BASE.items() if key != 'farmer_id'}
+    with pytest.raises(UndefinedError, match='^Farmer ID must be FR- plus 10 digits$'):
+        render(form, {**row, 'land_id': 'L1', 'commodity': 'CROP_TEFF'}, undefined)
+
+
+@pytest.mark.parametrize('form', sorted(FORMS))
 @pytest.mark.parametrize('farmer_id', ['FR-', 'FR-123456789', 'FR-12345678901', 'FR-1234567890123', 'FR-12345A7890', '1234567890',
                                        'FR-' + '١' * 10, 'FR-' + '١' * 12, 'FR-' + '１' * 10])
 def test_file_import_rejects_other_farmer_id_lengths(form, farmer_id):
-    with pytest.raises(UndefinedError, match='column farmer_id must be FR- followed by 10 digits'):
+    with pytest.raises(UndefinedError, match='^Farmer ID must be FR- plus 10 digits$'):
         render(form, {**BASE, 'farmer_id': farmer_id, 'land_id': 'L1', 'commodity': 'CROP_TEFF'})

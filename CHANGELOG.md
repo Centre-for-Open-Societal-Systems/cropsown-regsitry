@@ -10,6 +10,10 @@ the git log and the pull requests.
 
 - Staff-role approver rules: approvals name `alex.carter` then `nina.patel`, plus `admin`, as OpenG2P's reference setup names users.
 
+### Fixed
+
+- A Farmer deactivated (or reactivated) in the Farmer Registry now changes the Farmer's status here: the Farmer profile notice asks for a change on the Farmer record status section, which follows the same approval policy as the identity update from the notice.
+
 ### Added
 
 - A production release from `main`: `ci/deploy/oan-chart-prod.json` pins the staging rc UAT ran with ATI's values from
@@ -54,6 +58,8 @@ the git log and the pull requests.
 
 ### Fixed
 
+- Bulk upload: a file made for another form (for example a Planning file in the Cultivation import) is no longer imported with its extra columns ignored. Its rows fail in Incoming Messages naming the unexpected columns and the sample file to use. The column check used a macro that raises only in the plain Jinja environment, not in the chainable one the import worker can run. The platform still accepts the file at upload; refusing it there needs a platform change.
+- Bulk upload: a file that is not a CSV or Excel sheet of the form (an image, a document) fails its row with "This file is not a CSV or Excel file of the <form> template" and says which sample file to use. The platform still accepts the file at upload; refusing it there needs a platform change.
 - A field's validation message shows its sentence in the registry's language instead of its key: a wrong Farmer
   ID said `validation_farmer_id`, an early date `validation_sowing_date_min`. The pinned widget package shows a
   schema's `patternMessage` / `minDateMessage` as it is, so the staff UI override translates `validation_*` keys in
