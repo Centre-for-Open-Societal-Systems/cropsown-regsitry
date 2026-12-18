@@ -10,6 +10,7 @@ from openg2p_registry_core.schemas import (
 import re
 from pydantic import field_validator
 
+from ... import crop_year_window
 from ...farmer_reference.profile import FarmerReferenceError, normalize_uid
 
 
@@ -63,12 +64,9 @@ class G2PSchemaCropSown:
             if not val_str.isdigit():
                 raise ValueError("Crop year must contain digits only, with no letters, spaces or symbols")
             year = int(val_str)
-            from datetime import date
-            current_year = date.today().year
-            if year < current_year:
-                raise ValueError("Crop year must not be in the past")
-            if year > current_year:
-                raise ValueError("Crop year must not be in the future")
+            problem = crop_year_window.refusal(year)
+            if problem:
+                raise ValueError(problem)
         return v
 
     @field_validator("fayda_fan_id")

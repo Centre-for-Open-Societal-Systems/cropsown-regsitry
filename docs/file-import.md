@@ -27,7 +27,7 @@ Import configuration: `file_import_to_crop_planning_intake`.
 |---|---|---|---|
 | `farmer_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | FR- followed by 10 digits, for example FR-0000000001 |
 | `fayda_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | A 12-digit FIN or a 16-digit FAN, digits only (spaces are dropped) |
-| `crop_year` | Production Season (`cs_intake_season`) | Yes | Four-digit year, for example 2026 |
+| `crop_year` | Production Season (`cs_intake_season`) | Yes | Four-digit year from the year before to the year after the current year (for example 2025 to 2027 in 2026) |
 | `production_season` | Production Season (`cs_intake_season`) | Yes | Code from the CROP_SEASON list below. |
 | `region` | Location (`cs_cropsown_location`) and the plot row | No | Master Data geo unit id (Gen1 code), for example ET04 |
 | `zone` | Location (`cs_cropsown_location`) and the plot row | No | Master Data geo unit id (Gen1 code), for example ET0404 |
@@ -120,7 +120,7 @@ Import configuration: `file_import_to_crop_cultivation_intake`.
 |---|---|---|---|
 | `farmer_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | FR- followed by 10 digits, for example FR-0000000001 |
 | `fayda_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | A 12-digit FIN or a 16-digit FAN, digits only (spaces are dropped) |
-| `crop_year` | Production Season (`cs_common_intake_season`) | Yes | Four-digit year, for example 2026 |
+| `crop_year` | Production Season (`cs_common_intake_season`) | Yes | Four-digit year from the year before to the year after the current year (for example 2025 to 2027 in 2026) |
 | `production_season` | Production Season (`cs_common_intake_season`) | Yes | Code from the CROP_SEASON list below. |
 | `land_id` | `cs_cultivation_details` | Yes | Plain text, as on the land certificate; only spaces is refused. |
 | `season` | `cs_cultivation_details` | No | Code from the CROP_SEASON list below. Blank means the production season. |
@@ -214,7 +214,7 @@ Import configuration: `file_import_to_crop_sowing_intake`.
 |---|---|---|---|
 | `farmer_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | FR- followed by 10 digits, for example FR-0000000001 |
 | `fayda_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | A 12-digit FIN or a 16-digit FAN, digits only (spaces are dropped) |
-| `crop_year` | Production Season (`cs_common_intake_season`) | Yes | Four-digit year, for example 2026 |
+| `crop_year` | Production Season (`cs_common_intake_season`) | Yes | Four-digit year from the year before to the year after the current year (for example 2025 to 2027 in 2026) |
 | `production_season` | Production Season (`cs_common_intake_season`) | Yes | Code from the CROP_SEASON list below. |
 | `land_id` | `cs_sowing_details` | Yes | Plain text, as on the land certificate; only spaces is refused. |
 | `season` | `cs_sowing_details` | No | Code from the CROP_SEASON list below. Blank means the production season. |
@@ -294,7 +294,7 @@ Import configuration: `file_import_to_crop_harvesting_intake`.
 |---|---|---|---|
 | `farmer_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | FR- followed by 10 digits, for example FR-0000000001 |
 | `fayda_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | A 12-digit FIN or a 16-digit FAN, digits only (spaces are dropped) |
-| `crop_year` | Production Season (`cs_common_intake_season`) | Yes | Four-digit year, for example 2026 |
+| `crop_year` | Production Season (`cs_common_intake_season`) | Yes | Four-digit year from the year before to the year after the current year (for example 2025 to 2027 in 2026) |
 | `production_season` | Production Season (`cs_common_intake_season`) | Yes | Code from the CROP_SEASON list below. |
 | `land_id` | `cs_harvest_details` | Yes | Plain text, as on the land certificate; only spaces is refused. |
 | `commodity` | `cs_harvest_details` | Yes | Code from the CROP_COMMODITY list below. When the farmer's Sowing (else Cultivation, else Planning) of the same crop year and season already holds the `land_id`, one of the crops recorded for that land there. |

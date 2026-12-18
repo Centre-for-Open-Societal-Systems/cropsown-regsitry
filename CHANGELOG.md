@@ -10,6 +10,10 @@ the git log and the pull requests.
 
 - Staff-role approver rules: approvals name `alex.carter` then `nina.patel`, plus `admin`, as OpenG2P's reference setup names users.
 
+### Changed
+
+- The crop year may be last year, this year or next year, on save, on file import and in the four ODK forms (form version 2026.12.18, to be republished). The window is `crop_year_window.json`; `REGISTRY_CROP_YEAR_YEARS_BEFORE` and `REGISTRY_CROP_YEAR_YEARS_AFTER` override it per deployment, and the ODK builder reads the same file.
+
 ### Added
 
 - A production release from `main`: `ci/deploy/oan-chart-prod.json` pins the staging rc UAT ran with ATI's values from

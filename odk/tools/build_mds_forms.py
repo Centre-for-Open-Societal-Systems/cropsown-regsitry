@@ -74,7 +74,7 @@ REPO = Path(__file__).resolve().parents[2]
 SOURCE = REPO / "odk/source"
 FORMS = REPO / "odk/forms"
 MEDIA = REPO / "odk/media/mds"
-VERSION = "2026.12.15"
+VERSION = "2026.12.18"
 FORM_IDS = ("crop_sown_registry_plan", "crop_sown_registry_prep", "crop_sown_registry_sown", "crop_sown_registry_harvest")
 LEVELS = ("region", "zone", "woreda", "kebele")
 
@@ -127,6 +127,17 @@ QUESTION_TYPES = {"pest_pesticide_method": "select_one pest_control_action",
                   "disease_type": "select_multiple disease_type"}
 # The web form does not check these Land IDs against planning / cultivation / sowing; neither does ODK.
 NO_RULE = {"cluster_land_info_id", "infestation_land_info_id"}
+
+# Crop year: the window the registry accepts, read from the file the registry reads
+# (crop_year_window.json), so the form and the server never disagree.
+CROP_YEAR_WINDOW = json.loads((REPO / "cropsown-extension/src/openg2p_registry_cropsown_extension/crop_year_window.json").read_text(encoding="utf-8"))
+
+
+def crop_year_rule(window: dict = CROP_YEAR_WINDOW) -> tuple[str, str]:
+    year = "number(format-date(today(), '%Y'))"
+    before, after = window["years_before"], window["years_after"]
+    return (f". >= {year} - {before} and . <= {year} + {after}",
+            f"Enter a crop year from {before} year before to {after} year after the current year.")
 
 
 # Row limits, as the server checks them on Next and submit: a field is compared with another
@@ -429,6 +440,8 @@ def use_master_data(survey: list[dict], form_id: str) -> set[str]:
             row.update(PLOT_QUESTION[row["name"]])
         if row.get("name") in QUESTION_TYPES:
             row["type"] = QUESTION_TYPES[row["name"]]
+        if row.get("name") == "crop_year":
+            row["constraint"], row["constraint_message"] = crop_year_rule()
         if row.get("name") in NO_RULE:
             row.pop("constraint", None)
             row.pop("constraint_message", None)

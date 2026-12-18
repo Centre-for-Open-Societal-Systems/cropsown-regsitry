@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from openg2p_registry_core.models import G2PRegisterChangeRequest
 from openg2p_registry_core.services import G2PRegisterDomainService
 
+from ... import crop_year_window
 from ...farmer_reference.profile import FarmerReferenceError, normalize_uid
 
 from .domain_validation_utils import as_float, as_int, validation_error, get_row_field
@@ -443,11 +444,9 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
         if not val_str.isdigit():
             validation_error("Crop year must contain digits only, with no letters, spaces or symbols")
         year = as_int(crop_year)
-        current_year = date.today().year
-        if year is not None and year < current_year:
-            validation_error("Crop year must not be in the past")
-        if year is not None and year > current_year:
-            validation_error("Crop year must not be in the future")
+        problem = year is not None and crop_year_window.refusal(year)
+        if problem:
+            validation_error(problem)
 
     @staticmethod
     def _validate_production_season(record: dict) -> None:
