@@ -40,6 +40,8 @@ the git log and the pull requests.
 
 ### Changed
 
+- The registry chart has no Keycloak default: `global.keycloakBaseUrl` is required and the issuer, token and logout URLs
+  follow it. A render without it fails, where it used to fall back to the development Keycloak (G2R-880).
 - Amharic translations for every field label on the registers, intake forms and popups (about 250 labels, plus Harvest, Sowing
   and Other that stayed English). With the portal in Amharic, Planning and Submission no longer show English labels.
   Afaan Oromoo and Tigrinya still need translated labels from native speakers.
