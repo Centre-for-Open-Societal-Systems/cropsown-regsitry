@@ -231,22 +231,28 @@ LAND_ID_MESSAGE = "Enter the ID from the land certificate, at most 50 characters
 NO_DATE_LIMIT = {"crop_sown_registry_sown": {"sowing_date_gc", "observation_date"}}
 # Registry rules on a single question, on every form that asks it (name -> constraint, message).
 # A submission that breaks one is refused whole, and the person who sent it is not told.
-# Person names: letters, spaces and hyphens, with at least one letter (field_rules.name_issue).
-PERSON_NAME = (r"regex(., '^[a-zA-Z\u1200-\u135F \-]{1,100}$') and regex(., '.*[a-zA-Z\u1200-\u135A].*')",
-               "Use letters, spaces and hyphens only, at most 100 characters.")
+# Person names: letters, spaces, hyphens and apostrophes, with at least one letter
+# (field_rules.name_issue). The pattern is in double quotes because it holds an apostrophe, and
+# writes the curly one as \u2019: the XLSForm converter turns a typed curly quote into a straight one.
+PERSON_NAME = (r"""regex(., "^[a-zA-Z\u1200-\u135F '\u2019\-]{1,100}$") and regex(., '.*[a-zA-Z\u1200-\u135A].*')""",
+               "Use letters, spaces, hyphens and apostrophes only, at most 100 characters.")
 # Local and scientific name (domain_validation_utils.validate_alphabetical_name).
 PLANT_NAME = (r"regex(., '^[a-zA-Z0-9\s.\-_]+$')",
               "Use English letters, numbers, spaces, dots, hyphens and underscores only.")
-# Irrigation (dry season) has no rain (validate_water_source_for_season).
-WATER_SOURCE_RULE = ("not(${production_season} = 'SEASON_IRRIGATION' and . = 'rainfall')",
-                     "Rainfed cannot be chosen for the Irrigation season. Choose an irrigation water source.")
+# Irrigation (dry season) has no rain (validate_water_source_for_season). The season is the row's
+# own; a cluster season left blank is the Production Season, as in the registry transform.
+def water_source_rule(season: str) -> tuple[str, str]:
+    return (f"not({season} = 'SEASON_IRRIGATION' and . = 'rainfall')",
+            "Rainfed cannot be chosen for the Irrigation season. Choose an irrigation water source.")
+
+
 FIELD_RULES = {
     **{name: PERSON_NAME for name in ("surveyor_name", "supervisor_name",
                                       "cluster_surveyor_name", "cluster_supervisor_name")},
     "local_name": PLANT_NAME,
     "scientific_name": PLANT_NAME,
-    "water_resource_id": WATER_SOURCE_RULE,
-    "cluster_water_resource_id": WATER_SOURCE_RULE,
+    "water_resource_id": water_source_rule("${season_id}"),
+    "cluster_water_resource_id": water_source_rule("coalesce(${cluster_season_id}, ${production_season})"),
 }
 # Questions that must or need not be answered (True: required, False: optional). Crop Year is
 # asked on every form; Actual Crop Area may be left blank; both Sowing rows ask their Season.

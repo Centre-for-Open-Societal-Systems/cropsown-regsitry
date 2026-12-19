@@ -6,6 +6,7 @@ and pass a submission holding only the required answers through the ODK transfor
 registry's field checks."""
 import importlib
 import importlib.util
+import itertools
 import json
 import re
 import sys
@@ -164,8 +165,9 @@ CALCULATED = {"start_month": "06", "start_day": "01", "end_month": "11", "end_da
               "cluster_end_month": "11", "cluster_end_day": "30"}
 
 
-def submission(form_id, without=()):
+def submission(form_id, without=(), answers=None):
     """A submission answering the required questions only, nested as ODK Central sends it."""
+    given = {**ANSWERS, **(answers or {})}
     root = {"__system": {"submissionDate": "2026-05-01T00:00:00Z"}}
     stack = [root]
     for row in survey(form_id):
@@ -176,8 +178,8 @@ def submission(form_id, without=()):
             stack.append(child)
         elif kind in ("end_group", "end_repeat"):
             stack.pop()
-        elif row["required"] == "yes" and row["name"] not in without:
-            stack[-1][row["name"]] = ANSWERS[row["name"]]
+        elif (row["required"] == "yes" or row["name"] in (answers or {})) and row["name"] not in without:
+            stack[-1][row["name"]] = given[row["name"]]
         elif row["name"] == "fayda_id":
             stack[-1][row["name"]] = ANSWERS["fayda_id_entered"]
         elif row["name"] in CALCULATED:
@@ -215,11 +217,50 @@ def test_a_blank_planting_date_would_be_refused(registry, form_id, question, fie
     assert any(f" {field} " in problem for problem in refusals(registry, form_id, without={question}))
 
 
-@pytest.mark.parametrize("name", ["Abebe Kebede", "አበበ", "Haile-Mariam", "Abebe K.", "A1", "-", "፡", "x" * 101])
-def test_the_phone_accepts_no_person_name_the_registry_refuses(registry, name):
+def phone_accepts_name(name):
+    patterns = [found[1] for found in re.findall(r"""regex\(\., (["'])(.+?)\1\)""", builder.PERSON_NAME[0])]
+    assert len(patterns) == 2
+    return all(re.fullmatch(pattern, name) for pattern in patterns)
+
+
+@pytest.mark.parametrize("name", ["Abebe Kebede", "አበበ", "Haile-Mariam", "Re'esa", "Re\u2019esa", "'Abebe",
+                                  "Abebe K.", "A1", "-", "'", "\u2019", "\u2018Abebe", "፡", "x" * 101])
+def test_the_phone_takes_a_person_name_as_the_registry_does(registry, name):
     _, fields = registry
-    whole, has_letter = re.findall(r"regex\(\., '([^']+)'\)", builder.PERSON_NAME[0])
-    if re.fullmatch(whole, name) and re.fullmatch(has_letter, name):
-        assert fields.name_issue(name, "da_name") is None
-    else:
-        assert not re.fullmatch(r"[A-Za-z -]*[A-Za-z][A-Za-z -]*", name) or len(name) > 100
+    assert phone_accepts_name(name) == (fields.name_issue(name, "da_name") is None)
+
+
+def phone_accepts(rule, value, answers):
+    """Evaluate a form constraint made of not(), and, =, coalesce(), ${question} and "."."""
+    expression = re.sub(r"\$\{(\w+)\}", lambda m: repr(answers.get(m[1], "")), rule)
+    expression = expression.replace(". =", f"{value!r} =").replace(" = ", " == ").replace("not(", "not (")
+    return eval(expression, {"__builtins__": {}, "coalesce": lambda first, second: first or second})
+
+
+# (the form's season question, its water source question, the section the row is stored in)
+WATER_ROWS = [
+    ("crop_sown_registry_plan", "season_id", "water_resource_id", "cs_planning_details"),
+    ("crop_sown_registry_plan", "cluster_season_id", "cluster_water_resource_id", "cs_cluster_details"),
+    ("crop_sown_registry_prep", "season_id", "water_resource_id", "cs_cultivation_details"),
+    ("crop_sown_registry_prep", "cluster_season_id", "cluster_water_resource_id", "cs_cultivation_cluster_details"),
+]
+SEASONS = ("SEASON_MEHER", "SEASON_IRRIGATION")
+
+
+@pytest.mark.parametrize("form_id, season_question, water_question, section", WATER_ROWS)
+def test_the_phone_takes_a_water_source_as_the_registry_does(registry, form_id, season_question,
+                                                             water_question, section):
+    checks = importlib.import_module("cropsown_under_test.register_domain.services.domain_validation_utils")
+    rows = {row["name"]: row for row in survey(form_id) if row["name"]}
+    # a season the form lets a submission leave blank is taken from the Production Season
+    row_seasons = SEASONS if rows[season_question]["required"] == "yes" else (*SEASONS, "")
+    template = (EXTENSION / "templates/odk_to_crop_intake.j2").read_text(encoding="utf-8")
+    for production_season, row_season, water in itertools.product(SEASONS, row_seasons, ("rainfall", "river")):
+        answers = {"production_season": production_season, season_question: row_season, water_question: water}
+        record = json.loads(Environment().from_string(template).render(expanded=submission(form_id, answers=answers)))
+        try:
+            checks.validate_water_source_for_season(record[section][0], production_season)
+            accepted = True
+        except Exception:
+            accepted = False
+        assert phone_accepts(rows[water_question]["constraint"], water, answers) == accepted, answers
