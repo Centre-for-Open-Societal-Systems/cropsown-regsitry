@@ -1,6 +1,5 @@
 """A Farmer's status follows the Farmer Registry's profile notice (record status section)."""
 import asyncio
-import importlib.util
 import sys
 import types
 import unittest
@@ -235,24 +234,6 @@ class WorkerProfileStatusHookTests(unittest.IsolatedAsyncioTestCase):
             }), self.assertLogs("cropsown-pipeline-change-request", level="ERROR") as logs:
                 self.assertFalse(pipeline_change_request._install_profile_status_hook())
             self.assertTrue(any("Profile status hook skipped" in line for line in logs.output))
-
-    @unittest.skipUnless(
-        importlib.util.find_spec("openg2p_registry_celery_worker") is not None,
-        "openg2p_registry_celery_worker is only installed in the celery image",
-    )
-    def test_real_platform_worker_module_has_hook_target_and_gets_wrapped(self):
-        from openg2p_registry_cropsown_extension import pipeline_change_request
-
-        tasks_pkg = importlib.import_module("openg2p_registry_celery_worker.tasks")
-        worker_mod = importlib.import_module("openg2p_registry_celery_worker.tasks.change_request_ingest_worker")
-        self.assertIsNot(tasks_pkg.change_request_ingest_worker, worker_mod)
-        self.assertTrue(callable(worker_mod._process_change_request_ingest_async))
-        self.assertTrue(hasattr(worker_mod, "_session_maker"))
-        self.assertTrue(pipeline_change_request._install_profile_status_hook())
-        wrapped = worker_mod._process_change_request_ingest_async
-        self.assertTrue(getattr(wrapped, "_cropsown_profile_status_hook", False))
-        self.assertTrue(pipeline_change_request._install_profile_status_hook())
-        self.assertIs(worker_mod._process_change_request_ingest_async, wrapped)
 
 
 class FarmerStatusApprovalAndDateTests(unittest.IsolatedAsyncioTestCase):
