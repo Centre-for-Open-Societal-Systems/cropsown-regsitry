@@ -41,18 +41,6 @@ def drop_record_identifier(item) -> None:
     getattr(item, "model_fields_set", set()).discard("functional_record_id")
 
 
-def drop_blank_registration_date(item) -> None:
-    """Never propose blanking registration_date on an update."""
-    if isinstance(item, dict):
-        if "registration_date" in item and not item["registration_date"]:
-            item.pop("registration_date", None)
-        return
-    extra = getattr(item, "__pydantic_extra__", None)
-    if isinstance(extra, dict) and "registration_date" in extra and not extra["registration_date"]:
-        extra.pop("registration_date", None)
-        getattr(item, "model_fields_set", set()).discard("registration_date")
-
-
 def _norm_value(field: str, value):
     if value is None:
         return None
@@ -64,43 +52,28 @@ def _norm_value(field: str, value):
         cleaned = value.strip()
         if not cleaned:
             return None
-        return "".join(cleaned.split()) if field == "fayda_fan_id" else cleaned
+        if field == "fayda_fan_id":
+            return "".join(cleaned.split())
+        if field == "gender":
+            return cleaned.casefold()
+        if field == "mobile_number":
+            digits = "".join(ch for ch in cleaned if ch.isdigit())
+            if digits.startswith("251") and len(digits) == 12:
+                return digits[3:]
+            if digits.startswith("0") and len(digits) == 10:
+                return digits[1:]
+            return digits or cleaned
+        return cleaned
     return value
 
 
 def _identity_changed(row: dict, farmer) -> bool:
     """True when an incoming identity field differs from the stored Farmer record."""
-    for key, value in row.items():
-        if key in IGNORED_IDENTITY_KEYS:
-            continue
-        if key == "registration_date" and not value:
-            continue
-        if _norm_value(key, value) != _norm_value(key, getattr(farmer, key, None)):
-            return True
-    return False
-
-
-async def _keep_registration_date(payload, session) -> None:
-    """Copy the stored Farmer registration_date onto identity UPDATE payloads that omit it."""
-    record_id = getattr(payload, "internal_record_id", None)
-    if session is None or getattr(payload, "section_id", None) != IDENTITY_SECTION_ID or not record_id:
-        return
-    items = payload.change_payload or []
-    missing = [item for item in items if not (item.get("registration_date") if isinstance(item, dict)
-               else (getattr(item, "__pydantic_extra__", None) or {}).get("registration_date"))]
-    if not missing:
-        return
-    from .farmer_reference.status import _farmer_model
-    farmer = await session.get(_farmer_model(), record_id)
-    reg_date = getattr(farmer, "registration_date", None) if farmer is not None else None
-    if not reg_date:
-        return
-    value = _norm_value("registration_date", reg_date)
-    for item in missing:
-        if isinstance(item, dict):
-            item["registration_date"] = value
-        else:
-            setattr(item, "registration_date", value)
+    return any(
+        key not in IGNORED_IDENTITY_KEYS
+        and _norm_value(key, value) != _norm_value(key, getattr(farmer, key, None))
+        for key, value in row.items()
+    )
 
 
 def _use_in_place_of(extension, base) -> None:
@@ -144,8 +117,6 @@ def _extensions():
                                         change_request_source=None):
             for item in payload.change_payload or []:
                 drop_record_identifier(item)
-                drop_blank_registration_date(item)
-            await _keep_registration_date(payload, session)
             change_request = await super().create_change_request(
                 payload, session, source_partner_id, created_by, change_request_source)
             await G2PAweIntegrationService.get_component().start_change_request_workflow(
@@ -199,53 +170,69 @@ async def _follow_profile_status(ingest_id: str, session_maker) -> None:
         _logger.exception("Farmer status from the profile notice was not applied for ingest_id=%s", ingest_id)
 
 
-async def _handle_status_only_profile_update(ingest_id: str, session_maker) -> bool:
+async def _handle_status_only_profile_update(ingest_id: str, session_maker, mark_failure=None) -> bool:
     """For a profile-notice UPDATE with no changed identity fields, skip the identity CR, raise only
-    the Record status CR (if status changed), and mark the ingest row processed."""
+    the Record status CR (if status changed), notify, and mark the ingest row processed."""
     from openg2p_registry_core.models import (G2PRegisterSection, IncomingClassifiedData,
                                              IncomingEnrichedTransformedData, IncomingRawDataPayload,
                                              PipelineActionEnum, ProcessStatusEnum)
     from .farmer_reference.status import PROFILE_EVENT, _farmer_model, create_status_request, follow_notice_status
 
-    async with session_maker() as session:
-        classified = await session.get(IncomingClassifiedData, ingest_id)
-        if (not classified or classified.change_request_id
-                or classified.pipeline_action != PipelineActionEnum.UPDATE.value
-                or classified.section_id != IDENTITY_SECTION_ID):
-            return False
-        raw = await session.get(IncomingRawDataPayload, ingest_id)
-        body = (raw.raw_data_json if raw else None) or {}
-        notice = ((body.get("body") or {}).get("message") or {}).get("payload")
-        if not isinstance(notice, dict) or notice.get("event_type") != PROFILE_EVENT:
-            return False
-        enriched = await session.get(IncomingEnrichedTransformedData, ingest_id)
-        section = await session.get(G2PRegisterSection, classified.section_id)
-        farmer = (await session.get(_farmer_model(), classified.internal_record_id)
-                  if classified.internal_record_id else None)
-        full = enriched.transformed_data_json if enriched else None
-        rows = full.get(section.section_mnemonic) if isinstance(full, dict) and section else None
-        row = rows[0] if isinstance(rows, list) and rows and isinstance(rows[0], dict) else None
-        if farmer is None or row is None or _identity_changed(row, farmer):
-            return False
-        created = []
+    created_id = None
+    try:
+        async with session_maker() as session:
+            classified = await session.get(IncomingClassifiedData, ingest_id)
+            if (not classified or classified.change_request_id
+                    or classified.pipeline_action != PipelineActionEnum.UPDATE.value
+                    or classified.section_id != IDENTITY_SECTION_ID):
+                return False
+            raw = await session.get(IncomingRawDataPayload, ingest_id)
+            body = (raw.raw_data_json if raw else None) or {}
+            notice = ((body.get("body") or {}).get("message") or {}).get("payload")
+            if not isinstance(notice, dict) or notice.get("event_type") != PROFILE_EVENT:
+                return False
+            enriched = await session.get(IncomingEnrichedTransformedData, ingest_id)
+            section = await session.get(G2PRegisterSection, classified.section_id)
+            farmer = (await session.get(_farmer_model(), classified.internal_record_id)
+                      if classified.internal_record_id else None)
+            full = enriched.transformed_data_json if enriched else None
+            rows = full.get(section.section_mnemonic) if isinstance(full, dict) and section else None
+            row = rows[0] if isinstance(rows, list) and rows and isinstance(rows[0], dict) else None
+            if farmer is None or row is None or _identity_changed(row, farmer):
+                return False
+            created = []
 
-        async def create(sess, internal_record_id, new_status, reason=None):
-            cr_id = await create_status_request(
-                sess, internal_record_id, new_status, source_partner_id=classified.partner_id, reason=reason
-            )
-            if cr_id:
-                created.append(cr_id)
+            async def create(sess, internal_record_id, new_status, reason=None):
+                cr_id = await create_status_request(
+                    sess, internal_record_id, new_status, source_partner_id=classified.partner_id, reason=reason
+                )
+                if cr_id:
+                    created.append(cr_id)
 
-        await follow_notice_status(session, notice, create)
-        if created:
-            classified.change_request_id = created[0]
-        classified.ingestion_number_of_attempts = (classified.ingestion_number_of_attempts or 0) + 1
-        classified.ingestion_status = ProcessStatusEnum.PROCESSED.value
-        classified.ingestion_latest_error_code = None
-        classified.ingestion_date_time = datetime.now()
-        session.add(classified)
-        await session.commit()
-        return True
+            await follow_notice_status(session, notice, create)
+            if created:
+                created_id = created[0]
+                classified.change_request_id = created_id
+            classified.ingestion_number_of_attempts = (classified.ingestion_number_of_attempts or 0) + 1
+            classified.ingestion_status = ProcessStatusEnum.PROCESSED.value
+            classified.ingestion_latest_error_code = None
+            classified.ingestion_date_time = datetime.now()
+            session.add(classified)
+            await session.commit()
+    except Exception as error:
+        _logger.error("Status-only profile update failed for ingest_id %s: %s", ingest_id, error)
+        if callable(mark_failure):
+            await mark_failure(ingest_id, str(error), session_maker)
+        raise
+    if created_id:
+        try:
+            from openg2p_registry_core.helpers.notification import NotificationHelper, NotificationWorkflow
+            async with session_maker() as session:
+                await NotificationHelper.dispatch_change_request_notification(
+                    created_id, NotificationWorkflow.CHANGE_REQUEST_CREATED, session)
+        except Exception:
+            _logger.exception("Notification failed for status change request %s", created_id)
+    return True
 
 
 def _install_profile_status_hook() -> bool:
@@ -262,7 +249,8 @@ def _install_profile_status_hook() -> bool:
         return True
 
     async def wrapped(ingest_id: str) -> None:
-        if not await _handle_status_only_profile_update(ingest_id, worker._session_maker):
+        mark_failure = getattr(worker, "_mark_change_request_ingest_failure", None)
+        if not await _handle_status_only_profile_update(ingest_id, worker._session_maker, mark_failure):
             await original(ingest_id)
             await _follow_profile_status(ingest_id, worker._session_maker)
 
