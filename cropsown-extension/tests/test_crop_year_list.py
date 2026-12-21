@@ -115,12 +115,28 @@ def test_the_odk_forms_offer_the_open_years(form):
     assert forms[f"crop_sown_registry_{form}"]["master_data_lists"]["crop_year"] == "CROP_YEAR"
 
 
+@pytest.fixture
+def registered_attribute_messages():
+    pytest.importorskip("openg2p_registry_core")
+    from openg2p_fastapi_common.context import component_registry
+
+    from openg2p_registry_cropsown_extension.register_domain.services.attribute_messages import install_attribute_messages
+
+    registered = component_registry[:]
+    try:
+        install_attribute_messages()
+        yield
+    finally:
+        component_registry[:] = registered
+
+
 @pytest.mark.parametrize("channel", ["file", "odk"])
 @pytest.mark.parametrize("stage", ["planning", "cultivation", "sowing", "harvesting"])
 @pytest.mark.parametrize("clustered", [False, True], ids=["independent", "clustered"])
 @pytest.mark.parametrize("year", ["2026", "2024", "2029"])
-def test_worker_validates_crop_year_from_each_intake_transform(channel, stage, clustered, year, monkeypatch):
-    pytest.importorskip("openg2p_registry_core")
+def test_worker_validates_crop_year_from_each_intake_transform(
+    channel, stage, clustered, year, monkeypatch, registered_attribute_messages,
+):
     from openg2p_registry_core.config import Settings
     from openg2p_registry_core.errors import G2PRegistryException
     from openg2p_registry_core.services import g2p_attribute_value_validator as validation
@@ -172,9 +188,8 @@ def test_worker_validates_crop_year_from_each_intake_transform(channel, stage, c
     if flag in env:
         monkeypatch.setenv(flag, env[flag])
     monkeypatch.setattr(validation, "_config", WorkerSettings())
-    importlib.import_module("openg2p_registry_cropsown_extension.intake_worker")
-    validator = validation.G2PAttributeValueValidator.get_component()
-    monkeypatch.setattr(validator, "_load", AsyncMock(return_value={"CROP_YEAR": OPEN_YEARS}))
+    monkeypatch.setattr(validation.G2PAttributeValueValidator, "_load",
+                        AsyncMock(return_value={"CROP_YEAR": OPEN_YEARS}))
     rules = importlib.import_module("openg2p_registry_cropsown_extension.register_domain.services.field_rules")
     monkeypatch.setattr(rules, "_translations", AsyncMock(return_value={}))
 
