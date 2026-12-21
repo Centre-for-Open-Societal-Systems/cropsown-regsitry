@@ -9,6 +9,7 @@ import io
 import itertools
 import os
 import re
+import ssl
 import sys
 import time
 import types
@@ -18,6 +19,14 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 SEED = ROOT / "docker/db-seed"
+
+
+def test_staff_tls_requires_trusted_hosts_and_tls_1_2(loader, monkeypatch):
+    monkeypatch.setenv("INTAKE_SEED_VERIFY_TLS", "false")
+    context = loader.tls_context()
+    assert context.minimum_version == ssl.TLSVersion.TLSv1_2
+    assert context.check_hostname
+    assert context.verify_mode == ssl.CERT_REQUIRED
 
 
 @pytest.fixture(scope="module")
