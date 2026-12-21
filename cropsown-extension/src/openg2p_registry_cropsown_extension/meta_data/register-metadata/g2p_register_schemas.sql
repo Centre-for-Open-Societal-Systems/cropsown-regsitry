@@ -90,9 +90,8 @@ INSERT INTO "public"."g2p_register_schemas" ("register_id","deduplicate_schema",
   "filter_type": "dropdown",
   "display_label": "Crop year",
   "options_source": [
-   {"label": "2018 E.C.", "value": "2025"},
-   {"label": "2019 E.C.", "value": "2026"},
-   {"label": "2020 E.C.", "value": "2027"}
+   {"label": "2019 EC (2026)", "value": "2026"},
+   {"label": "2020 EC (2027)", "value": "2027"}
   ],
   "allowed_operators": ["eq", "in"]
  },
