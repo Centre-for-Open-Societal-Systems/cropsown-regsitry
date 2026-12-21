@@ -31,9 +31,10 @@ class G2PRegisterDomainServiceFarmer(G2PRegisterDomainService):
             except FarmerReferenceError as error:
                 validation_error(str(error))
             self._fill_farmer_name(rec)
-            if (not rec.get("registration_date")
-                    and rec.get("edit_action") != "UPDATE"
-                    and not rec.get("internal_record_id")):
+            if rec.get("edit_action") == "UPDATE" or rec.get("internal_record_id"):
+                if "registration_date" in rec and not rec.get("registration_date"):
+                    rec.pop("registration_date", None)
+            elif not rec.get("registration_date"):
                 rec["registration_date"] = date.today().isoformat()
         return
 
