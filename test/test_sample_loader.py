@@ -21,14 +21,6 @@ ROOT = Path(__file__).resolve().parents[1]
 SEED = ROOT / "docker/db-seed"
 
 
-def test_staff_tls_requires_trusted_hosts_and_tls_1_2(loader, monkeypatch):
-    monkeypatch.setenv("INTAKE_SEED_VERIFY_TLS", "false")
-    context = loader.tls_context()
-    assert context.minimum_version == ssl.TLSVersion.TLSv1_2
-    assert context.check_hostname
-    assert context.verify_mode == ssl.CERT_REQUIRED
-
-
 @pytest.fixture(scope="module")
 def loader():
     extras = types.ModuleType("psycopg2.extras")
@@ -427,16 +419,12 @@ def test_other_statuses_are_returned_and_lasting_failures_raise(loader, monkeypa
         loader.fetch(opener, request)
 
 
-def test_tls_is_verified_unless_the_chart_explicitly_opts_out(loader, monkeypatch):
-    import ssl
-    monkeypatch.delenv("INTAKE_SEED_VERIFY_TLS", raising=False)
-    context = loader.tls_context()
-    assert context.verify_mode == ssl.CERT_REQUIRED and context.check_hostname
-    for value in ("true", "", "no", "0"):
-        monkeypatch.setenv("INTAKE_SEED_VERIFY_TLS", value)
-        assert loader.tls_context().verify_mode == ssl.CERT_REQUIRED, value
+def test_staff_tls_requires_trusted_hosts_and_tls_1_2(loader, monkeypatch):
     monkeypatch.setenv("INTAKE_SEED_VERIFY_TLS", "false")
-    assert loader.tls_context().verify_mode == ssl.CERT_NONE
+    context = loader.tls_context()
+    assert context.minimum_version == ssl.TLSVersion.TLSv1_2
+    assert context.check_hostname
+    assert context.verify_mode == ssl.CERT_REQUIRED
 
 
 def test_the_task_is_found_on_a_later_page(loader):
