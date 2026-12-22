@@ -114,4 +114,4 @@ class FarmerLookupSectionTests(unittest.IsolatedAsyncioTestCase):
                 row = (await session.execute(select(root).where(
                     root.submission_id == submission.submission_id))).scalar_one()
                 self.assertEqual(row.farmer_id or "", farmer_id)
-                self.assertEqual(row.fayda_fan_id, fan)
+                self.assertEqual(row.fayda_fan_id or None, fan)  # a blank box stores nothing
