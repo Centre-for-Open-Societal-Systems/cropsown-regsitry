@@ -276,6 +276,7 @@ REQUIRED_MESSAGES = {
     "crop_year": "Select the crop year.",
     "production_season": "Select the production season.",
     "season_id": "Select the season.",
+    "crop_category_id": "Select the crop category.",
     "cluster_season_id": "Select the season of the cluster.",
     "cluster_status_ids": "Select Cluster, Non cluster or both.",
     "land_info_id": "Enter the Land ID.",
