@@ -213,8 +213,9 @@ def test_the_required_answers_alone_are_accepted(registry, form_id):
 @pytest.mark.parametrize("form_id", ("crop_sown_registry_plan", "crop_sown_registry_prep"))
 @pytest.mark.parametrize("question, field", [("start_gc", "start_month"), ("end_gc", "end_month"),
                                              ("cluster_start_gc", "start_month"), ("cluster_end_gc", "end_day")])
-def test_a_blank_planting_date_would_be_refused(registry, form_id, question, field):
-    assert any(f" {field} " in problem for problem in refusals(registry, form_id, without={question}))
+def test_a_blank_planting_date_is_not_stored_as_month_zero(registry, form_id, question, field):
+    # The registry does not require a planting date: an older form's blank one is kept blank.
+    assert refusals(registry, form_id, without={question}) == []
 
 
 def phone_accepts_name(name):
