@@ -189,11 +189,11 @@ def submission(form_id, without=(), answers=None):
     return root
 
 
-def refusals(registry, form_id, without=()):
+def refusals(registry, form_id, without=(), answers=None):
     """What the registry's required-field and format checks say of the transformed submission."""
     required, fields = registry
     template = (EXTENSION / "templates/odk_to_crop_intake.j2").read_text(encoding="utf-8")
-    record = json.loads(Environment().from_string(template).render(expanded=submission(form_id, without)))
+    record = json.loads(Environment().from_string(template).render(expanded=submission(form_id, without, answers)))
     problems = []
     for mnemonic, is_list, schema in intake_sections(form_id):
         data = record.get(mnemonic) or []
@@ -216,6 +216,12 @@ def test_the_required_answers_alone_are_accepted(registry, form_id):
 def test_a_blank_planting_date_is_not_stored_as_month_zero(registry, form_id, question, field):
     # The registry does not require a planting date: an older form's blank one is kept blank.
     assert refusals(registry, form_id, without={question}) == []
+
+
+def test_a_blank_independent_area_sown_is_not_taken_from_the_cluster(registry):
+    # The Sowing form asks a Clustered and Independent row for both areas and requires the Independent one.
+    problems = refusals(registry, "crop_sown_registry_sown", without={"area_sown"}, answers={"cluster_area_sown": 5.0})
+    assert problems == ["Sowing Details, row 1: fill in Area sown (hectares)"]
 
 
 def phone_accepts_name(name):
