@@ -7,20 +7,28 @@
   A value the register cannot take fails this row only, with the column named in the error.
 -#}
 {% macro fail(message) %}{{ {}[message].invalid }}{% endmacro %}
+{#- Fails the row with the message exactly as written: calling an undefined value built with the message as its hint raises it unchanged, in the plain and in the chainable environment alike, so it lands readable in the transformation error. -#}
+{% macro refuse(message) %}{{ unset.__class__(message)() }}{% endmacro %}
+{#- A latitude or longitude: a decimal number, negative allowed, between -90 and 90 (latitude) or -180 and 180 (longitude). -#}
+{% set degrees = {'latitude': 90, 'longitude': 180, 'crop_latitude': 90, 'crop_longitude': 180, 'cluster_latitude': 90, 'cluster_longitude': 180} %}
+{% macro check_degrees(column, value, limit) %}{% if not (value[1:] if value.startswith('-') else value).replace('.', '', 1).isdigit() %}{{ fail('column ' ~ column ~ ' must be a number, got ' ~ value) }}{% elif (value | float) > limit or (value | float) < -limit %}{{ fail('column ' ~ column ~ ' must be between -' ~ limit ~ ' and ' ~ limit ~ ' degrees, got ' ~ value) }}{% endif %}{% endmacro %}
 {% set row = expanded if expanded is defined else {} %}
 {% set cell = {} %}
 {% for key, raw in row.items() %}{% set _ = cell.update({(key | string | trim | lower): ((raw if raw is not none else '') | string | trim)}) %}{% endfor %}
-{#- The columns of import-templates/crop_sowing_intake_import_template.csv. Any other column fails the row, so a file
+{#- The columns of import-templates/crop_sowing_intake_import_template.csv. Any other column fails the row, naming the unexpected columns and the sample file to use, so a file
     made for another form's import (Planning, Cultivation, Sowing, Harvest) is not taken as this one. -#}
 {% set file_columns = ['farmer_id', 'fayda_id', 'crop_year', 'production_season', 'land_id', 'season', 'commodity', 'fertilizer_type', 'cluster_name', 'cluster_season', 'da_name', 'da_mobile_number', 'supervisor_name', 'supervisor_mobile_number', 'area_sown', 'fertilizer_qty', 'cluster_area_hectare', 'cluster_area_sown', 'sowing_date', 'has_pest_disease', 'cluster_has_pest_disease', 'agro_ecological_zone', 'cluster_status', 'cluster_land_id', 'is_land_recorded', 'is_plot_not_registered', 'plot_category', 'ownership_type', 'land_area', 'soil_fertility_type', 'region', 'zone', 'woreda', 'kebele', 'latitude', 'longitude', 'is_cluster_land_recorded', 'cluster_region', 'cluster_zone', 'cluster_woreda', 'cluster_kebele', 'cluster_sub_kebele', 'cluster_latitude', 'cluster_longitude', 'infestation_1_land_id', 'infestation_1_cluster_status', 'infestation_1_cluster_name', 'infestation_1_commodity', 'infestation_1_type', 'infestation_1_pest_type', 'infestation_1_pest_name', 'infestation_1_pesticide_method', 'infestation_1_pesticide_type', 'infestation_1_pesticide_name', 'infestation_1_pesticide_frequency', 'infestation_1_weed_type', 'infestation_1_weed_name', 'infestation_1_weed_control_method', 'infestation_1_weedicide_type', 'infestation_1_weedicide_name', 'infestation_1_weedicide_frequency', 'infestation_1_disease_type', 'infestation_1_disease_name', 'infestation_1_disease_control_method', 'infestation_1_fungicide_type', 'infestation_1_fungicide_name', 'infestation_1_disease_frequency_of_application', 'infestation_1_growth_stage', 'infestation_1_observation_date', 'infestation_1_severity_level', 'infestation_1_estimated_damage_pct', 'infestation_2_land_id', 'infestation_2_cluster_status', 'infestation_2_cluster_name', 'infestation_2_commodity', 'infestation_2_type', 'infestation_2_pest_type', 'infestation_2_pest_name', 'infestation_2_pesticide_method', 'infestation_2_pesticide_type', 'infestation_2_pesticide_name', 'infestation_2_pesticide_frequency', 'infestation_2_weed_type', 'infestation_2_weed_name', 'infestation_2_weed_control_method', 'infestation_2_weedicide_type', 'infestation_2_weedicide_name', 'infestation_2_weedicide_frequency', 'infestation_2_disease_type', 'infestation_2_disease_name', 'infestation_2_disease_control_method', 'infestation_2_fungicide_type', 'infestation_2_fungicide_name', 'infestation_2_disease_frequency_of_application', 'infestation_2_growth_stage', 'infestation_2_observation_date', 'infestation_2_severity_level', 'infestation_2_estimated_damage_pct', 'infestation_3_land_id', 'infestation_3_cluster_status', 'infestation_3_cluster_name', 'infestation_3_commodity', 'infestation_3_type', 'infestation_3_pest_type', 'infestation_3_pest_name', 'infestation_3_pesticide_method', 'infestation_3_pesticide_type', 'infestation_3_pesticide_name', 'infestation_3_pesticide_frequency', 'infestation_3_weed_type', 'infestation_3_weed_name', 'infestation_3_weed_control_method', 'infestation_3_weedicide_type', 'infestation_3_weedicide_name', 'infestation_3_weedicide_frequency', 'infestation_3_disease_type', 'infestation_3_disease_name', 'infestation_3_disease_control_method', 'infestation_3_fungicide_type', 'infestation_3_fungicide_name', 'infestation_3_disease_frequency_of_application', 'infestation_3_growth_stage', 'infestation_3_observation_date', 'infestation_3_severity_level', 'infestation_3_estimated_damage_pct'] %}
-{% for key in cell %}{% if key and key not in file_columns %}{{ fail('column ' ~ key ~ ' is not a Sowing column: check that this file is for the Sowing import') }}{% endif %}{% endfor %}
+{#- A file that is not a CSV or Excel sheet of this form (an image, a document, a sheet with other columns) reaches the template with no known column. -#}
+{% if not (cell | select('in', file_columns) | list) %}{{ refuse('This file is not a CSV or Excel file of the Sowing template: none of its columns is a Sowing column. Upload a .csv or .xlsx file made from the Sowing sample file (Download sample file in Import from file)') }}{% endif %}
+{% set unexpected = cell.keys() | reject('in', file_columns) | reject('equalto', '') | list %}
+{% if unexpected %}{{ refuse('This file is not made for the Sowing import. Unexpected columns: ' ~ unexpected[:5] | join(', ') ~ (' and ' ~ (unexpected | length - 5) ~ ' more' if unexpected | length > 5 else '') ~ '. Use the Sowing sample file (Download sample file in Import from file): a file made for another form cannot be imported here.') }}{% endif %}
 
 {% set farmer_id = cell.get('farmer_id', '') | upper %}
-{% if not (farmer_id.startswith('FR-') and farmer_id.isascii() and farmer_id[3:].isdigit() and farmer_id | length == 13) %}{{ fail('column farmer_id must be FR- followed by 10 digits, got ' ~ farmer_id) }}{% endif %}
+{% if not (farmer_id.startswith('FR-') and farmer_id.isascii() and farmer_id[3:].isdigit() and farmer_id | length == 13) %}{{ refuse('Farmer ID must be FR- plus 10 digits') }}{% endif %}
 {% set fayda_id = cell.get('fayda_id', '') | replace(' ', '') %}
 {% if not (fayda_id.isdigit() and fayda_id | length in [12, 16]) %}{{ fail('column fayda_id must be a 16-digit FAN or a 12-digit FIN, got ' ~ fayda_id) }}{% endif %}
 {% set crop_year = cell.get('crop_year', '') %}
-{% if not (crop_year.isdigit() and crop_year | length == 4) %}{{ fail('column crop_year must be a four-digit year, got ' ~ crop_year) }}{% endif %}
+{% if not (crop_year.isdigit() and crop_year | length == 4) %}{{ fail('Crop year must be a four-digit year. Received ' ~ crop_year) }}{% endif %}
 {% set production_season = cell.get('production_season', '') %}
 {% if not production_season %}{{ fail('column production_season is required') }}{% endif %}
 
@@ -79,7 +87,7 @@
   {% set _ = record.update({key: value in ['true', 'yes', '1']}) %}
 {% endif %}{% endfor %}
 {% for key in ['land_area', 'latitude', 'longitude', 'cluster_latitude', 'cluster_longitude'] %}{% set value = cell.get(key, '') %}{% if value %}
-  {% if not value.replace('.', '', 1).isdigit() %}{{ fail('column ' ~ key ~ ' must be a number, got ' ~ value) }}{% endif %}
+  {% if key in degrees %}{{ check_degrees(key, value, degrees[key]) }}{% elif not value.replace('.', '', 1).isdigit() %}{{ fail('column ' ~ key ~ ' must be a number, got ' ~ value) }}{% endif %}
   {% set _ = record.update({key: (value | float) if key == 'land_area' else value}) %}
 {% endif %}{% endfor %}
 {% for key in ['region', 'zone', 'woreda', 'kebele', 'cluster_region', 'cluster_zone', 'cluster_woreda', 'cluster_kebele'] %}{% set code = cell.get(key, '') | upper %}{% if code %}{% set _ = record.update({key: code}) %}{% endif %}{% endfor %}
@@ -112,7 +120,7 @@
       {% elif kind == 'list' %}{% set _ = item.update({field: value.replace(',', ';').split(';') | map('trim') | reject('equalto', '') | list}) %}
       {% elif kind == 'geo' %}{% set _ = item.update({field: value | upper}) %}
       {% elif kind in ['number', 'number_text'] %}
-        {% if not value.replace('.', '', 1).isdigit() %}{{ fail('column ' ~ column ~ ' must be a number, got ' ~ value) }}{% endif %}
+        {% if field in degrees %}{{ check_degrees(column, value, degrees[field]) }}{% elif not value.replace('.', '', 1).isdigit() %}{{ fail('column ' ~ column ~ ' must be a number, got ' ~ value) }}{% endif %}
         {% set _ = item.update({field: (value if kind == 'number_text' else value | float)}) %}
       {% elif kind == 'integer' %}
         {% if not value.replace('.', '', 1).isdigit() %}{{ fail('column ' ~ column ~ ' must be a whole number, got ' ~ value) }}{% endif %}

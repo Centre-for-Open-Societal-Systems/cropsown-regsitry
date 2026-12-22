@@ -1,5 +1,6 @@
 import logging
 from datetime import date
+from functools import partial
 
 from openg2p_registry_core.services import G2PRegisterDomainService
 from .calendar_utils import ethiopian_date_text
@@ -42,10 +43,6 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
             validate_mobile_number(record.get("supervisor_mobile_number"), "Supervisor mobile number")
             if not str(record.get("land_id") or "").strip():
                 validation_error("Land ID is required in Cultivation / land preparation.")
-            if not str(record.get("season") or "").strip():
-                validation_error("Season is required in Cultivation / land preparation.")
-            if not str(record.get("commodity") or "").strip():
-                validation_error("Crop is required in Cultivation / land preparation.")
             # The map can hand back numbers; the columns hold text, as in Planning.
             for key in ("latitude", "longitude", "crop_latitude", "crop_longitude"):
                 if isinstance(record.get(key), (int, float)) and not isinstance(record.get(key), bool):
@@ -54,6 +51,15 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
             # and season) must have the Land ID. No: the land details are entered here.
             from .domain_validation_utils import run_record_cross_validation
             await run_record_cross_validation(self._validate_planning_record_exists, record, session)
+            # Season and Crop come from that Planning row when the row leaves them empty.
+            if not str(record.get("season") or "").strip():
+                validation_error("Season is required in Cultivation / land preparation.")
+            if not str(record.get("commodity") or "").strip():
+                validation_error("Crop is required in Cultivation / land preparation.")
+            # The Total land area is the one Planning holds for this Land ID.
+            from .cropsown_intake_validation_service import validate_land_total_unchanged
+            await run_record_cross_validation(
+                partial(validate_land_total_unchanged, own="cultivations", earlier=("plannings",)), record, session)
 
             from .domain_validation_utils import resolve_production_season
             prod_season = await resolve_production_season(record, session)
@@ -136,15 +142,15 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
 
 
     async def _validate_planning_record_exists(self, record: dict, session) -> None:
-        """Yes to "Is planning record created?": a Planning row with this Land ID exists
-        for the same farmer, crop year and season (this intake's own Planning rows, the
-        farmer's matching crop records, or the crop record being edited). When neither
-        the intake nor the record can be told, nothing is refused. The land and crop
-        details the row leaves empty are filled from that Planning row (the one of the
-        same crop when there are several), so they are not entered twice."""
+        """Finds the Planning row with this Land ID for the same farmer, crop year and season
+        (this intake's own Planning rows, the farmer's matching crop records, or the crop
+        record being edited) and fills the land and crop details the row leaves empty from
+        it (the one of the same crop when there are several), whatever the answer to "Is
+        planning record created?", so they are not entered twice. Yes to that question
+        refuses a row with no such Planning row; when neither the intake nor the record
+        can be told, nothing is refused."""
         answer = record.get("is_planning_record_created")
-        if not (answer is True or str(answer).strip().lower() in ("true", "yes")):
-            return
+        planning_required = answer is True or str(answer).strip().lower() in ("true", "yes")
         land_id = str(record.get("land_id") or "").strip()
         if not land_id or session is None:
             return
@@ -152,7 +158,7 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
 
         from .cropsown_intake_validation_service import get_master_records_for_submission
 
-        columns = ", ".join(PLANNING_PREFILL)
+        columns = ", ".join(PLANNING_PREFILL) + ", COUNT(*) OVER () AS match_count"
         order = "ORDER BY (commodity = :commodity) DESC NULLS LAST"
         params = {"land": land_id, "commodity": str(record.get("commodity") or "").strip()}
         record_ids: list[str] = []
@@ -178,10 +184,11 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
             if found:
                 fill_from_planning(record, found)
                 return
-        validation_error(
-            f"No planning record found for Land ID '{land_id}' for this farmer in this crop year and season. "
-            "Check the Land ID, or choose No for \"Is planning record created?\" and enter the land details."
-        )
+        if planning_required:
+            validation_error(
+                f"No planning record found for Land ID '{land_id}' for this farmer in this crop year and season. "
+                "Check the Land ID, or choose No for \"Is planning record created?\" and enter the land details."
+            )
 
     def _validate_no_duplicate_commodity_season(self, records: list[dict]) -> None:
         seen: set[tuple[str, str, str]] = set()
@@ -200,36 +207,6 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
 
     def _validate_actual_cultivation_date(self, record: dict) -> None:
         pass
-
-    # Retired: the Actual cultivation date may be earlier than the Planned date in Planning.
-    # Only the retired check above used these two methods; kept commented for reference.
-    # async def _validate_date_after_planning(self, record: dict, session) -> None:
-    #     cult_date = parse_date(record.get("actual_cultivation_date"))
-    #     if cult_date is None:
-    #         return
-
-
-
-    #     if not commodity or not str(commodity).strip():
-    #         return None
-
-    #     from .domain_validation_utils import get_attribute_variants
-    #     comm_variants = get_attribute_variants(commodity, "CROP_COMMODITY")
-
-    #     from sqlalchemy import text
-
-
-
-    #     crop_year = record.get("crop_year")
-    #     prod_season = record.get("production_season")
-
-
-
-
-
-    #     return None
-
-    #     return None
 
     async def _validate_date_in_season_enhanced(self, record: dict, field: str, session) -> None:
         value = parse_date(record.get(field))

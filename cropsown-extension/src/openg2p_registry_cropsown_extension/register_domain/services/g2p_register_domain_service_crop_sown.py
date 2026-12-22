@@ -65,8 +65,8 @@ def _same_value(proposed, current) -> bool:
 
 
 def validate_production_season_fields(record):
-    """The same required values on section save and completed intake submit."""
-    G2PRegisterDomainServiceCropSown._validate_crop_year(record)
+    """The same season check on section save and completed intake submit. The crop year is not
+    checked here: it is the Master Data list CROP_YEAR on a required widget."""
     G2PRegisterDomainServiceCropSown._validate_production_season(record)
 
 
@@ -435,21 +435,6 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
 
 
     @staticmethod
-    def _validate_crop_year(record: dict) -> None:
-        crop_year = get_row_field(record, "crop_year")
-        if crop_year is None or str(crop_year).strip() in ("", "None", "null", "Select"):
-            validation_error("Crop year: enter the year in the Production season section.")
-        val_str = str(crop_year).strip()
-        if not val_str.isdigit():
-            validation_error("Crop year must contain digits only, with no letters, spaces or symbols")
-        year = as_int(crop_year)
-        current_year = date.today().year
-        if year is not None and year < current_year:
-            validation_error("Crop year must not be in the past")
-        if year is not None and year > current_year:
-            validation_error("Crop year must not be in the future")
-
-    @staticmethod
     def _validate_production_season(record: dict) -> None:
         season = get_row_field(record, "production_season") or get_row_field(record, "season")
         if season is None or str(season).strip() in ("", "None", "null", "Select"):
@@ -608,9 +593,9 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
             await asyncio.wait_for(configured_lookup().lookup(record.farmer_id), 8.0)
         except FarmerReferenceError as error:
             reason = messages.explain(str(error), {"farmer_id": record.farmer_id}, getattr(error, "detail", None))
-            validation_error(
-                "This crop sown record cannot be reactivated: its farmer is not active in the Farmer Registry. " + reason
-            )
+            prefix = ("This crop sown record cannot be reactivated: " if str(error) in messages.UNAVAILABLE else
+                      "This crop sown record cannot be reactivated: its farmer is not active in the Farmer Registry. ")
+            validation_error(prefix + reason)
         except Exception:  # noqa: BLE001 - signing, transport or timeout: refuse rather than reopen unchecked
             validation_error(
                 "This crop sown record cannot be reactivated: the Farmer Registry could not be reached to "
@@ -1011,223 +996,6 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
                         f"Total {label} area on plot {plot} is {total:g} hectares, which exceeds "
                         f"its registered area of {plot_area:g} hectares"
                     )
-
-    # Not used in the current workflow: a Land ID does not have to match an earlier
-    # section (any stage may start a crop record). Date and area checks stay.
-    # Kept commented out for reference.
-    # async def _check_matching_land_id_across_sections(
-    #     self, change_request: G2PRegisterChangeRequest, session: AsyncSession
-    # ) -> None:
-    #     """Check that Land IDs in Cluster Information sections match a Land ID specified in Crop Planning."""
-    #     from ..models import (
-    #         G2PRegisterPlanning, G2PRegisterCluster, G2PRegisterCultivationCluster, G2PRegisterCultivation,
-    #         G2PIntakeFormPlanning, G2PIntakeFormCluster, G2PIntakeFormCultivationCluster, G2PIntakeFormCultivation,
-    #         G2PRegisterSowing, G2PIntakeFormSowing, G2PRegisterInfestation, G2PIntakeFormInfestation,
-    #         G2PRegisterHarvest, G2PIntakeFormHarvest,
-    #     )
-    #
-    #     planning_land_ids = set()
-    #     cultivation_land_ids = set()
-    #
-    #     planning_rows = (
-    #         await session.execute(
-    #             select(G2PRegisterPlanning).where(
-    #                 G2PRegisterPlanning.link_internal_record_id == change_request.internal_record_id,
-    #                 G2PRegisterPlanning.record_status == "ACTIVE",
-    #             )
-    #         )
-    #     ).scalars().all()
-    #     for r in planning_rows:
-    #         lid = getattr(r, "land_id", None)
-    #         if lid and str(lid).strip():
-    #             planning_land_ids.add(str(lid).strip())
-    #
-    #     cultivation_rows = (
-    #         await session.execute(
-    #             select(G2PRegisterCultivation).where(
-    #                 G2PRegisterCultivation.link_internal_record_id == change_request.internal_record_id,
-    #                 G2PRegisterCultivation.record_status == "ACTIVE",
-    #             )
-    #         )
-    #     ).scalars().all()
-    #     for r in cultivation_rows:
-    #         lid = getattr(r, "land_id", None)
-    #         if lid and str(lid).strip():
-    #             cultivation_land_ids.add(str(lid).strip())
-    #
-    #     sub_id = getattr(change_request, "submission_id", None)
-    #     if sub_id:
-    #         intake_planning = (
-    #             await session.execute(
-    #                 select(G2PIntakeFormPlanning).where(
-    #                     G2PIntakeFormPlanning.submission_id == sub_id
-    #                 )
-    #             )
-    #         ).scalars().all()
-    #         for ip in intake_planning:
-    #             lid = getattr(ip, "land_id", None)
-    #             if lid and str(lid).strip():
-    #                 planning_land_ids.add(str(lid).strip())
-    #
-    #         intake_cultivation = (
-    #             await session.execute(
-    #                 select(G2PIntakeFormCultivation).where(
-    #                     G2PIntakeFormCultivation.submission_id == sub_id
-    #                 )
-    #             )
-    #         ).scalars().all()
-    #         for ip in intake_cultivation:
-    #             lid = getattr(ip, "land_id", None)
-    #             if lid and str(lid).strip():
-    #                 cultivation_land_ids.add(str(lid).strip())
-    #
-    #     if planning_land_ids:
-    #         cluster_rows = []
-    #         c_rows = (
-    #             await session.execute(
-    #                 select(G2PRegisterCluster).where(
-    #                     G2PRegisterCluster.link_internal_record_id == change_request.internal_record_id,
-    #                     G2PRegisterCluster.record_status == "ACTIVE",
-    #                 )
-    #             )
-    #         ).scalars().all()
-    #         cluster_rows.extend(c_rows)
-    #
-    #         if sub_id:
-    #             ic_rows = (
-    #                 await session.execute(
-    #                     select(G2PIntakeFormCluster).where(
-    #                         G2PIntakeFormCluster.submission_id == sub_id
-    #                     )
-    #                 )
-    #             ).scalars().all()
-    #             cluster_rows.extend(ic_rows)
-    #
-    #         for c in cluster_rows:
-    #             lid = getattr(c, "land_id", None)
-    #             if lid and str(lid).strip() and str(lid).strip() not in planning_land_ids:
-    #                 validation_error(
-    #                     f"Land ID '{lid}' in Cluster information does not match any Land ID specified in Crop planning."
-    #                 )
-    #
-    #     if cultivation_land_ids:
-    #         cultivation_cluster_rows = []
-    #         c_rows = (
-    #             await session.execute(
-    #                 select(G2PRegisterCultivationCluster).where(
-    #                     G2PRegisterCultivationCluster.link_internal_record_id == change_request.internal_record_id,
-    #                     G2PRegisterCultivationCluster.record_status == "ACTIVE",
-    #                 )
-    #             )
-    #         ).scalars().all()
-    #         cultivation_cluster_rows.extend(c_rows)
-    #
-    #         if sub_id:
-    #             ic_rows = (
-    #                 await session.execute(
-    #                     select(G2PIntakeFormCultivationCluster).where(
-    #                         G2PIntakeFormCultivationCluster.submission_id == sub_id
-    #                     )
-    #                 )
-    #             ).scalars().all()
-    #             cultivation_cluster_rows.extend(ic_rows)
-    #
-    #         for c in cultivation_cluster_rows:
-    #             lid = getattr(c, "land_id", None)
-    #             if lid and str(lid).strip() and str(lid).strip() not in cultivation_land_ids:
-    #                 validation_error(
-    #                     f"Land ID '{lid}' in Cultivation cluster does not match any Land ID specified in Cultivation / land preparation."
-    #                 )
-    #
-    #     if planning_land_ids:
-    #         sowing_rows = []
-    #         s_rows = (
-    #             await session.execute(
-    #                 select(G2PRegisterSowing).where(
-    #                     G2PRegisterSowing.link_internal_record_id == change_request.internal_record_id,
-    #                     G2PRegisterSowing.record_status == "ACTIVE",
-    #                 )
-    #             )
-    #         ).scalars().all()
-    #         sowing_rows.extend(s_rows)
-    #
-    #         if sub_id:
-    #             is_rows = (
-    #                 await session.execute(
-    #                     select(G2PIntakeFormSowing).where(
-    #                         G2PIntakeFormSowing.submission_id == sub_id
-    #                     )
-    #                 )
-    #             ).scalars().all()
-    #             sowing_rows.extend(is_rows)
-    #
-    #         sowing_land_ids = set()
-    #         for c in sowing_rows:
-    #             lid = getattr(c, "land_id", None)
-    #             if lid and str(lid).strip():
-    #                 sowing_land_ids.add(str(lid).strip())
-    #                 if str(lid).strip() not in planning_land_ids:
-    #                     validation_error(
-    #                         f"Land ID '{lid}' in Sowing does not match any Land ID specified in Crop planning."
-    #                     )
-    #
-    #         infestation_rows = []
-    #         i_rows = (
-    #             await session.execute(
-    #                 select(G2PRegisterInfestation).where(
-    #                     G2PRegisterInfestation.link_internal_record_id == change_request.internal_record_id,
-    #                     G2PRegisterInfestation.record_status == "ACTIVE",
-    #                 )
-    #             )
-    #         ).scalars().all()
-    #         infestation_rows.extend(i_rows)
-    #
-    #         if sub_id:
-    #             ii_rows = (
-    #                 await session.execute(
-    #                     select(G2PIntakeFormInfestation).where(
-    #                         G2PIntakeFormInfestation.submission_id == sub_id
-    #                     )
-    #                 )
-    #             ).scalars().all()
-    #             infestation_rows.extend(ii_rows)
-    #
-    #         # 3. Validate Infestation Land IDs against the collected Sowing Land IDs
-    #         for c in infestation_rows:
-    #             lid = getattr(c, "land_id", None)
-    #             if lid and str(lid).strip() and str(lid).strip() not in sowing_land_ids:
-    #                 validation_error(
-    #                     f"Land ID '{lid}' in Pest or disease infestation does not match any Land ID specified in Sowing."
-    #                 )
-    #
-    #         harvest_rows = []
-    #         h_rows = (
-    #             await session.execute(
-    #                 select(G2PRegisterHarvest).where(
-    #                     G2PRegisterHarvest.link_internal_record_id == change_request.internal_record_id,
-    #                     G2PRegisterHarvest.record_status == "ACTIVE",
-    #                 )
-    #             )
-    #         ).scalars().all()
-    #         harvest_rows.extend(h_rows)
-    #
-    #         if sub_id:
-    #             ih_rows = (
-    #                 await session.execute(
-    #                     select(G2PIntakeFormHarvest).where(
-    #                         G2PIntakeFormHarvest.submission_id == sub_id
-    #                     )
-    #                 )
-    #             ).scalars().all()
-    #             harvest_rows.extend(ih_rows)
-    #
-    #         valid_harvest_land_ids = sowing_land_ids or planning_land_ids
-    #         for c in harvest_rows:
-    #             lid = getattr(c, "land_id", None)
-    #             if lid and str(lid).strip() and str(lid).strip() not in valid_harvest_land_ids:
-    #                 validation_error(
-    #                     f"Land ID '{lid}' in Harvest does not match any Land ID specified in Sowing or Crop planning."
-    #                 )
 
     async def _recompute_ec_dates_across_sections(
         self, change_request: G2PRegisterChangeRequest, session: AsyncSession

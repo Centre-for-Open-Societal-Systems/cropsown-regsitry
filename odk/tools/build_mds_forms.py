@@ -21,6 +21,9 @@ builder rewrites them:
    the form carries each list at build time, exactly as Master Data serves it: the choice
    name is the value code (what the registry stores) and the label its display.
      - production season and season       -> CROP_SEASON          (inline choices)
+     - crop year                          -> CROP_YEAR            (inline choices: the years
+                                             the registry accepts, so a year Master Data
+                                             has not published is not offered)
      - agro ecological zone               -> AGRO_ECOLOGICAL_ZONE (inline choices)
      - the land, seed, fertilizer, water, machinery, land preparation, growth stage,
        severity, pest and weed questions  -> their Master Data lists (inline choices,
@@ -44,6 +47,8 @@ builder rewrites them:
    Ethiopian calendar (the stored value stays Gregorian); the cluster Land ID questions
    carry no rule tying them to the planning or cultivation Land ID, and the Infestation
    Land ID none tying it to the Sowing rows' Land IDs, as on the web form.
+   "Estimated Crop Damage" accepts only a number from 0 to 100, the percentage the registry stores
+   (DAMAGE_QUESTION); it stays a text question, as published, which took "20%" or "0.5 ha".
 4. Land and crop locations, as on the web form (match_web_form). Planning drops the
    Address group (the farmer's address comes from the Farmer Registry) and asks "Land
    location" after Kebele and "Crop location" after Expected Yield, as GPS points.
@@ -74,18 +79,20 @@ REPO = Path(__file__).resolve().parents[2]
 SOURCE = REPO / "odk/source"
 FORMS = REPO / "odk/forms"
 MEDIA = REPO / "odk/media/mds"
-VERSION = "2026.12.15"
+VERSION = "2026.12.22.3"
 FORM_IDS = ("crop_sown_registry_plan", "crop_sown_registry_prep", "crop_sown_registry_sown", "crop_sown_registry_harvest")
 LEVELS = ("region", "zone", "woreda", "kebele")
 
 # XLSForm choice list name -> Master Data attribute
 INLINE_LISTS = {
+    "crop_year": "CROP_YEAR",
     "crop_season": "CROP_SEASON",
     "agro_ecological_zone": "AGRO_ECOLOGICAL_ZONE",
     "plot_cat": "PLOT_CATEGORY",
     "ownership": "LAND_OWNERSHIP_TYPE",
     "soil_fertility": "SOIL_FERTILITY",
     "cropping_sys": "CROPPING_SYSTEM",
+    "crop_category": "CROP_CATEGORY",
     "seed_class": "SEED_TYPE",
     "seed_source": "SEED_SOURCE",
     "fertilizer_type": "FERTILIZER_TYPE",
@@ -124,14 +131,18 @@ LABELS = {"security_level": "Severity level", "cluster_status_ids": "Cluster / n
 # which the transform joined into one value the web form cannot show).
 QUESTION_TYPES = {"pest_pesticide_method": "select_one pest_control_action",
                   "infestation_type_ids": "select_one infestation_type",
-                  "disease_type": "select_multiple disease_type"}
+                  "disease_type": "select_multiple disease_type",
+                  # the open crop years, as the registry checks them (CROP_YEAR)
+                  "crop_year": "select_one crop_year"}
 # The web form does not check these Land IDs against planning / cultivation / sowing; neither does ODK.
-NO_RULE = {"cluster_land_info_id", "infestation_land_info_id"}
+# Crop year had a "current year only" rule; the list of open years replaces it.
+NO_RULE = {"cluster_land_info_id", "infestation_land_info_id", "crop_year"}
 
 
 # Row limits, as the server checks them on Next and submit: a field is compared with another
 # field of the same row only when that other field is given (an area limit only when it is
 # more than 0). ODK otherwise fails a comparison with a blank field and blocks the question.
+# The cluster areas are the exception: a blank one reaches the registry as 0, so it is compared.
 def _not_before(start: str) -> str:
     return f"(${{{start}}} = '' or . >= ${{{start}}})"
 
@@ -164,22 +175,25 @@ ROW_LIMITS = {
     "crop_sown_registry_plan": {
         "end_gc": (_not_before("start_gc"), None),
         "collected_gc": (f"{_not_before('start_gc')} and {_not_after('end_gc')}", None),
-        "crop_planned_area": (f". >= 0 and {_needs('land_area')} and {_at_most('land_area')}",
-                              "Enter Total Land Area first. Planned Crop Area must be 0 or greater and not more than Total Land Area."),
+        "crop_planned_area": (f". > 0 and {_needs('land_area')} and {_at_most('land_area')}",
+                              "Enter Total Land Area first. Planned Crop Area must be greater than 0 and not more than Total Land Area."),
         "cluster_end_gc": (_not_before("cluster_start_gc"), None),
         # The published "remaining land" rule assumed the cluster is on the planning row's
         # land; the cluster Land ID is no longer tied to it (NO_RULE) and the web form has no
         # such rule, so only "not negative" stays.
         "cluster_area_timad": (". >= 0", "Total Cultivated Area cannot be negative."),
-        "cluster_plan": (f". >= 0 and {_at_most('cluster_area_hectare')}", None),
-        "cluster_collected_land_quintal": (f". >= 0 and {_at_most('cluster_area_hectare')}", None),
-        "cluster_collected_by_combiner": (f". >= 0 and {_at_most('cluster_plan')}", None),
+        "cluster_plan": (". >= 0 and . <= ${cluster_area_hectare}",
+                         "Enter Total Cultivated Area first. Planned area cannot be negative or more than Total Cultivated Area."),
+        "cluster_collected_land_quintal": (". >= 0 and . <= ${cluster_area_hectare}",
+                                           "Enter Total Cultivated Area first. Collected land cannot be negative or more than Total Cultivated Area."),
+        "cluster_collected_by_combiner": (". >= 0 and . <= if(${cluster_plan} = '', 0, ${cluster_plan})",
+                                          "Enter the planned area first. This area cannot be negative or more than the planned area."),
     },
     "crop_sown_registry_sown": {
-        "area_sown": (f". >= 0 and {_needs('land_area', LAND_AREA_HIDDEN)} and {_at_most('land_area')}",
-                      "Enter Total Land Area first. Area Sown cannot be negative or more than Total Land Area."),
-        "cluster_area_sown": (f". >= 0 and {_needs('cluster_area_hectare')} and {_at_most('cluster_area_hectare')}",
-                              "Enter Total Cultivated Area first. Area Sown cannot be negative or more than Total Cultivated Area."),
+        "area_sown": (f". > 0 and {_needs('land_area', LAND_AREA_HIDDEN)} and {_at_most('land_area')}",
+                      "Enter Total Land Area first. Area Sown must be greater than 0 and not more than Total Land Area."),
+        "cluster_area_sown": (f". > 0 and {_needs('cluster_area_hectare')} and {_at_most('cluster_area_hectare')}",
+                              "Enter Total Cultivated Area first. Area Sown must be greater than 0 and not more than Total Cultivated Area."),
     },
     "crop_sown_registry_harvest": {
         "independent_area_harvested": (f". > 0 and {_needs('land_area', LAND_AREA_HIDDEN)} and {_at_most('land_area')}",
@@ -195,13 +209,14 @@ ROW_LIMITS["crop_sown_registry_prep"] = {
     "actual_crop_area": (f". >= 0 and {_needs('land_area')} and {_at_most('land_area')}",
                          "Enter Total Land Area first. Actual Crop Area must be 0 or greater and not more than Total Land Area."),
 }
+ROW_LIMITS["crop_sown_registry_prep"]["cluster_smallholders"] = (". >= 0", "Number of smallholders cannot be negative.")
 # Only the removed "remaining land" rule read this calculation.
 ROW_LIMIT_DROPPED = {"crop_sown_registry_plan": {"remaining_land_area"},
                      "crop_sown_registry_prep": {"remaining_land_area"}}
 
 # Land ID and Land ID (cluster) are plain text, typed as on the land certificate (UPID or
-# Adjudication ID); there is no single format. Only a value of spaces alone is refused, as on
-# the server (field_rules.LAND_ID_FIELDS). Whether the question must be answered stays with its
+# Adjudication ID); there is no single format. Only a value of spaces alone, or of more than
+# 50 characters, is refused, as on the server (field_rules.LAND_ID_FIELDS). Whether the question must be answered stays with its
 # own "required".
 LAND_ID_QUESTIONS = {
     "crop_sown_registry_plan": {"land_info_id", "cluster_land_info_id"},
@@ -209,19 +224,79 @@ LAND_ID_QUESTIONS = {
     "crop_sown_registry_sown": {"land_info_id", "cluster_land_info_id", "infestation_land_info_id"},
     "crop_sown_registry_harvest": {"land_info_id", "cluster_land_info_id"},
 }
-LAND_ID_CONSTRAINT = "string-length(normalize-space(.)) > 0"
-LAND_ID_MESSAGE = "Enter the ID from the land certificate."
+LAND_ID_CONSTRAINT = "string-length(normalize-space(.)) > 0 and string-length(normalize-space(.)) <= 50"
+LAND_ID_MESSAGE = "Enter the ID from the land certificate, at most 50 characters."
 
 # Sowing date and Date of observation may be future dates (as on the server), so the
 # published "not in the future" constraints are removed.
 NO_DATE_LIMIT = {"crop_sown_registry_sown": {"sowing_date_gc", "observation_date"}}
+# Registry rules on a single question, on every form that asks it (name -> constraint, message).
+# A submission that breaks one is refused whole, and the person who sent it is not told.
+# Person names: letters, spaces, hyphens and apostrophes, with at least one letter
+# (field_rules.name_issue). The pattern is in double quotes because it holds an apostrophe, and
+# writes the curly one as \u2019: the XLSForm converter turns a typed curly quote into a straight one.
+PERSON_NAME = (r"""regex(., "^[a-zA-Z\u1200-\u135F '\u2019\-]{1,100}$") and regex(., '.*[a-zA-Z\u1200-\u135A].*')""",
+               "Use letters, spaces, hyphens and apostrophes only, at most 100 characters.")
+# Local and scientific name (domain_validation_utils.validate_alphabetical_name).
+PLANT_NAME = (r"regex(., '^[a-zA-Z0-9\s.\-_]+$')",
+              "Use English letters, numbers, spaces, dots, hyphens and underscores only.")
+# Irrigation (dry season) has no rain (validate_water_source_for_season). The season is the row's
+# own; a cluster season left blank is the Production Season, as in the registry transform.
+def water_source_rule(season: str) -> tuple[str, str]:
+    return (f"not({season} = 'SEASON_IRRIGATION' and . = 'rainfall')",
+            "Rainfed cannot be chosen for the Irrigation season. Choose an irrigation water source.")
+
+
+FIELD_RULES = {
+    **{name: PERSON_NAME for name in ("surveyor_name", "supervisor_name",
+                                      "cluster_surveyor_name", "cluster_supervisor_name")},
+    "local_name": PLANT_NAME,
+    "scientific_name": PLANT_NAME,
+    "water_resource_id": water_source_rule("${season_id}"),
+    "cluster_water_resource_id": water_source_rule("coalesce(${cluster_season_id}, ${production_season})"),
+}
 # Questions that must or need not be answered (True: required, False: optional). Crop Year is
 # asked on every form; Actual Crop Area may be left blank; both Sowing rows ask their Season.
+# The rest is what the registry refuses a blank of: the section's required fields, the
+# start and end dates (their month and day are stored), the Planned / Actual Cultivated Date
+# (a blank one is taken as the day of submission, which must lie between those dates) and the
+# cluster name of a clustered Sowing or Harvest row.
+_PLANTING_DATES = ("start_gc", "end_gc", "collected_gc", "cluster_start_gc", "cluster_end_gc")
 REQUIRED = {
-    "crop_sown_registry_plan": {"crop_year": True},
-    "crop_sown_registry_prep": {"crop_year": True, "actual_crop_area": False},
-    "crop_sown_registry_sown": {"crop_year": True, "season_id": True, "cluster_season_id": True},
-    "crop_sown_registry_harvest": {"crop_year": True},
+    "crop_sown_registry_plan": {"crop_year": True, **dict.fromkeys(_PLANTING_DATES, True)},
+    "crop_sown_registry_prep": {"crop_year": True, "actual_crop_area": False,
+                                **dict.fromkeys(_PLANTING_DATES, True)},
+    "crop_sown_registry_sown": {"crop_year": True, "season_id": True, "cluster_season_id": True,
+                                "cluster_name": True, "area_sown": True, "sowing_date_gc": True},
+    "crop_sown_registry_harvest": {"crop_year": True, "cluster_fpc_name": True, "actual_crop_name": True,
+                                   "independent_harvest_date": True, "independent_qty_harvested": True},
+}
+# Shown when a required question is left blank; a question not listed keeps the workbook's own.
+REQUIRED_MESSAGES = {
+    "crop_year": "Select the crop year.",
+    "production_season": "Select the production season.",
+    "season_id": "Select the season.",
+    "crop_category_id": "Select the crop category.",
+    "cluster_season_id": "Select the season of the cluster.",
+    "cluster_status_ids": "Select Cluster, Non cluster or both.",
+    "land_info_id": "Enter the Land ID.",
+    "cluster_land_info_id": "Enter the Land ID (cluster).",
+    "infestation_land_info_id": "Enter the Land ID.",
+    "actual_crop_name": "Select the crop that was harvested.",
+    "start_gc": "Enter the planting start date.",
+    "end_gc": "Enter the planting end date.",
+    "cluster_start_gc": "Enter the planting start date of the cluster.",
+    "cluster_end_gc": "Enter the planting end date of the cluster.",
+    ("crop_sown_registry_plan", "collected_gc"): "Enter the planned date.",
+    ("crop_sown_registry_prep", "collected_gc"): "Enter the actual cultivated date.",
+    "cluster_name": "Enter the Farmer Production Cluster (FPC) name.",
+    "cluster_fpc_name": "Enter the Farmer Production Cluster (FPC) name.",
+    "area_sown": "Enter the area sown.",
+    "sowing_date_gc": "Enter the sowing date.",
+    "independent_harvest_date": "Enter the harvest date.",
+    "independent_qty_harvested": "Enter the quantity harvested.",
+    "water_resource_id": "Select the water source.",
+    "cluster_water_resource_id": "Select the water source of the cluster.",
 }
 # Dates are entered on the Ethiopian calendar, as on the web form; the value stays the
 # Gregorian date the registry stores.
@@ -386,6 +461,19 @@ def with_columns(columns: list[str], *extra: str) -> list[str]:
     return columns + [e for e in extra if e not in columns]
 
 
+# The registry stores Estimated crop damage as a percentage (field_rules.PERCENTAGE_FIELDS):
+# the published free-text "percent or hectares" question accepts only a number from 0 to 100.
+# It stays a text question: ODK Central never publishes a version that changes the type of a field.
+DAMAGE_QUESTION = {
+    "type": "text",
+    "appearance": "numbers",
+    "label": "Estimated Crop Damage (%)",
+    "hint": "A number from 0 to 100, without the % sign, for example 20.",
+    "constraint": r"regex(., '^(100(\.0+)?|[1-9]?[0-9](\.[0-9]+)?)$')",
+    "constraint_message": "Estimated crop damage is a percentage: enter a number from 0 to 100.",
+}
+
+
 def rebuild_identity(survey: list[dict], form_id: str) -> list[dict]:
     """Replace the first group with the two identity questions; keep crop year and season."""
     if survey[0].get("type") != "begin_group":
@@ -418,8 +506,6 @@ def use_master_data(survey: list[dict], form_id: str) -> set[str]:
                 if row.get("choice_filter"):
                     row["choice_filter"] = re.sub(r"^\s*(region|zone|woreda)\s*=", "parent=", row["choice_filter"])
             files_used.add(parts[1])
-        if row.get("name") == "crop_category_id":
-            row["calculation"] = "instance('crop_name')/root/item[name=${crop_name_id}]/category"
     for row in survey:
         if row.get("name") == "seed_variety":
             row["label"] = VARIETY_LABEL
@@ -427,6 +513,8 @@ def use_master_data(survey: list[dict], form_id: str) -> set[str]:
             row["label"] = LABELS[row["name"]]
         if row.get("name") in PLOT_QUESTION:
             row.update(PLOT_QUESTION[row["name"]])
+        if row.get("name") == "estimated_damage":
+            row.update(DAMAGE_QUESTION)
         if row.get("name") in QUESTION_TYPES:
             row["type"] = QUESTION_TYPES[row["name"]]
         if row.get("name") in NO_RULE:
@@ -436,17 +524,29 @@ def use_master_data(survey: list[dict], form_id: str) -> set[str]:
             row["appearance"] = DATE_APPEARANCE
             if row.get("label"):
                 row["label"] = GREGORIAN_SUFFIX.sub("", row["label"])
+    survey[:] = crop_category_first(survey)
+    return files_used
+
+
+def crop_category_first(survey: list[dict]) -> list[dict]:
+    """Ask the Crop category before the Crop, and offer only the crops of that category.
+
+    The published forms looked the category up from the chosen crop; here the category is a question
+    of its own (crop_category_id, the same name the registry transform reads), and the Crop list is
+    filtered by it, as the web form orders them. The note that echoed the looked-up category goes."""
+    names = {row.get("name") for row in survey}
+    if "crop_category_id" not in names:
+        return survey
+    category = {"type": "select_one crop_category", "name": "crop_category_id", "label": "Crop Category", "required": "yes"}
     out = []
     for row in survey:
+        if row.get("name") in ("crop_category_id", "crop_category_name", "note_crop_category"):
+            continue
+        if row.get("name") == "crop_name_id":
+            out.append(dict(category))
+            row["choice_filter"] = "category=${crop_category_id}"
         out.append(row)
-        if row.get("name") == "crop_category_id":
-            out.append({"type": "calculate", "name": "crop_category_name",
-                        "calculation": "instance('crop_name')/root/item[name=${crop_name_id}]/category_label"})
-    for row in out:
-        if row.get("name") == "note_crop_category":
-            row["label"] = "Crop Category: ${crop_category_name}"
-    survey[:] = out
-    return files_used
+    return out
 
 
 def without_groups(survey: list[dict], names: set[str]) -> list[dict]:
@@ -563,6 +663,13 @@ def row_limits(survey: list[dict], form_id: str) -> None:
             else:
                 row.pop("required", None)
                 row.pop("required_message", None)
+        if row.get("name") in FIELD_RULES:
+            row["constraint"], row["constraint_message"] = FIELD_RULES[row["name"]]
+        if row.get("required") == "yes":
+            name = row["name"]
+            message = REQUIRED_MESSAGES.get((form_id, name), REQUIRED_MESSAGES.get(name))
+            if message:
+                row["required_message"] = message
 
 
 def used_lists(survey: list[dict]) -> set[str]:

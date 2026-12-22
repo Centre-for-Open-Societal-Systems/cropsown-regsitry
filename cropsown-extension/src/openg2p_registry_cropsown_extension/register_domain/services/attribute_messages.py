@@ -22,6 +22,7 @@ FIELDS = {
     "primary_commodity": ("Primary commodity", "a crop"),
     "secondary_commodity": ("Secondary commodity", "a crop"),
     "season": ("Season", "a season"),
+    "crop_year": ("Crop year", "a year"),
     "production_season": ("Production season", "a season"),
     "cluster_season": ("Season (cluster)", "a season"),
     "crop_category": ("Crop category", "a category"),
@@ -80,10 +81,15 @@ def reword(message: str, messages: dict | None = None) -> str:
     for match in problems_in(message):
         out.append(message[end:match.start()])
         label, noun = field_label(match.group(1))
-        try:
-            sentence = template.format(label=label, noun=noun)
-        except (IndexError, KeyError, ValueError):
-            sentence = DEFAULT_TEXT.format(label=label, noun=noun)
+        if match.group(1) == "crop_year" and match.group(3) == "CROP_YEAR":
+            year = match.group(2)[1:-1]
+            choices = " or ".join(match.group(4).rsplit(", ", 1))
+            sentence = f"{label} {year} is not allowed. Choose {choices}."
+        else:
+            try:
+                sentence = template.format(label=label, noun=noun)
+            except (IndexError, KeyError, ValueError):
+                sentence = DEFAULT_TEXT.format(label=label, noun=noun)
         if sentence not in seen:  # several rows with the same mistake say it once
             seen.add(sentence)
             out.append(sentence)

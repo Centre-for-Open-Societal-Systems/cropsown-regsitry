@@ -11,13 +11,14 @@ The Crop Sown registry takes intakes from a CSV or Excel file through the staff 
 
 ## File rules
 
-- One file per form. The first row holds the column names exactly as below (letter case is ignored). A column not listed for that form fails the row, naming the column, so a file made for another form is not imported by mistake. Columns may be in any order.
+- One file per form. The first row holds the column names exactly as below (letter case is ignored). A column not listed for that form fails the row, naming the unexpected columns and the sample file to use, so a file made for another form (for example a Planning file in the Cultivation import) is not imported by mistake. A file with none of the form's columns (an image or any file that is not a CSV or Excel sheet of the template) fails the row saying so. The file itself is accepted at upload and the failure shows in Incoming Messages: refusing a file at upload time needs a change in the platform. Columns may be in any order.
 - One row is one intake. A planning, cultivation or sowing row can also carry up to **three child rows** of its form (clusters, cultivation clusters or infestations) in numbered column groups, see each form below. More child rows: add them in the staff portal or by change request after the intake exists.
 - A blank cell means "not given". Required columns are checked when the intake is saved and submitted.
 - Numbers use a decimal point and no thousands separator. Dates are `YYYY-MM-DD` (a time after the date is dropped, as Excel writes it). Yes/no columns take `yes`, `no`, `true`, `false`, `1` or `0`.
 - Dropdown columns take the Master Data **code**, never the label. Where a column takes several values, separate them with a semicolon.
 - A row with a value the register cannot take (for example a letter in a number column) fails on its own, with the column named in the error; the other rows of the file continue. Check the row errors of the upload when the count of imported rows is lower than the count in the file.
 - The farmer is named by the Farmer ID and one Fayda ID (FIN or FAN). Nothing else about the farmer is imported; the Farmer registry owns it.
+- Every latitude and longitude column (land, crop and cluster) takes decimal degrees, negative values included: latitude from -90 to 90, longitude from -180 to 180. The value is kept exactly as written. A value outside the range fails the row with, for example, `column latitude must be between -90 and 90 degrees, got 95`.
 
 ## Planning intake (`crop_planning_intake_import_template.csv`)
 
@@ -27,7 +28,7 @@ Import configuration: `file_import_to_crop_planning_intake`.
 |---|---|---|---|
 | `farmer_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | FR- followed by 10 digits, for example FR-0000000001 |
 | `fayda_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | A 12-digit FIN or a 16-digit FAN, digits only (spaces are dropped) |
-| `crop_year` | Production Season (`cs_intake_season`) | Yes | Four-digit year, for example 2026 |
+| `crop_year` | Production Season (`cs_intake_season`) | Yes | Stored Gregorian year code on the Master Data list CROP_YEAR (2026 or 2027, shown as 2019 Ethiopian calendar (2026) or 2020 Ethiopian calendar (2027) in the UI; see Operating notes), for example 2026 |
 | `production_season` | Production Season (`cs_intake_season`) | Yes | Code from the CROP_SEASON list below. |
 | `region` | Location (`cs_cropsown_location`) and the plot row | No | Master Data geo unit id (Gen1 code), for example ET04 |
 | `zone` | Location (`cs_cropsown_location`) and the plot row | No | Master Data geo unit id (Gen1 code), for example ET0404 |
@@ -46,7 +47,7 @@ Import configuration: `file_import_to_crop_planning_intake`.
 | `scientific_name` | `cs_planning_details` | No | Text |
 | `seed_variety` | `cs_planning_details` | No | The variety (shown as "Variety"): code from the SEED_VARIETY list below. |
 | `planned_fertilizer_type` | `cs_planning_details` | No | Code from the FERTILIZER_TYPE list below. |
-| `water_source` | `cs_planning_details` | No | Code from the WATER_SOURCE list below. Not `WS_RAINFED` when the season is `SEASON_IRRIGATION`. |
+| `water_source` | `cs_planning_details` | No | Code from the WATER_SOURCE list below. Not `rainfall` when the season is `SEASON_IRRIGATION`. |
 | `water_source_method` | `cs_planning_details` | No | Code from the WATER_SOURCE_METHOD list below. |
 | `water_source_frequency` | `cs_planning_details` | No | Code from the WATER_SOURCE_FREQUENCY list below. |
 | `da_name` | `cs_planning_details` | No | Text |
@@ -120,7 +121,7 @@ Import configuration: `file_import_to_crop_cultivation_intake`.
 |---|---|---|---|
 | `farmer_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | FR- followed by 10 digits, for example FR-0000000001 |
 | `fayda_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | A 12-digit FIN or a 16-digit FAN, digits only (spaces are dropped) |
-| `crop_year` | Production Season (`cs_common_intake_season`) | Yes | Four-digit year, for example 2026 |
+| `crop_year` | Production Season (`cs_common_intake_season`) | Yes | Stored Gregorian year code on the Master Data list CROP_YEAR (2026 or 2027, shown as 2019 Ethiopian calendar (2026) or 2020 Ethiopian calendar (2027) in the UI; see Operating notes), for example 2026 |
 | `production_season` | Production Season (`cs_common_intake_season`) | Yes | Code from the CROP_SEASON list below. |
 | `land_id` | `cs_cultivation_details` | Yes | Plain text, as on the land certificate; only spaces is refused. |
 | `season` | `cs_cultivation_details` | No | Code from the CROP_SEASON list below. Blank means the production season. |
@@ -131,14 +132,14 @@ Import configuration: `file_import_to_crop_cultivation_intake`.
 | `cultivation_type` | `cs_cultivation_details` | No | Code from the FARM_MACHINERY list below. |
 | `seed_variety` | `cs_cultivation_details` | No | The variety (shown as "Variety"): code from the SEED_VARIETY list below. |
 | `actual_fertilizer_type` | `cs_cultivation_details` | No | Code from the FERTILIZER_TYPE list below. |
-| `water_source` | `cs_cultivation_details` | No | Code from the WATER_SOURCE list below. Not `WS_RAINFED` when the season is `SEASON_IRRIGATION`. |
+| `water_source` | `cs_cultivation_details` | No | Code from the WATER_SOURCE list below. Not `rainfall` when the season is `SEASON_IRRIGATION`. |
 | `water_source_method` | `cs_cultivation_details` | No | Code from the WATER_SOURCE_METHOD list below. |
 | `water_source_frequency` | `cs_cultivation_details` | No | Code from the WATER_SOURCE_FREQUENCY list below. |
 | `da_name` | `cs_cultivation_details` | No | Text |
 | `da_mobile_number` | `cs_cultivation_details` | No | Text |
 | `supervisor_name` | `cs_cultivation_details` | No | Text |
 | `supervisor_mobile_number` | `cs_cultivation_details` | No | Text |
-| `land_area` | `cs_cultivation_details` | No | Number, digits and an optional decimal point. Required when `actual_crop_area` is given. |
+| `land_area` | `cs_cultivation_details` | No | Number, digits and an optional decimal point. Required when `actual_crop_area` is given. Must equal the Total land area an earlier stage holds for the same Land ID. |
 | `actual_crop_area` | `cs_cultivation_details` | No | Number, digits and an optional decimal point |
 | `actual_yield` | `cs_cultivation_details` | No | Number, digits and an optional decimal point |
 | `actual_seed_qty` | `cs_cultivation_details` | No | Number, digits and an optional decimal point |
@@ -214,7 +215,7 @@ Import configuration: `file_import_to_crop_sowing_intake`.
 |---|---|---|---|
 | `farmer_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | FR- followed by 10 digits, for example FR-0000000001 |
 | `fayda_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | A 12-digit FIN or a 16-digit FAN, digits only (spaces are dropped) |
-| `crop_year` | Production Season (`cs_common_intake_season`) | Yes | Four-digit year, for example 2026 |
+| `crop_year` | Production Season (`cs_common_intake_season`) | Yes | Stored Gregorian year code on the Master Data list CROP_YEAR (2026 or 2027, shown as 2019 Ethiopian calendar (2026) or 2020 Ethiopian calendar (2027) in the UI; see Operating notes), for example 2026 |
 | `production_season` | Production Season (`cs_common_intake_season`) | Yes | Code from the CROP_SEASON list below. |
 | `land_id` | `cs_sowing_details` | Yes | Plain text, as on the land certificate; only spaces is refused. |
 | `season` | `cs_sowing_details` | No | Code from the CROP_SEASON list below. Blank means the production season. |
@@ -240,7 +241,7 @@ Import configuration: `file_import_to_crop_sowing_intake`.
 | `is_plot_not_registered` | `cs_sowing_details` | No | yes or no (also true/false, 1/0). Read when `is_land_recorded` is not yes. |
 | `plot_category` | `cs_sowing_details` | No | Code from the PLOT_CATEGORY list. Read when `is_land_recorded` is not yes. |
 | `ownership_type` | `cs_sowing_details` | No | Code from the LAND_OWNERSHIP_TYPE list. Read when `is_land_recorded` is not yes. |
-| `land_area` | `cs_sowing_details` | No | Number, digits and an optional decimal point. Read when `is_land_recorded` is not yes. |
+| `land_area` | `cs_sowing_details` | No | Number, digits and an optional decimal point. Read when `is_land_recorded` is not yes. Must equal the Total land area an earlier stage holds for the same Land ID. |
 | `soil_fertility_type` | `cs_sowing_details` | No | Code from the SOIL_FERTILITY list. Read when `is_land_recorded` is not yes. |
 | `region` | `cs_sowing_details` | No | The land's Region: Master Data geo unit id (Gen1 code), for example ET04. Read when `is_land_recorded` is not yes. |
 | `zone` | `cs_sowing_details` | No | The land's Zone: Gen1 code, for example ET0404. Read when `is_land_recorded` is not yes. |
@@ -294,7 +295,7 @@ Import configuration: `file_import_to_crop_harvesting_intake`.
 |---|---|---|---|
 | `farmer_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | FR- followed by 10 digits, for example FR-0000000001 |
 | `fayda_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | A 12-digit FIN or a 16-digit FAN, digits only (spaces are dropped) |
-| `crop_year` | Production Season (`cs_common_intake_season`) | Yes | Four-digit year, for example 2026 |
+| `crop_year` | Production Season (`cs_common_intake_season`) | Yes | Stored Gregorian year code on the Master Data list CROP_YEAR (2026 or 2027, shown as 2019 Ethiopian calendar (2026) or 2020 Ethiopian calendar (2027) in the UI; see Operating notes), for example 2026 |
 | `production_season` | Production Season (`cs_common_intake_season`) | Yes | Code from the CROP_SEASON list below. |
 | `land_id` | `cs_harvest_details` | Yes | Plain text, as on the land certificate; only spaces is refused. |
 | `commodity` | `cs_harvest_details` | Yes | Code from the CROP_COMMODITY list below. When the farmer's Sowing (else Cultivation, else Planning) of the same crop year and season already holds the `land_id`, one of the crops recorded for that land there. |
@@ -323,7 +324,7 @@ Import configuration: `file_import_to_crop_harvesting_intake`.
 | `is_plot_not_registered` | `cs_harvest_details` | No | yes or no (also true/false, 1/0). Read when `is_land_recorded` is not yes. |
 | `plot_category` | `cs_harvest_details` | No | Code from the PLOT_CATEGORY list. Read when `is_land_recorded` is not yes. |
 | `ownership_type` | `cs_harvest_details` | No | Code from the LAND_OWNERSHIP_TYPE list. Read when `is_land_recorded` is not yes. |
-| `land_area` | `cs_harvest_details` | No | Number, digits and an optional decimal point. Read when `is_land_recorded` is not yes. |
+| `land_area` | `cs_harvest_details` | No | Number, digits and an optional decimal point. Read when `is_land_recorded` is not yes. Must equal the Total land area an earlier stage holds for the same Land ID. |
 | `soil_fertility_type` | `cs_harvest_details` | No | Code from the SOIL_FERTILITY list. Read when `is_land_recorded` is not yes. |
 | `region` | `cs_harvest_details` | No | The land's Region: Master Data geo unit id (Gen1 code), for example ET04. Read when `is_land_recorded` is not yes. |
 | `zone` | `cs_harvest_details` | No | The land's Zone: Gen1 code, for example ET0404. Read when `is_land_recorded` is not yes. |
@@ -384,7 +385,7 @@ Master Data list `FERTILIZER_TYPE` as the ETH-OAN pack seeds it.
 
 Master Data list `WATER_SOURCE` as the ETH-OAN pack seeds it.
 
-`WS_RAINFED`, `WS_IRRIGATION_GROUND`, `WS_IRRIGATION_SURFACE`, `WS_WELL_GROUND`, `WS_WATER_HARVESTING`, `WS_SURFACE_WATER`
+`rainfall`, `irrigation_ground`, `irrigation_surface`, `well_water`, `water_harvesting`, `surface_water`
 
 ### PLOT_CATEGORY
 
@@ -512,4 +513,5 @@ The ODK connector keeps its own data model `odk_to_crop_intake`; file import doe
 
 - The import worker sends rows as the sender `Staff Portal`. That sender must exist as an active partner in Partner Management, or the first row aborts the whole file.
 - The worker supplies the service token for the approval workflow itself (the Crop Sown extension requests one from the approval engine when a worker has no user token), so the worker needs the `REGISTRY_FARMER_REFERENCE_AWE_*` settings.
+- Crop year: the years the registry accepts are the values of the Master Data list `CROP_YEAR` (stored codes 2026 and 2027 in the ETH-OAN pack, displayed as 2019 Ethiopian calendar (2026) and 2020 Ethiopian calendar (2027) — current and next year only, no past years), checked like the production season, on every channel. Imports always take the stored Gregorian year code, never the displayed label. Which years are open is controlled solely in Master Data (no code change), so rolling over on the Ethiopian New Year (11 September, or 12 September in leap years) versus 1 January Gregorian is decided when publishing the next `CROP_YEAR` version. The ODK forms and the static list filter in `g2p_register_schemas.sql` carry the same years copied in at build time (`odk/tools/build_mds_forms.py`), so rebuild and upload the forms and update the filter after the list changes.
 - Sample rows are not kept here. Sample import files belong in the openg2p-data repository.

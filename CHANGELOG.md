@@ -9,6 +9,30 @@ the git log and the pull requests.
 ### Removed
 
 - Staff-role approver rules: approvals name `alex.carter` then `nina.patel`, plus `admin`, as OpenG2P's reference setup names users.
+- The read-only Latitude and Longitude under Kebele in Crop location: the map's own Latitude and Longitude set the
+  same values, so the section showed them twice.
+
+### Changed
+
+- Submissions open in List view for everyone (a view chosen earlier on the old setting is reset once).
+- Map location: Latitude and Longitude are read-only and filled only by Use my location, which sits beside them; clicking or dragging the map no longer moves the pin; the device's coordinates are kept whole instead of rounded to 7 places; a refused, timed-out or unavailable location says how to try again.
+
+### Fixed
+
+- File import accepts negative latitude and longitude and refuses values outside -90..90 and -180..180 in plain words; it used to refuse every negative coordinate. Coordinates are kept exactly as written.
+- A Cultivation row that names its Planning row by Land ID now keeps what the Planning row fills in when the staff
+  portal saves it (the fill was made on a copy of the row and lost): Season, Crop, Total land area, location and the
+  crop's details. Season and Crop are asked for only when there is no Planning row to fill them. The crop's own
+  details come only from a Planning row of the same crop, and a land planned with several crops does not get a Crop
+  chosen for it, so a Cultivation row may differ from Planning.
+- When an earlier stage holds a Land ID more than once, the Total land area compared is that of the most
+  recently approved record. A change request that names only the row it edits is now compared too.
+- Cultivation, Sowing and Harvest rows (web, ODK, file import, change requests) are refused when their Total land
+  area differs from the one an earlier stage holds for the same Land ID, farmer, crop year and season.
+- Portal language: the Form Submissions and Tasks pages, the Farmer and cultivation cluster section headers, field
+  labels and master data options follow Amharic, Afaan Oromoo and Tigrinya. Pesticide and variety names stay in
+  Latin script. Wording that was not already used in the registry needs a native speaker's confirmation.
+- A Farmer deactivated (or reactivated) in the Farmer Registry now changes the Farmer's status here: the Farmer profile notice asks for a change on the Farmer record status section, which follows the same approval policy as the identity update from the notice.
 
 ### Added
 
@@ -54,6 +78,8 @@ the git log and the pull requests.
 
 ### Fixed
 
+- Bulk upload: a file made for another form (for example a Planning file in the Cultivation import) is no longer imported with its extra columns ignored. Its rows fail in Incoming Messages naming the unexpected columns and the sample file to use. The column check used a macro that raises only in the plain Jinja environment, not in the chainable one the import worker can run. The platform still accepts the file at upload; refusing it there needs a platform change.
+- Bulk upload: a file that is not a CSV or Excel sheet of the form (an image, a document) fails its row with "This file is not a CSV or Excel file of the <form> template" and says which sample file to use. The platform still accepts the file at upload; refusing it there needs a platform change.
 - A field's validation message shows its sentence in the registry's language instead of its key: a wrong Farmer
   ID said `validation_farmer_id`, an early date `validation_sowing_date_min`. The pinned widget package shows a
   schema's `patternMessage` / `minDateMessage` as it is, so the staff UI override translates `validation_*` keys in

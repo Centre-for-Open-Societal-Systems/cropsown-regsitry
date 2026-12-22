@@ -25,7 +25,7 @@ from ...direct_approval import DirectApprovalClosed
 from ...farmer_reference import messages
 from ...farmer_reference.configuration import setting
 from ...farmer_reference.profile import FarmerReferenceError, intake_identity
-from ...farmer_reference.request import farmer_gate, local_farmer, registry_identity_problem
+from ...farmer_reference.request import farmer_gate, local_farmer, registry_identity_problem, request_farmer
 from ...fayda_id_view import FaydaIdMixin
 from ...required_intake import RequiredFieldsMixin
 
@@ -147,12 +147,13 @@ class CropIntakeService(FaydaIdMixin, RequiredFieldsMixin, DirectApprovalClosed,
             return None
         return await farmer_gate(session, row.farmer_id, row.fayda_fan_id, row.fayda_fin)
 
-    async def _fill_farmer_name(self, submission_id, session):
-        """A record entered without the Farmer's name takes it from the Farmer register, before it is ingested."""
+    @staticmethod
+    async def _fill_farmer_name(row, session):
+        """A record entered without the Farmer's name takes it from the Farmer register, so the intake list and
+        the approval task show the name (the record name is rebuilt from it when the row is saved)."""
         from ..models import G2PRegisterFarmer
 
-        row, _ = await self._crop_root(submission_id, session)
-        if row is None or row.farmer_name:
+        if row.farmer_name:
             return
         name = (await session.execute(select(G2PRegisterFarmer.farmer_name).where(
             G2PRegisterFarmer.functional_record_id == row.farmer_id,
@@ -165,7 +166,9 @@ class CropIntakeService(FaydaIdMixin, RequiredFieldsMixin, DirectApprovalClosed,
         held = await self.approval_hold(submission_id, session)
         if held:
             _refuse(held)
-        await self._fill_farmer_name(submission_id, session)
+        row, _ = await self._crop_root(submission_id, session)
+        if row is not None:
+            await self._fill_farmer_name(row, session)
         return await super().approve_submission_with_session(submission_id, session, approved_by)
 
     async def finalize_submission_with_session(self, submission_id, session, finalized_by=None,
@@ -185,18 +188,20 @@ class CropIntakeService(FaydaIdMixin, RequiredFieldsMixin, DirectApprovalClosed,
                 _refuse(messages.explain("FARMER_REFERENCE_FARMER_ID_REQUIRED"))
             for field, value in declared.items():
                 setattr(row, field, value)
+            await self._fill_farmer_name(row, session)
             problem = self._season_problem(row, sections)
             if problem:
                 _refuse(problem[1])
-            # A Farmer not here yet is asked for now and the intake is submitted; approval waits (approval_hold).
-            held = await farmer_gate(session, row.farmer_id, row.fayda_fan_id, row.fayda_fin)
+            # A Farmer not here yet is asked for after checking the Farmer Registry and submitted; approval waits.
+            held = await farmer_gate(session, row.farmer_id, row.fayda_fan_id, row.fayda_fin, ask=False)
             if held and await local_farmer(session, row.farmer_id) is not None:
                 _refuse(held)
             if held:
-                # The Farmer is not here yet, so the Fayda ID is checked with the Farmer Registry now.
-                mismatch = await registry_identity_problem(row.farmer_id, row.fayda_fan_id, row.fayda_fin)
-                if mismatch:
-                    _refuse(mismatch)
+                # The Farmer is not here yet, so status and Fayda ID are checked with the Farmer Registry now.
+                problem = await registry_identity_problem(row.farmer_id, row.fayda_fan_id, row.fayda_fin)
+                if problem:
+                    _refuse(problem)
+                await request_farmer(row.farmer_id, row.fayda_fan_id, row.fayda_fin)
             await session.flush()
         if not bearer_token:
             # Ingestion workers have no human bearer; a narrowly scoped service

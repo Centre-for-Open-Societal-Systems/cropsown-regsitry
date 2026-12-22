@@ -47,6 +47,13 @@ Submit (Crop)            Farmer Registry                 Crop connector / pipeli
 
 ## The Farmer's own change notice
 
+The platform sends one notice to one section, the identity section, which holds no status. After the Celery worker
+creates the identity change request for a profile notice whose `record_status` is ACTIVE or INACTIVE and differs from
+the stored Farmer, it also raises one change request on the record status section (`farmer_reference/status.py`,
+invoked via `pipeline_change_request.py` where AWE is configured). It names the notice's sender partner and uses the
+same approval policy as the identity section. Approving the status change marks active Crop Sown records for that
+farmer with `Farmer inactive in the Farmer Registry` (and clears that reason on reactivation).
+
 On every approved farmer change the Farmer Registry also publishes `farmer-registry.farmer-profile.v1`: the farmer
 id and the same `farmer_reference` block as the search answer (without the photo and the land list). The Crop
 connector receiver wraps and signs it, and the pipeline treats it exactly like the search answer (seed `97x`):

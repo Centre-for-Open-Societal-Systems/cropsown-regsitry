@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 import pytest
-from jinja2 import Environment
+from jinja2 import ChainableUndefined, Environment, Undefined
 from jinja2.exceptions import UndefinedError
 from seed_rows import rows, widgets
 
@@ -44,9 +44,13 @@ def sql(folder, name):
     return (META / folder / name).read_text(encoding='utf-8')
 
 
-def render(form, row):
+# The platform worker renders in ChainableUndefined (a missing key never raises) from 1.2 on, in plain Undefined before.
+ENVIRONMENTS = [Undefined, ChainableUndefined]
+
+
+def render(form, row, undefined=Undefined):
     template = (ROOT / 'templates' / f'crop_file_import_{form}_intake.j2').read_text(encoding='utf-8')
-    return json.loads(Environment().from_string(template).render(expanded=row))
+    return json.loads(Environment(undefined=undefined).from_string(template).render(expanded=row))
 
 
 def header(form):
@@ -193,7 +197,7 @@ def test_template_row_document_and_file_are_registry_prefixed_and_exist(form):
 
 def test_odk_connector_model_and_every_template_name_are_untouched_and_unique():
     keys = inbound('incoming_model_key_paths', 'odk_to_crop_intake')
-    assert keys['key_path_id'] == 'odk_to_crop_intake_key_path' and '$.body.message' in keys.values()
+    assert keys['key_path_id'] == 'odk_to_crop_intake_key_path' and '$.body.message.payload' in keys.values()
     assert 'G2PPassThroughEnricherService' in str(rows('incoming_model_semantic_patterns'))
     assert (ROOT / 'templates' / 'odk_to_crop_intake.j2').is_file()
     stores = [v for r in rows('g2p_registry_documents') for v in r.values()
@@ -316,9 +320,8 @@ def test_sowing_and_harvest_cluster_status_are_lists_and_headers_ignore_case():
 
 
 @pytest.mark.parametrize('form,change,message', [
-    ('planning', {'farmer_id': 'FR-1'}, 'column farmer_id'),
     ('planning', {'fayda_id': '12345'}, 'column fayda_id'),
-    ('planning', {'crop_year': '26'}, 'column crop_year'),
+    ('planning', {'crop_year': '26'}, 'Crop year must be a four-digit year'),
     ('planning', {'production_season': ''}, 'column production_season'),
     ('planning', {'land_area': 'many'}, 'column land_area must be a number'),
     ('planning', {'planned_labor': 'x'}, 'column planned_labor must be a whole number'),
@@ -394,19 +397,39 @@ def test_the_template_knows_exactly_the_columns_of_its_blank_file(form):
     assert json.loads(listed.replace("'", '"')) == header(form)
 
 
+@pytest.mark.parametrize('undefined', ENVIRONMENTS)
 @pytest.mark.parametrize('form,other', [(f, o) for f in FORMS for o in FORMS if f != o])
-def test_a_file_made_for_another_form_fails_the_row(form, other):
-    # e.g. a Planning file uploaded under the Cultivation import must not become a Cultivation intake.
+def test_a_file_made_for_another_form_fails_the_row_naming_its_unexpected_columns(form, other, undefined):
+    # e.g. a Planning file uploaded under the Cultivation import must not become a Cultivation intake, in either Jinja environment.
     label = {'harvesting': 'Harvest'}.get(form, form.capitalize())
-    with pytest.raises(UndefinedError, match=rf'is not a {label} column: check that this file is for the {label} import'):
-        render(form, full_row(other))
+    unexpected = [c for c in header(other) if c not in header(form)]
+    with pytest.raises(UndefinedError) as error:
+        render(form, full_row(other), undefined)
+    message = str(error.value)
+    assert message.startswith(f'This file is not made for the {label} import. Unexpected columns: {", ".join(unexpected[:5])}')
+    assert f'Use the {label} sample file (Download sample file in Import from file)' in message
+    assert (f' and {len(unexpected) - 5} more.' in message) == (len(unexpected) > 5)
+
+
+@pytest.mark.parametrize('form', FORMS)
+@pytest.mark.parametrize('undefined', ENVIRONMENTS)
+@pytest.mark.parametrize('columns', [
+    {'\ufffdPNG\x1a': '', 'IHDR\x00\x00': '\x00'},   # the bytes of an image read as a sheet
+    {'name': 'Abebe', 'village': 'Gara'},                 # a sheet with other columns
+])
+def test_a_file_with_no_column_of_the_form_says_it_is_not_a_csv_or_excel_file_of_the_template(form, undefined, columns):
+    label = {'harvesting': 'Harvest'}.get(form, form.capitalize())
+    with pytest.raises(UndefinedError, match=rf'This file is not a CSV or Excel file of the {label} template.*Download sample file'):
+        render(form, columns, undefined)
 
 
 def test_the_upload_message_says_the_file_was_uploaded_not_imported():
     # The platform shows import_successful when the file is queued; rows are checked afterwards.
-    seeded = str([r['core_translation'] for r in rows('registry_languages')]
-                 + [r['domain_translation'] for r in rows('registry_languages')])
-    assert seeded.count('"File uploaded. Check Incoming Messages for the result of each row."') >= 4
+    messages = {r['language_code']: json.loads(r['core_translation'])['import_successful']
+                for r in rows('registry_languages')}
+    english = messages.pop('en')
+    assert english == 'File uploaded. Check Incoming Messages for the result of each row.'
+    assert len(messages) == 3 and all(re.search('[a-z]|[\u1200-\u139f]', m) and m != english for m in messages.values())
 
 
 def test_the_import_menu_shows_a_label_for_each_crop_import():
@@ -484,8 +507,8 @@ def test_a_sowing_row_carries_its_infestations():
      'column cluster_1_number_of_smallholders must be a whole number'),
     ('planning', {'cluster_3_land_id': 'C1', 'cluster_3_end_gc': '31/12/2026'}, 'column cluster_3_end_gc must be a date'),
     ('planning', {'cluster_1_land_id': 'C1', 'cluster_1_fpc_type': 'BLUE'}, 'column cluster_1_fpc_type must be one of GREEN'),
-    ('planning', {'cluster_4_land_id': 'C4'}, 'column cluster_4_land_id is not a Planning column'),
-    ('planning', {'cluster_land_id': 'C1'}, 'column cluster_land_id is not a Planning column'),
+    ('planning', {'cluster_4_land_id': 'C4'}, 'Unexpected columns: cluster_4_land_id'),
+    ('planning', {'cluster_land_id': 'C1'}, 'Unexpected columns: cluster_land_id'),
     ('cultivation', {'cluster_1_plan': '2'}, 'column cluster_1_land_id is required when the row has cultivation cluster 1'),
     ('sowing', {'infestation_1_type': 'INFT_PEST'}, 'column infestation_1_land_id is required when the row has infestation 1'),
     ('sowing', {'infestation_2_land_id': 'L1', 'infestation_2_pesticide_type': 'poison'},
@@ -508,8 +531,72 @@ def test_file_import_takes_a_ten_digit_farmer_id(form, farmer_id):
 
 
 @pytest.mark.parametrize('form', sorted(FORMS))
+@pytest.mark.parametrize('undefined', ENVIRONMENTS)
+@pytest.mark.parametrize('farmer_id', ['FR-123456789012', 'FR-123456789', ''])
+def test_file_import_refuses_a_farmer_id_with_the_readable_message(form, farmer_id, undefined):
+    with pytest.raises(UndefinedError) as refused:
+        render(form, {**BASE, 'farmer_id': farmer_id, 'land_id': 'L1', 'commodity': 'CROP_TEFF'}, undefined)
+    assert str(refused.value) == 'Farmer ID must be FR- plus 10 digits'
+
+
+@pytest.mark.parametrize('form', sorted(FORMS))
+@pytest.mark.parametrize('undefined', ENVIRONMENTS)
+def test_file_import_without_a_farmer_id_column_is_still_refused(form, undefined):
+    row = {key: value for key, value in BASE.items() if key != 'farmer_id'}
+    with pytest.raises(UndefinedError, match='^Farmer ID must be FR- plus 10 digits$'):
+        render(form, {**row, 'land_id': 'L1', 'commodity': 'CROP_TEFF'}, undefined)
+
+
+@pytest.mark.parametrize('form', sorted(FORMS))
 @pytest.mark.parametrize('farmer_id', ['FR-', 'FR-123456789', 'FR-12345678901', 'FR-1234567890123', 'FR-12345A7890', '1234567890',
                                        'FR-' + '١' * 10, 'FR-' + '١' * 12, 'FR-' + '１' * 10])
 def test_file_import_rejects_other_farmer_id_lengths(form, farmer_id):
-    with pytest.raises(UndefinedError, match='column farmer_id must be FR- followed by 10 digits'):
+    with pytest.raises(UndefinedError, match='^Farmer ID must be FR- plus 10 digits$'):
         render(form, {**BASE, 'farmer_id': farmer_id, 'land_id': 'L1', 'commodity': 'CROP_TEFF'})
+
+
+# Latitude and longitude: a negative decimal is a place too; 91 or -181 degrees is not.
+COORDINATE_COLUMNS = {
+    'planning': ['latitude', 'longitude', 'crop_latitude', 'crop_longitude', 'cluster_1_latitude', 'cluster_1_longitude'],
+    'cultivation': ['latitude', 'longitude', 'crop_latitude', 'crop_longitude', 'cluster_1_latitude', 'cluster_1_longitude'],
+    'sowing': ['latitude', 'longitude', 'cluster_latitude', 'cluster_longitude'],
+    'harvesting': ['latitude', 'longitude', 'cluster_latitude', 'cluster_longitude'],
+}
+COORDINATE_ROWS = [(form, column) for form, columns in COORDINATE_COLUMNS.items() for column in columns]
+
+
+def coordinate_row(form, column, value):
+    row = {**BASE, 'land_id': 'L1', 'commodity': 'CROP_TEFF', column: value}
+    if column in ('latitude', 'longitude'):  # the land's position is kept as a pair
+        row['longitude' if column == 'latitude' else 'latitude'] = '1'
+    if column.startswith('cluster_1_'):
+        row['cluster_1_land_id'] = 'L1'
+    return row
+
+
+@pytest.mark.parametrize('form,column', COORDINATE_ROWS)
+def test_import_accepts_negative_coordinates_and_keeps_them_exactly(form, column):
+    limit = 90 if column.endswith('latitude') else 180
+    for value in (f'-{limit}', '-12.3456789', '-123.4567891' if limit == 180 else '-12.3000', str(limit), '0', '9.0300'):
+        result = render(form, coordinate_row(form, column, value))
+        assert value in json.dumps(result), (form, column, value)
+
+
+@pytest.mark.parametrize('form,column', COORDINATE_ROWS)
+def test_import_refuses_coordinates_outside_their_range_in_plain_words(form, column):
+    limit = 90 if column.endswith('latitude') else 180
+    with pytest.raises(UndefinedError, match=f'column {column} must be between -{limit} and {limit} degrees, got {limit}.5'):
+        render(form, coordinate_row(form, column, f'{limit}.5'))
+    with pytest.raises(UndefinedError, match=f'column {column} must be between -{limit} and {limit} degrees, got -{limit + 1}'):
+        render(form, coordinate_row(form, column, f'-{limit + 1}'))
+
+
+@pytest.mark.parametrize('value', ['north', '--5', '5-', '-', '1.2.3', '9,5'])
+def test_import_refuses_a_coordinate_that_is_not_a_number(value):
+    with pytest.raises(UndefinedError, match='column latitude must be a number'):
+        render('planning', coordinate_row('planning', 'latitude', value))
+
+
+def test_other_numbers_still_refuse_a_minus_sign():
+    with pytest.raises(UndefinedError, match='column land_area must be a number'):
+        render('planning', {**BASE, 'land_id': 'L1', 'commodity': 'CROP_TEFF', 'land_area': '-1'})
