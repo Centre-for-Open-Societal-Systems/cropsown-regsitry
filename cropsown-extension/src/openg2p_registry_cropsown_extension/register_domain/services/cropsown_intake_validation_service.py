@@ -582,10 +582,10 @@ async def get_master_records_for_submission(session, submission_id: str | None) 
         return [], "", "", ""
 
     res_hdr = await session.execute(
-        # The farmer's FAN (16 digits) or, without one, FIN (12 digits).
-        text("SELECT COALESCE(NULLIF(TRIM(fayda_fan_id), ''), NULLIF(TRIM(fayda_fin), '')), crop_year, production_season, farmer_id "
+        # The farmer's FAN (16 digits).
+        text("SELECT NULLIF(TRIM(fayda_fan_id), ''), crop_year, production_season, farmer_id "
              "FROM g2p_intake_form_crop_sowns WHERE submission_id = :sid "
-             "AND COALESCE(NULLIF(TRIM(fayda_fan_id), ''), NULLIF(TRIM(fayda_fin), '')) IS NOT NULL LIMIT 1"),
+             "AND NULLIF(TRIM(fayda_fan_id), '') IS NOT NULL LIMIT 1"),
         {"sid": submission_id}
     )
     hdr_row = res_hdr.fetchone()
@@ -599,14 +599,13 @@ async def get_master_records_for_submission(session, submission_id: str | None) 
     farmer_id = str(hdr_row[3] or "").strip()
     season_clean = clean_season(prod_season)
 
-    # Parent key = 4 values (Farmer ID + Fayda ID + Crop Year + Production Season).
+    # Parent key = 4 values (Farmer ID + FAN + Crop Year + Production Season).
     # A record is the same parent only when ALL four match; any one mismatch means
     # a different parent (so a new one may be created downstream).
     query_master = text("""
         SELECT internal_record_id, crop_year, production_season, farmer_id
         FROM g2p_register_crop_sowns
-        WHERE (REPLACE(COALESCE(fayda_fan_id, ''), ' ', '') = :fayda_nospaces
-               OR REPLACE(COALESCE(fayda_fin, ''), ' ', '') = :fayda_nospaces)
+        WHERE REPLACE(COALESCE(fayda_fan_id, ''), ' ', '') = :fayda_nospaces
           AND record_status = 'ACTIVE'
     """)
     res_m = await session.execute(query_master, {"fayda": fayda, "fayda_nospaces": fayda_nospaces})

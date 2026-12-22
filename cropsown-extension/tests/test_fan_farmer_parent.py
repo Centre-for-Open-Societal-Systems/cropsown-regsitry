@@ -1,5 +1,5 @@
-"""A farmer identified by a FIN (12 digits, no FAN) gets the same parent reuse and
-record lookups as a FAN farmer."""
+"""A farmer identified by a FAN gets parent reuse and record lookups on the FAN alone; the stored FIN column
+(retired, never written) plays no part."""
 import asyncio
 from types import SimpleNamespace
 
@@ -38,36 +38,29 @@ def reuse(row, session):
 def new_root(**fayda):
     return SimpleNamespace(internal_record_id="new-1", farmer_id="FR-3278153587", crop_year="2026",
                            production_season="SEASON_IRRIGATION", record_status="ACTIVE",
-                           **{"fayda_fan_id": None, "fayda_fin": None, **fayda})
+                           **{"fayda_fan_id": None, **fayda})
 
 
-def test_a_fin_farmers_new_intake_attaches_to_the_existing_record():
+def test_a_fan_farmers_new_intake_attaches_to_the_existing_record():
     session = Session(parents=[("parent-1", "SEASON_IRRIGATION")])
-    row = new_root(fayda_fin="654752159325")
+    row = new_root(fayda_fan_id="1234 5678 9012 3456")
     assert reuse(row, session) is True
     assert row.record_status == "INACTIVE"  # the duplicate root is retired
     sql, params = next(c for c in session.calls if "FROM g2p_register_crop_sowns" in c[0])
-    assert "fayda_fin" in sql and params["fayda_ns"] == "654752159325"
+    assert "fayda_fin" not in sql and params["fayda_ns"] == "1234567890123456"
     assert any("UPDATE" in c[0] and c[1].get("p") == "parent-1" for c in session.calls)
 
 
-def test_a_fan_farmer_still_attaches_and_no_fayda_does_nothing():
-    assert reuse(new_root(fayda_fan_id="1234 5678 9012 3456"), Session(parents=[("p", "SEASON_IRRIGATION")])) is True
+def test_no_fan_does_nothing_and_another_season_is_not_the_same_parent():
     session = Session(parents=[("p", "SEASON_IRRIGATION")])
     assert reuse(new_root(), session) is False and session.calls == []
+    assert reuse(new_root(fayda_fan_id="1234567890123456"), Session(parents=[("p", "SEASON_MEHER")])) is False
 
 
-def test_another_season_is_not_the_same_parent():
-    assert reuse(new_root(fayda_fin="654752159325"), Session(parents=[("p", "SEASON_MEHER")])) is False
-
-
-def test_the_farmers_records_are_found_by_fin():
-    session = Session(header=("654752159325", "2026", "SEASON_IRRIGATION", "FR-3278153587"),
+def test_the_farmers_records_are_found_by_fan():
+    session = Session(header=("1234567890123456", "2026", "SEASON_IRRIGATION", "FR-3278153587"),
                       parents=[("rec-1", "2026", "SEASON_IRRIGATION", "FR-3278153587"),
                                ("rec-2", "2026", "SEASON_MEHER", "FR-3278153587")])
     ids, fayda, year, season = asyncio.run(checks.get_master_records_for_submission(session, "sub-1"))
-    assert ids == ["rec-1"] and fayda == "654752159325"
-    header_sql = session.calls[0][0]
-    assert "fayda_fin" in header_sql
-    search_sql = session.calls[1][0]
-    assert "fayda_fin" in search_sql and "fayda_fan_id" in search_sql
+    assert ids == ["rec-1"] and fayda == "1234567890123456"
+    assert "fayda_fin" not in session.calls[0][0] and "fayda_fin" not in session.calls[1][0]

@@ -99,7 +99,7 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
 
     async def _oan_reuse_existing_parent(self, register_row, session) -> bool:
         """Parent reuse. If an ACTIVE Crop Sown parent already exists for the same
-        four keys (Farmer ID + Fayda ID + Crop Year + Production Season), attach
+        four keys (Farmer ID + FAN + Crop Year + Production Season), attach
         THIS submission's child rows to it and retire the just-created duplicate
         root.
 
@@ -116,8 +116,7 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
 
         rid = str(getattr(register_row, "internal_record_id", "") or "")
         farmer_id = str(getattr(register_row, "farmer_id", "") or "").strip()
-        # A farmer is identified by a FAN (16 digits) or a FIN (12 digits); either one.
-        fayda = str(getattr(register_row, "fayda_fan_id", "") or getattr(register_row, "fayda_fin", "") or "").strip()
+        fayda = str(getattr(register_row, "fayda_fan_id", "") or "").strip()
         crop_year = str(getattr(register_row, "crop_year", "") or "").strip()
         season_clean = clean_season(getattr(register_row, "production_season", "") or "")
         if not rid or not fayda:
@@ -132,8 +131,7 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
                 WHERE internal_record_id != :rid
                   AND record_status = 'ACTIVE'
                   AND (:farmer = '' OR farmer_id = :farmer)
-                  AND (REPLACE(COALESCE(fayda_fan_id, ''), ' ', '') = :fayda_ns
-                       OR REPLACE(COALESCE(fayda_fin, ''), ' ', '') = :fayda_ns)
+                  AND REPLACE(COALESCE(fayda_fan_id, ''), ' ', '') = :fayda_ns
                   AND (:year = '' OR crop_year = :year)
                 ORDER BY created_at ASC
                 """
@@ -212,7 +210,7 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
                 continue
 
             # If the record has no farmer identity fields and is not explicitly the farmer identity section, do not validate as Farmer Identity
-            farmer_identity_keys = ("crop_year", "production_season", "farmer_id", "fayda_fan_id", "fayda_id", "farmer_name")
+            farmer_identity_keys = ("crop_year", "production_season", "farmer_id", "fayda_fan_id", "farmer_name")
             is_farmer_identity = (
                 sec_id in (
                     "cropsown_cropsown_record_section_01",
@@ -244,7 +242,7 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
             self._validate_fayda_fan_id(record)
 
             # Retired check (Sowing / Harvest may create a Crop Sown record): see _validate_fayda_season_and_year.
-            # if session and (record.get("farmer_id") or record.get("fayda_fin") or record.get("fayda_fan_id") or record.get("fayda_id")):
+            # if session and (record.get("farmer_id") or record.get("fayda_fan_id")):
             #     await self._validate_fayda_season_and_year(record, session)
 
     async def _validate_immutability_on_own_session(self, record: dict, **kwargs) -> None:
@@ -318,10 +316,10 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
         if not found_rec_id:
             return
 
-        # The Farmer ID and Fayda FAN ID come from the linked Farmer reference; staff cannot
+        # The Farmer ID and FAN come from the linked Farmer reference; staff cannot
         # change them on an approved crop record (the Farmer Registry sync still updates them).
         for field, label, existing_value in (("farmer_id", "Farmer ID", existing_farmer_id),
-                                             ("fayda_fan_id", "Fayda FAN ID", existing_fayda_fan_id)):
+                                             ("fayda_fan_id", "Fayda Alias Number (FAN)", existing_fayda_fan_id)):
             proposed = record.get(field)
             if not proposed:
                 for k, v in record.items():
@@ -414,10 +412,9 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
     #     For Sowing and Harvest intake forms, an existing active Crop Sown record MUST exist
     #     for the given Fayda ID + Crop Year + Production Season before proceeding to subsequent sections.
     #     """
-    #     fayda_fan_id = record.get("fayda_fan_id") or record.get("fayda_id")
+    #     fayda_fan_id = record.get("fayda_fan_id")
     #     identity_column, identity_value = (
     #         ("fayda_fan_id", fayda_fan_id) if fayda_fan_id else
-    #         ("fayda_fin", record.get("fayda_fin")) if record.get("fayda_fin") else
     #         ("farmer_id", record.get("farmer_id"))
     #     )
     #     crop_year = record.get("crop_year")
@@ -459,13 +456,13 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
             )
 
     def _validate_fayda_fan_id(self, record: dict) -> None:
-        value = get_row_field(record, "fayda_fan_id") or get_row_field(record, "fayda_id")
+        value = get_row_field(record, "fayda_fan_id")
         if value is None or str(value).strip() == "":
             return
         try:
             record["fayda_fan_id"] = normalize_uid(value)
         except FarmerReferenceError:
-            validation_error("Fayda FAN ID: enter exactly 16 digits, optionally spaced in four groups. Use the Fayda FIN field for a 12-digit number")
+            validation_error("Fayda Alias Number (FAN): enter exactly 16 digits, optionally spaced in four groups")
 
     def _validate_land_id(self, record: dict) -> None:
         from .domain_validation_utils import validate_land_id
@@ -512,12 +509,7 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
         if extra:
             record_name.extend(str(item).strip() for item in extra if str(item).strip())
 
-        val = (
-            payload.get("farmer_name")
-            or payload.get("farmer_id")
-            or payload.get("fayda_fan_id")
-            or payload.get("fayda_id")
-        )
+        val = payload.get("farmer_id") or payload.get("fayda_fan_id")
         if val and str(val).strip():
             record_name.append(str(val).strip())
 
@@ -627,7 +619,7 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
                 continue
             for field, label in (("production_season", "Production season"), ("crop_year", "Crop year"),
                                  ("functional_record_id", "Crop sown ID"), ("farmer_id", "Farmer ID"),
-                                 ("fayda_fan_id", "Fayda FAN ID")):
+                                 ("fayda_fan_id", "Fayda Alias Number (FAN)")):
                 established = getattr(record, field, None)
                 if field not in item or not established:
                     continue

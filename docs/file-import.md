@@ -17,7 +17,7 @@ The Crop Sown registry takes intakes from a CSV or Excel file through the staff 
 - Numbers use a decimal point and no thousands separator. Dates are `YYYY-MM-DD` (a time after the date is dropped, as Excel writes it). Yes/no columns take `yes`, `no`, `true`, `false`, `1` or `0`.
 - Dropdown columns take the Master Data **code**, never the label. Where a column takes several values, separate them with a semicolon.
 - A row with a value the register cannot take (for example a letter in a number column) fails on its own, with the column named in the error; the other rows of the file continue. Check the row errors of the upload when the count of imported rows is lower than the count in the file.
-- The farmer is named by the Farmer ID and one Fayda ID (FIN or FAN). Nothing else about the farmer is imported; the Farmer registry owns it.
+- The farmer is named by the Farmer ID or the 16-digit Fayda Alias Number (FAN); either one is enough, and a row with neither fails. A 12-digit number is refused. A row with only a FAN takes its Farmer ID from the Farmer Registry when the intake is submitted. Nothing else about the farmer is imported; the Farmer registry owns it. The `fayda_id` column holds the FAN.
 
 ## Planning intake (`crop_planning_intake_import_template.csv`)
 
@@ -25,8 +25,8 @@ Import configuration: `file_import_to_crop_planning_intake`.
 
 | Column | Maps to | Required | Format or allowed codes |
 |---|---|---|---|
-| `farmer_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | FR- followed by 10 digits, for example FR-0000000001 |
-| `fayda_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | A 12-digit FIN or a 16-digit FAN, digits only (spaces are dropped) |
+| `farmer_id` | Farmer lookup (`crop_farmer_lookup`) | No | Give this or `fayda_id`. FR- followed by 10 digits, for example FR-0000000001 |
+| `fayda_id` | Farmer lookup (`crop_farmer_lookup`) | No | Give this or `farmer_id`. The 16-digit Fayda Alias Number (FAN), digits only (spaces are dropped) |
 | `crop_year` | Production Season (`cs_intake_season`) | Yes | Stored Gregorian year code on the Master Data list CROP_YEAR (2025, 2026 or 2027, shown as 2018 E.C., 2019 E.C. or 2020 E.C. in the UI; see Operating notes), for example 2026 |
 | `production_season` | Production Season (`cs_intake_season`) | Yes | Code from the CROP_SEASON list below. |
 | `region` | Location (`cs_cropsown_location`) and the plot row | No | Master Data geo unit id (Gen1 code), for example ET04 |
@@ -118,8 +118,8 @@ Import configuration: `file_import_to_crop_cultivation_intake`.
 
 | Column | Maps to | Required | Format or allowed codes |
 |---|---|---|---|
-| `farmer_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | FR- followed by 10 digits, for example FR-0000000001 |
-| `fayda_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | A 12-digit FIN or a 16-digit FAN, digits only (spaces are dropped) |
+| `farmer_id` | Farmer lookup (`crop_farmer_lookup`) | No | Give this or `fayda_id`. FR- followed by 10 digits, for example FR-0000000001 |
+| `fayda_id` | Farmer lookup (`crop_farmer_lookup`) | No | Give this or `farmer_id`. The 16-digit Fayda Alias Number (FAN), digits only (spaces are dropped) |
 | `crop_year` | Production Season (`cs_common_intake_season`) | Yes | Stored Gregorian year code on the Master Data list CROP_YEAR (2025, 2026 or 2027, shown as 2018 E.C., 2019 E.C. or 2020 E.C. in the UI; see Operating notes), for example 2026 |
 | `production_season` | Production Season (`cs_common_intake_season`) | Yes | Code from the CROP_SEASON list below. |
 | `land_id` | `cs_cultivation_details` | Yes | Plain text, as on the land certificate; only spaces is refused. |
@@ -212,8 +212,8 @@ Import configuration: `file_import_to_crop_sowing_intake`.
 
 | Column | Maps to | Required | Format or allowed codes |
 |---|---|---|---|
-| `farmer_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | FR- followed by 10 digits, for example FR-0000000001 |
-| `fayda_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | A 12-digit FIN or a 16-digit FAN, digits only (spaces are dropped) |
+| `farmer_id` | Farmer lookup (`crop_farmer_lookup`) | No | Give this or `fayda_id`. FR- followed by 10 digits, for example FR-0000000001 |
+| `fayda_id` | Farmer lookup (`crop_farmer_lookup`) | No | Give this or `farmer_id`. The 16-digit Fayda Alias Number (FAN), digits only (spaces are dropped) |
 | `crop_year` | Production Season (`cs_common_intake_season`) | Yes | Stored Gregorian year code on the Master Data list CROP_YEAR (2025, 2026 or 2027, shown as 2018 E.C., 2019 E.C. or 2020 E.C. in the UI; see Operating notes), for example 2026 |
 | `production_season` | Production Season (`cs_common_intake_season`) | Yes | Code from the CROP_SEASON list below. |
 | `land_id` | `cs_sowing_details` | Yes | Plain text, as on the land certificate; only spaces is refused. |
@@ -292,8 +292,8 @@ Import configuration: `file_import_to_crop_harvesting_intake`.
 
 | Column | Maps to | Required | Format or allowed codes |
 |---|---|---|---|
-| `farmer_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | FR- followed by 10 digits, for example FR-0000000001 |
-| `fayda_id` | Farmer lookup (`crop_farmer_lookup`) | Yes | A 12-digit FIN or a 16-digit FAN, digits only (spaces are dropped) |
+| `farmer_id` | Farmer lookup (`crop_farmer_lookup`) | No | Give this or `fayda_id`. FR- followed by 10 digits, for example FR-0000000001 |
+| `fayda_id` | Farmer lookup (`crop_farmer_lookup`) | No | Give this or `farmer_id`. The 16-digit Fayda Alias Number (FAN), digits only (spaces are dropped) |
 | `crop_year` | Production Season (`cs_common_intake_season`) | Yes | Stored Gregorian year code on the Master Data list CROP_YEAR (2025, 2026 or 2027, shown as 2018 E.C., 2019 E.C. or 2020 E.C. in the UI; see Operating notes), for example 2026 |
 | `production_season` | Production Season (`cs_common_intake_season`) | Yes | Code from the CROP_SEASON list below. |
 | `land_id` | `cs_harvest_details` | Yes | Plain text, as on the land certificate; only spaces is refused. |
