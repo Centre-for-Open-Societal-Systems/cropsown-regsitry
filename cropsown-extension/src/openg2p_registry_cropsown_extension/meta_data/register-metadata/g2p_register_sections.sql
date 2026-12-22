@@ -743,7 +743,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
       "longitude": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.longitude"
      },
      "widget-data-format": {
-      "bounds": [[3.3, 32.9], [15.0, 48.1]],
+      "bounds": [[-90, -180], [90, 180]],
       "height": 420,
       "minZoom": 5,
       "boundaries": {
@@ -1609,7 +1609,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          },
          "widget-readonly": false,
          "widget-data-format": {
-          "bounds": [[3.3, 32.9], [15.0, 48.1]],
+          "bounds": [[-90, -180], [90, 180]],
           "height": 320,
           "minZoom": 5,
           "boundaries": {
@@ -1634,7 +1634,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-type": "input",
          "column-group": "Land details",
          "widget-label": "Latitude",
-         "widget-readonly": false,
+         "widget-readonly": true,
          "widget-data-path": "latitude",
          "widget-data-options": {
           "action": "show",
@@ -1647,7 +1647,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-type": "input",
          "column-group": "Land details",
          "widget-label": "Longitude",
-         "widget-readonly": false,
+         "widget-readonly": true,
          "widget-data-path": "longitude",
          "widget-data-options": {
           "action": "show",
@@ -1695,6 +1695,24 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         },
         {
          "widget": "select",
+         "column-key": "crop_category",
+         "widget-type": "input",
+         "column-group": "Crop details",
+         "widget-label": "Crop Category",
+         "widget-readonly": false,
+         "widget-data-path": "crop_category",
+         "widget-data-source": {
+          "type": "api",
+          "method": "POST",
+          "params": {"page_size": 200, "attribute_id": "CROP_CATEGORY"},
+          "service": "attributes",
+          "endpoint": "values",
+          "labelKey": "value_display",
+          "valueKey": "value_code"
+         }
+        },
+        {
+         "widget": "select",
          "column-key": "commodity",
          "widget-type": "input",
          "column-group": "Crop details",
@@ -1706,24 +1724,6 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "type": "api",
           "method": "POST",
           "params": {"page_size": 300, "attribute_id": "CROP_COMMODITY"},
-          "service": "attributes",
-          "endpoint": "values",
-          "labelKey": "value_display",
-          "valueKey": "value_code"
-         }
-        },
-        {
-         "widget": "select",
-         "column-key": "crop_category",
-         "widget-type": "input",
-         "column-group": "Crop details",
-         "widget-label": "Crop Category",
-         "widget-readonly": false,
-         "widget-data-path": "crop_category",
-         "widget-data-source": {
-          "type": "api",
-          "method": "POST",
-          "params": {"page_size": 200, "attribute_id": "CROP_CATEGORY"},
           "service": "attributes",
           "endpoint": "values",
           "labelKey": "value_display",
@@ -1804,7 +1804,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Crop location",
          "oan-row-paths": {"latitude": "crop_latitude", "longitude": "crop_longitude"},
          "widget-readonly": false,
-         "widget-data-format": {"bounds": [[3.3, 32.9], [15.0, 48.1]], "height": 320, "minZoom": 5},
+         "widget-data-format": {"bounds": [[-90, -180], [90, 180]], "height": 320, "minZoom": 5},
          "column-visible-in-table": false
         },
         {
@@ -1813,7 +1813,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-type": "input",
          "column-group": "Crop planned inputs",
          "widget-label": "Crop latitude",
-         "widget-readonly": false,
+         "widget-readonly": true,
          "widget-data-path": "crop_latitude"
         },
         {
@@ -1822,7 +1822,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-type": "input",
          "column-group": "Crop planned inputs",
          "widget-label": "Crop longitude",
-         "widget-readonly": false,
+         "widget-readonly": true,
          "widget-data-path": "crop_longitude"
         },
         {
@@ -2553,7 +2553,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          },
          "widget-readonly": false,
          "widget-data-format": {
-          "bounds": [[3.3, 32.9], [15.0, 48.1]],
+          "bounds": [[-90, -180], [90, 180]],
           "height": 320,
           "minZoom": 5,
           "boundaries": {
@@ -2575,7 +2575,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-type": "input",
          "column-group": "Land details",
          "widget-label": "Latitude",
-         "widget-readonly": false,
+         "widget-readonly": true,
          "widget-data-path": "latitude",
          "widget-data-options": {"action": "show", "condition": {"field": "is_land_recorded", "value": false, "operator": "equals"}}
         },
@@ -2585,7 +2585,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-type": "input",
          "column-group": "Land details",
          "widget-label": "Longitude",
-         "widget-readonly": false,
+         "widget-readonly": true,
          "widget-data-path": "longitude",
          "widget-data-options": {"action": "show", "condition": {"field": "is_land_recorded", "value": false, "operator": "equals"}}
         },
@@ -3735,7 +3735,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          },
          "widget-readonly": false,
          "widget-data-format": {
-          "bounds": [[3.3, 32.9], [15.0, 48.1]],
+          "bounds": [[-90, -180], [90, 180]],
           "height": 320,
           "minZoom": 5,
           "boundaries": {
@@ -3756,7 +3756,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-type": "input",
          "column-group": "Land details",
          "widget-label": "Latitude",
-         "widget-readonly": false,
+         "widget-readonly": true,
          "widget-data-path": "latitude"
         },
         {
@@ -3765,7 +3765,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-type": "input",
          "column-group": "Land details",
          "widget-label": "Longitude",
-         "widget-readonly": false,
+         "widget-readonly": true,
          "widget-data-path": "longitude"
         },
         {
@@ -3809,6 +3809,24 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         },
         {
          "widget": "select",
+         "column-key": "crop_category",
+         "widget-type": "input",
+         "column-group": "Crop details",
+         "widget-label": "Crop Category",
+         "widget-readonly": false,
+         "widget-data-path": "crop_category",
+         "widget-data-source": {
+          "type": "api",
+          "method": "POST",
+          "params": {"page_size": 200, "attribute_id": "CROP_CATEGORY"},
+          "service": "attributes",
+          "endpoint": "values",
+          "labelKey": "value_display",
+          "valueKey": "value_code"
+         }
+        },
+        {
+         "widget": "select",
          "column-key": "commodity",
          "widget-type": "input",
          "column-group": "Crop details",
@@ -3820,24 +3838,6 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "type": "api",
           "method": "POST",
           "params": {"page_size": 300, "attribute_id": "CROP_COMMODITY"},
-          "service": "attributes",
-          "endpoint": "values",
-          "labelKey": "value_display",
-          "valueKey": "value_code"
-         }
-        },
-        {
-         "widget": "select",
-         "column-key": "crop_category",
-         "widget-type": "input",
-         "column-group": "Crop details",
-         "widget-label": "Crop Category",
-         "widget-readonly": false,
-         "widget-data-path": "crop_category",
-         "widget-data-source": {
-          "type": "api",
-          "method": "POST",
-          "params": {"page_size": 200, "attribute_id": "CROP_CATEGORY"},
           "service": "attributes",
           "endpoint": "values",
           "labelKey": "value_display",
@@ -3932,7 +3932,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Crop location",
          "oan-row-paths": {"latitude": "crop_latitude", "longitude": "crop_longitude"},
          "widget-readonly": false,
-         "widget-data-format": {"bounds": [[3.3, 32.9], [15.0, 48.1]], "height": 320, "minZoom": 5},
+         "widget-data-format": {"bounds": [[-90, -180], [90, 180]], "height": 320, "minZoom": 5},
          "column-visible-in-table": false
         },
         {
@@ -3941,7 +3941,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-type": "input",
          "column-group": "Crop planned inputs",
          "widget-label": "Crop latitude",
-         "widget-readonly": false,
+         "widget-readonly": true,
          "widget-data-path": "crop_latitude"
         },
         {
@@ -3950,7 +3950,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-type": "input",
          "column-group": "Crop planned inputs",
          "widget-label": "Crop longitude",
-         "widget-readonly": false,
+         "widget-readonly": true,
          "widget-data-path": "crop_longitude"
         },
         {
@@ -4721,7 +4721,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          },
          "widget-readonly": false,
          "widget-data-format": {
-          "bounds": [[3.3, 32.9], [15.0, 48.1]],
+          "bounds": [[-90, -180], [90, 180]],
           "height": 320,
           "minZoom": 5,
           "boundaries": {
@@ -4743,7 +4743,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-type": "input",
          "column-group": "Land details",
          "widget-label": "Latitude",
-         "widget-readonly": false,
+         "widget-readonly": true,
          "widget-data-path": "latitude",
          "widget-data-options": {"action": "show", "condition": {"field": "is_land_recorded", "value": false, "operator": "equals"}}
         },
@@ -4753,7 +4753,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-type": "input",
          "column-group": "Land details",
          "widget-label": "Longitude",
-         "widget-readonly": false,
+         "widget-readonly": true,
          "widget-data-path": "longitude",
          "widget-data-options": {"action": "show", "condition": {"field": "is_land_recorded", "value": false, "operator": "equals"}}
         },
