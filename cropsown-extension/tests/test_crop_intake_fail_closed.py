@@ -152,7 +152,8 @@ def test_submit_with_a_fan_the_farmer_registry_does_not_know_is_refused_in_plain
     with patch.object(intake, "configured_lookup", return_value=SimpleNamespace(lookup=lookup)), \
             pytest.raises(G2PRegistryException) as caught:
         submit(svc, session)
-    assert "No farmer with FAN " + FAN in caught.value.message and "FIN" not in caught.value.message
+    message = caught.value.message  # the worker logs it, so it carries no FAN
+    assert "No farmer with these IDs" in message and FAN not in message and "FIN" not in message
 
 
 def test_submit_with_a_12_digit_number_is_refused_without_asking_the_farmer_registry():

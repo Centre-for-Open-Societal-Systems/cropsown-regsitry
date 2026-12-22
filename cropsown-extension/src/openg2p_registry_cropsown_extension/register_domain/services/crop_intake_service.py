@@ -185,7 +185,7 @@ class CropIntakeService(RequiredFieldsMixin, DirectApprovalClosed, G2PIntakeForm
                     ids and len(ids) > 1 and _refuse(f"The FAN belongs to more than one active farmer here ({', '.join(sorted(ids))}); enter the Farmer ID")
                     declared["farmer_id"] = ids.pop() if ids else (await configured_lookup().lookup(None, declared["fayda_fan_id"])).identity["farmer_id"]
             except FarmerReferenceError as error:
-                _refuse(messages.explain(str(error), {"fayda_fan_id": row.fayda_fan_id}, error.detail))
+                _refuse(messages.explain(str(error), {}, error.detail))  # no FAN: a worker logs this text
             for field, value in declared.items():
                 setattr(row, field, value)
             await self._fill_farmer_name(row, session)
