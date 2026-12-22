@@ -93,7 +93,7 @@ async def request_farmer(farmer_id: str) -> bool:
     stored. Asking again within the same minute is the same message, so it is stored once."""
     if not fetching_enabled():
         return False
-    minute = datetime.now(timezone.utc).strftime("%Y%m%d%H%M")
+    minute = datetime.now(timezone.utc).isoformat(timespec="minutes")
     payload = {"event_id": f"submit:{farmer_id}:{minute}", "farmer_id": farmer_id,
                "event_type": "farmer-registry.farmer-profile.changed.v1"}
     # The message stays inside this registry: what is checked is the Farmer Registry's signed answer.
@@ -265,11 +265,11 @@ class CropIntakeService(RequiredFieldsMixin, DirectApprovalClosed, G2PIntakeForm
             _refuse(ROW_REQUIRED)
         if row is not None:
             try:
-                declared = intake_identity({key: getattr(row, key, None) for key in ("farmer_id", "fayda_fan_id")})
-                if not declared.get("farmer_id"):  # a FAN alone: the local Farmer first, else the Farmer Registry
-                    from ..models import G2PRegisterFarmer
-                    here = (await session.execute(select(G2PRegisterFarmer.functional_record_id).where(G2PRegisterFarmer.fayda_fan_id == declared["fayda_fan_id"]).limit(1))).scalar()
-                    declared["farmer_id"] = here or (await asyncio.to_thread(
+                if not (declared := intake_identity({key: getattr(row, key, None) for key in ("farmer_id", "fayda_fan_id")})).get("farmer_id"):  # a FAN alone: the local Farmer first, else the Farmer Registry
+                    from ..models import G2PRegisterFarmer as F
+                    ids = set((await session.execute(select(F.functional_record_id).where(F.fayda_fan_id == declared["fayda_fan_id"], F.record_status == "ACTIVE", F.functional_record_id.is_not(None)))).scalars())
+                    ids and len(ids) > 1 and _refuse(f"The FAN belongs to more than one active farmer here ({', '.join(sorted(ids))}); enter the Farmer ID")
+                    declared["farmer_id"] = ids.pop() if ids else (await asyncio.to_thread(
                         G2PFarmerRegistryEnricherService().search, None, declared["fayda_fan_id"]))["farmer_id"]
             except FarmerReferenceError as error:
                 _refuse(explain(str(error), {"fayda_fan_id": row.fayda_fan_id}, error.detail))

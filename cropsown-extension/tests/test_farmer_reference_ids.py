@@ -35,5 +35,5 @@ def test_partial_drafts_are_normalised_in_place():
 
     record = {"farmer_id": f" {FARMER10} ", "fayda_fan_id": ""}
     assert clean_records([record]) == []
-    assert record == {"farmer_id": FARMER10, "fayda_fan_id": ""}
+    assert record == {"farmer_id": FARMER10, "fayda_fan_id": None}  # a blank identity is stored as nothing
     assert [issue.field for issue in clean_records([{"farmer_id": "FR-" + "\u0661" * 10}])] == ["farmer_id"]
