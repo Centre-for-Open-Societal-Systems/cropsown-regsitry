@@ -91,7 +91,7 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
 
     async def _oan_reuse_existing_parent(self, register_row, session) -> bool:
         """Parent reuse. If an ACTIVE Crop Sown parent already exists for the same
-        four keys (Farmer ID + FAN + Crop Year + Production Season), attach
+        farmer (farmer_records), Crop Year and Production Season, attach
         THIS submission's child rows to it and retire the just-created duplicate
         root.
 
@@ -99,42 +99,19 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
         ``post_ingest`` — and the root CropSown section is ingested BEFORE its child
         sections, so the child register rows are not built yet. Re-pointing the
         child *intake* rows here makes the worker create them directly under the
-        existing parent. If no 4-key match exists, nothing is changed and the new
+        existing parent. If no such record exists, nothing is changed and the new
         parent stands (any section, incl. Sowing/Harvest, may create one).
         """
         from sqlalchemy import text
 
-        from .cropsown_intake_validation_service import clean_season
+        from .cropsown_intake_validation_service import farmer_records
 
         rid = str(getattr(register_row, "internal_record_id", "") or "")
-        farmer_id = str(getattr(register_row, "farmer_id", "") or "").strip()
-        fayda = str(getattr(register_row, "fayda_fan_id", "") or "").strip()
-        crop_year = str(getattr(register_row, "crop_year", "") or "").strip()
-        season_clean = clean_season(getattr(register_row, "production_season", "") or "")
-        if not rid or not fayda:
+        if not rid:
             return False
-
-        fayda_ns = fayda.replace(" ", "")
-        res = await session.execute(
-            text(
-                """
-                SELECT internal_record_id, production_season
-                FROM g2p_register_crop_sowns
-                WHERE internal_record_id != :rid
-                  AND record_status = 'ACTIVE'
-                  AND (:farmer = '' OR farmer_id = :farmer)
-                  AND REPLACE(COALESCE(fayda_fan_id, ''), ' ', '') = :fayda_ns
-                  AND (:year = '' OR crop_year = :year)
-                ORDER BY created_at ASC
-                """
-            ),
-            {"rid": rid, "farmer": farmer_id, "fayda": fayda, "fayda_ns": fayda_ns, "year": crop_year},
-        )
-        parent_id = None
-        for r_id, r_season in res.fetchall():
-            if not season_clean or clean_season(r_season) == season_clean:
-                parent_id = str(r_id)
-                break
+        found = await farmer_records(session, *(getattr(register_row, key, None) for key in (
+            "farmer_id", "fayda_fan_id", "crop_year", "production_season")))
+        parent_id = next((found_id for found_id in found if found_id != rid), None)
         if not parent_id:
             return False
 
