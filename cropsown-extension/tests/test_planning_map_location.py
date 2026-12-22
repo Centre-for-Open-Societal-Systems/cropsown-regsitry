@@ -78,3 +78,26 @@ def test_the_map_fills_the_coordinates_from_the_device_only_and_keeps_them_whole
 def test_submissions_open_in_list_view():
     page = (ROOT / "ui/staff-ui/overrides/src/app/[locale]/intake-form/[type]/page.tsx").read_text(encoding="utf-8")
     assert 'defaultView="list"' in page and 'defaultView="card"' not in page
+
+
+def test_every_map_takes_any_place_on_earth():
+    """The department's check: latitude -12.3456789, longitude -123.4567891 is kept (not an Ethiopia-only map)."""
+    maps = [w for schema in sections().values() for w in widgets(schema) if w.get("widget") == "oan-geo-point"]
+    assert len(maps) == 7
+    for found in maps:
+        south, west = found["widget-data-format"]["bounds"][0]
+        north, east = found["widget-data-format"]["bounds"][1]
+        assert (south, west, north, east) == (-90, -180, 90, 180), found.get("widget-id") or found.get("column-key")
+        assert south <= -12.3456789 <= north and west <= -123.4567891 <= east
+
+
+def test_every_map_label_is_in_the_translations():
+    import re
+    widget = (WIDGETS / "GeoPointWidget.tsx").read_text(encoding="utf-8")
+    keys = set(re.findall(r"^    (oan_map_\w+):", widget, re.M))
+    assert len(keys) == 13
+    domain = json.loads((ROOT / "translation/domain.json").read_text(encoding="utf-8"))
+    from seed_rows import translations
+    english = translations("en")
+    for key in keys:
+        assert domain.get(key) and english.get(key) == domain[key], key
