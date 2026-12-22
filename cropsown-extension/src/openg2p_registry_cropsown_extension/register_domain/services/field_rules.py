@@ -200,6 +200,8 @@ def clean_records(records):
                 problems.append(Issue(field, "validation_rule_land_id_long"))
                 continue
             if value is None or isinstance(value, str) and not value.strip():
+                if field in {"farmer_id", "fayda_fan_id"}:
+                    record[key] = None  # a blank identity is nothing stored, not an empty text
                 continue
             if field in PERSON_NAMES:
                 problem = name_issue(value, field)

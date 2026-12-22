@@ -186,3 +186,9 @@ def test_table_field_errors_identify_the_row_without_repeating_personal_values()
 )
 def test_fallback_label_keeps_id_uppercase(field, label):
     assert rules.explain(rules.Issue(field, "validation_rule_name_format")).startswith(label + ":")
+
+
+def test_a_blank_farmer_id_or_fan_is_stored_as_nothing_not_empty_text():
+    record = {"farmer_id": "  ", "fayda_fan_id": "", "crop_year": ""}
+    assert rules.clean_records([record]) == []
+    assert record["farmer_id"] is None and record["fayda_fan_id"] is None and record["crop_year"] == ""

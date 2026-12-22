@@ -179,11 +179,11 @@ class CropIntakeService(RequiredFieldsMixin, DirectApprovalClosed, G2PIntakeForm
             _refuse(ROW_REQUIRED)
         if row is not None:
             try:
-                declared = intake_identity({key: getattr(row, key, None) for key in ("farmer_id", "fayda_fan_id")})
-                if not declared.get("farmer_id"):  # a FAN alone: the local Farmer first, else the Farmer Registry
-                    from ..models import G2PRegisterFarmer
-                    here = (await session.execute(select(G2PRegisterFarmer.functional_record_id).where(G2PRegisterFarmer.fayda_fan_id == declared["fayda_fan_id"]).limit(1))).scalar()
-                    declared["farmer_id"] = here or (await configured_lookup().lookup(None, declared["fayda_fan_id"])).identity["farmer_id"]
+                if not (declared := intake_identity({key: getattr(row, key, None) for key in ("farmer_id", "fayda_fan_id")})).get("farmer_id"):  # a FAN alone: the local Farmer first, else the Farmer Registry
+                    from ..models import G2PRegisterFarmer as F
+                    ids = set((await session.execute(select(F.functional_record_id).where(F.fayda_fan_id == declared["fayda_fan_id"], F.record_status == "ACTIVE", F.functional_record_id.is_not(None)))).scalars())
+                    ids and len(ids) > 1 and _refuse(f"The FAN belongs to more than one active farmer here ({', '.join(sorted(ids))}); enter the Farmer ID")
+                    declared["farmer_id"] = ids.pop() if ids else (await configured_lookup().lookup(None, declared["fayda_fan_id"])).identity["farmer_id"]
             except FarmerReferenceError as error:
                 _refuse(messages.explain(str(error), {"fayda_fan_id": row.fayda_fan_id}, error.detail))
             for field, value in declared.items():

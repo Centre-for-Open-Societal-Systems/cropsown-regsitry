@@ -26,12 +26,12 @@ def run(coro):
 
 
 class Rows:
-    def __init__(self, rows, local_farmer_id=None):
+    def __init__(self, rows, local_ids=()):
         self.rows = rows
-        self.local_farmer_id = local_farmer_id
+        self.local_ids = local_ids
 
-    def scalar(self):
-        return self.local_farmer_id
+    def __iter__(self):
+        return iter(self.local_ids)
 
     def scalars(self):
         return self
@@ -43,13 +43,13 @@ class Rows:
         return "Abebe Kebede"
 
 
-def service(rows, mnemonic="CropSown", local_farmer_id=None):
+def service(rows, mnemonic="CropSown", local_ids=()):
     svc = object.__new__(intake.CropIntakeService)
     svc._get_submission_or_error = AsyncMock(return_value=SimpleNamespace(register_id="r", form_id="f"))
     svc._get_register_definition = AsyncMock(return_value=SimpleNamespace(register_mnemonic=mnemonic))
     svc._get_form_sections = AsyncMock(return_value=[SimpleNamespace(section_mnemonic="cs_intake_season")])
     svc.ensure_form_complete = AsyncMock()
-    session = SimpleNamespace(execute=AsyncMock(return_value=Rows(rows, local_farmer_id)), flush=AsyncMock())
+    session = SimpleNamespace(execute=AsyncMock(return_value=Rows(rows, local_ids)), flush=AsyncMock())
     return svc, session
 
 
@@ -115,7 +115,7 @@ def test_submit_with_only_a_fan_takes_the_farmer_id_from_the_farmer_registry():
 
 def test_submit_with_only_a_fan_prefers_the_local_farmer_over_the_farmer_registry():
     submitted = row(None, fayda_fan_id=FAN)
-    svc, session = service([submitted], local_farmer_id=GOOD)
+    svc, session = service([submitted], local_ids=[GOOD])
     lookup = AsyncMock()
     gate, local = farmer_is(None, here=True)
     with gate, local, patch.object(intake, "configured_lookup", return_value=SimpleNamespace(lookup=lookup)):
@@ -123,6 +123,26 @@ def test_submit_with_only_a_fan_prefers_the_local_farmer_over_the_farmer_registr
     assert result == "finalised"
     lookup.assert_not_awaited()
     assert submitted.farmer_id == GOOD
+
+
+def test_submit_with_a_fan_on_two_active_farmers_is_refused_and_names_them():
+    svc, session = service([row(None, fayda_fan_id=FAN)], local_ids=[GOOD, "FR-0000000002"])
+    lookup = AsyncMock()
+    with patch.object(intake, "configured_lookup", return_value=SimpleNamespace(lookup=lookup)), \
+            pytest.raises(G2PRegistryException) as caught:
+        submit(svc, session)
+    assert GOOD in caught.value.message and "FR-0000000002" in caught.value.message
+    lookup.assert_not_awaited()
+
+
+def test_the_local_farmer_is_looked_up_among_active_rows_only():
+    svc, session = service([row(None, fayda_fan_id=FAN)])
+    lookup = AsyncMock(return_value=SimpleNamespace(identity={"farmer_id": GOOD, "fayda_fan_id": FAN}))
+    gate, local = farmer_is(None, here=True)
+    with gate, local, patch.object(intake, "configured_lookup", return_value=SimpleNamespace(lookup=lookup)):
+        submit(svc, session)
+    query = str(session.execute.await_args_list[0].args[0])
+    assert "record_status" in query and "fayda_fan_id" in query
 
 
 def test_submit_with_a_fan_the_farmer_registry_does_not_know_is_refused_in_plain_words():
