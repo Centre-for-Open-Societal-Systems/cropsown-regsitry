@@ -20,7 +20,7 @@ from seed_rows import sections, widgets
 REPO = Path(__file__).resolve().parents[2]
 FORMS = ("plan", "prep", "sown", "harvest")
 OPEN_YEARS = {"2026", "2027"}
-YEAR_LABELS = {"2026": "2019 EC (2026)", "2027": "2020 EC (2027)"}
+YEAR_LABELS = {"2026": "2019 Ethiopian calendar (2026)", "2027": "2020 Ethiopian calendar (2027)"}
 SEASON_SECTIONS = ("cropsown_intake_season_section_01", "cropsown_common_intake_season_section_01",
                    "cropsown_cropsown_record_section_01")
 
