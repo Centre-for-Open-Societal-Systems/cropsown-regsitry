@@ -106,7 +106,7 @@ def odk_sowing(land="9657", area=None, crop="faba_bean", recorded="yes"):
     return odk("cs_sowing_details", sowing_details=[{
         "cluster_status_ids": "independent",
         "independant_details": {"is_land_recorded": recorded, "land_info_id": land, "land_area": area,
-                                "crop_name_id": crop, "independent_area_sown": 10,
+                                "crop_name_id": crop, "area_sown": 10,
                                 "sowing_date_gc": "2026-10-10"}}])
 
 

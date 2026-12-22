@@ -178,7 +178,7 @@ def test_worker_validates_crop_year_from_each_intake_transform(
             }
             if not clustered:
                 detail["independant_details"].update(
-                    sowing_date_gc="2026-07-01", independent_harvest_date="2026-11-01", independent_qty_harvested=8)
+                    area_sown=1, sowing_date_gc="2026-07-01", independent_harvest_date="2026-11-01", independent_qty_harvested=8)
         payload = render_odk(**{key: [detail]}, production_season_info={
             "crop_year": int(year), "production_season": "meher"})
 
