@@ -156,6 +156,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Season",
          "widget-readonly": false,
          "widget-data-path": "season",
+         "oan-season-dates": {"start": "start_gc", "end": "end_gc", "year": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.crop_year"},
          "widget-data-source": {
           "type": "api",
           "method": "POST",
@@ -171,7 +172,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-key": "start_gc",
          "widget-type": "input",
          "widget-label": "Start date",
-         "widget-readonly": false,
+         "widget-readonly": true,
          "widget-data-path": "start_gc",
          "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_start_gc_min"}
@@ -181,7 +182,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-key": "end_gc",
          "widget-type": "input",
          "widget-label": "End date",
-         "widget-readonly": false,
+         "widget-readonly": true,
          "widget-data-path": "end_gc",
          "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_end_gc_min"}
@@ -934,6 +935,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Season",
          "widget-readonly": false,
          "widget-data-path": "season",
+         "oan-season-dates": {"start": "start_gc", "end": "end_gc", "year": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.crop_year"},
          "widget-data-source": {
           "type": "api",
           "method": "POST",
@@ -949,7 +951,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-key": "start_gc",
          "widget-type": "input",
          "widget-label": "Start date",
-         "widget-readonly": false,
+         "widget-readonly": true,
          "widget-data-path": "start_gc",
          "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_start_gc_min"}
@@ -959,7 +961,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-key": "end_gc",
          "widget-type": "input",
          "widget-label": "End date",
-         "widget-readonly": false,
+         "widget-readonly": true,
          "widget-data-path": "end_gc",
          "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_end_gc_min"}
@@ -1662,6 +1664,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Season",
          "widget-readonly": false,
          "widget-data-path": "season",
+         "oan-season-dates": {"start": "start_gc", "end": "end_gc", "year": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.crop_year"},
          "widget-data-options": {"action": "require", "condition": {"field": "is_planning_record_created", "value": false, "operator": "equals"}},
          "widget-data-source": {
           "type": "api",
@@ -1678,7 +1681,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-key": "start_gc",
          "widget-type": "input",
          "widget-label": "Start date",
-         "widget-readonly": false,
+         "widget-readonly": true,
          "widget-data-path": "start_gc",
          "widget-data-format": {"calendar": "ethiopic"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_start_gc_min"}
@@ -1688,7 +1691,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-key": "end_gc",
          "widget-type": "input",
          "widget-label": "End date",
-         "widget-readonly": false,
+         "widget-readonly": true,
          "widget-data-path": "end_gc",
          "widget-data-format": {"calendar": "ethiopic"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_end_gc_min"}
@@ -3777,6 +3780,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-required": true,
          "widget-data-path": "season",
+         "oan-season-dates": {"start": "start_gc", "end": "end_gc", "year": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.crop_year"},
          "widget-data-source": {
           "type": "api",
           "method": "POST",
@@ -3792,7 +3796,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-key": "start_gc",
          "widget-type": "input",
          "widget-label": "Start date",
-         "widget-readonly": false,
+         "widget-readonly": true,
          "widget-data-path": "start_gc",
          "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_start_gc_min"}
@@ -3802,7 +3806,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-key": "end_gc",
          "widget-type": "input",
          "widget-label": "End date",
-         "widget-readonly": false,
+         "widget-readonly": true,
          "widget-data-path": "end_gc",
          "widget-data-format": {"calendar": "ethiopic", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_end_gc_min"}
