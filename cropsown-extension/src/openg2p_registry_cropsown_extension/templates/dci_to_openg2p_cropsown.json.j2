@@ -177,6 +177,10 @@
   {% set needed = ['production_season', 'land_id', 'commodity'] + (['area_sown', 'sowing_date'] if sowing else [])
     + (['harvest_date', 'qty_harvested'] if (crop.get('harvest_date') or crop.get('quantity_harvested')) else []) %}
   {{ check_row(row, '', needed) }}
+  {#- No rain-fed water in the Irrigation season; the partner may send either spelling. -#}
+  {% set water = ((crop.get('irrigation_water') | first) if crop.get('irrigation_water') else '') | string | upper %}
+  {{ check_row({'season': 'SEASON_' ~ ((crop.get('season') or '') | string | upper).replace('CROP_SEASON_', '').replace('SEASON_', ''),
+    'water_source': 'RAINFALL' if water == 'RAINFED' else water}) }}
   {% set _ = planning_rows.append(row) %}
 {% endfor %}
 {{ check_land_totals(planning_rows, 'planned_area') }}

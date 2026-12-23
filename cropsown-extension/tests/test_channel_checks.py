@@ -198,6 +198,9 @@ def test_partner(undefined):
     refused(lambda: partner(undefined, crop={"crop_type": ""}), "Crop is required")
     refused(lambda: partner(undefined, crop={"sowing_date": ""}), "Sowing date is required")
     refused(lambda: partner(undefined, crop={"area_sown": -1}), "Actual crop area")
+    assert partner(undefined, crop={"season": "irrigation", "irrigation_water": ["river"]})
+    for water in ("rainfed", "RAINFALL"):
+        refused(lambda: partner(undefined, crop={"season": "irrigation", "irrigation_water": [water]}), "Rainfed")
     refused(lambda: partner(undefined, infestation_details=[{"estimated_damage_pct": "101%"}]), "crop damage")
 
 
