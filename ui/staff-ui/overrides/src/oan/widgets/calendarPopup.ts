@@ -13,6 +13,9 @@
 // The popup is not moved in the DOM, so the picker's own outside-click
 // handling, focus order, keyboard use, value and validation are untouched.
 // Native date inputs (Gregorian) use the browser's own popup.
+// While a popup is open its Year select also reads "2019 EC" (ecYear.ts, G2R-920).
+
+import { relabelYears } from './ecYear';
 
 const SELECTOR = '[role="dialog"][aria-label="Calendar"]';
 const GAP = 4;
@@ -104,18 +107,25 @@ function place(popup: HTMLElement) {
 export function installCalendarPopupPlacement(): () => void {
     if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return () => undefined;
 
-    const open = new Set<HTMLElement>();
-    const reposition = () => open.forEach(place);
+    // Each open popup, with the observer that keeps its year labels in EC.
+    const open = new Map<HTMLElement, MutationObserver>();
+    const reposition = () => open.forEach((_years, popup) => place(popup));
 
     const scan = () => {
         document.querySelectorAll<HTMLElement>(SELECTOR).forEach((popup) => {
             if (!open.has(popup)) {
-                open.add(popup);
+                const years = new MutationObserver(() => relabelYears(popup));
+                years.observe(popup, { childList: true, subtree: true, characterData: true });
+                open.set(popup, years);
+                relabelYears(popup);
                 place(popup);
             }
         });
-        open.forEach((popup) => {
-            if (!popup.isConnected) open.delete(popup);
+        open.forEach((years, popup) => {
+            if (!popup.isConnected) {
+                years.disconnect();
+                open.delete(popup);
+            }
         });
     };
 
@@ -129,6 +139,7 @@ export function installCalendarPopupPlacement(): () => void {
         observer.disconnect();
         window.removeEventListener('scroll', reposition, true);
         window.removeEventListener('resize', reposition);
+        open.forEach((years) => years.disconnect());
         open.clear();
     };
 }
