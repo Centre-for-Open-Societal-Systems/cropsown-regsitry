@@ -1,10 +1,13 @@
 """A file row is refused for a blank value the web form requires, and for a location name where a
 location code is needed. A blank value would otherwise become a final intake with the blank."""
+import csv
 import json
+import re
 
 import pytest
+from jinja2 import Environment
 from jinja2.exceptions import UndefinedError
-from test_file_import import BASE, ENVIRONMENTS, FORMS, PACKAGE, render, section_columns
+from test_file_import import BASE, ENVIRONMENTS, FORMS, PACKAGE, REPO, ROOT, render, section_columns
 
 pytestmark = pytest.mark.skipif('cropsown' not in PACKAGE, reason='crop import')
 
@@ -142,9 +145,37 @@ def test_a_location_name_is_refused_naming_the_column(form, column):
 
 @pytest.mark.parametrize('form', FORMS)
 @pytest.mark.parametrize('code', ['ET04', 'et0404', '100106', '40404888003', '040404888003', 'ET040404888003',
-                                  '03113151299_pula_new'])
+                                  '03113151299_pula_new', 'e'])
 def test_every_shape_of_location_code_is_accepted(form, code):
     assert render(form, located(form, 'kebele', code))[FORMS[form]['details']][0]['kebele']
+
+
+@pytest.mark.parametrize('form,column', [(f, c) for f, columns in LOCATION_COLUMNS.items() for c in columns
+                                         if c.endswith('woreda')])
+def test_the_woreda_coded_with_a_single_letter_is_accepted(form, column):
+    # Odo Shakiso (Guji) has the code "e" in Master Data: one letter is a code, not a name.
+    assert render(form, located(form, column, 'e'))[FORMS[form]['details']]
+
+
+def test_a_planning_row_in_odo_shakiso_keeps_its_location():
+    row = {**INDEPENDENT['planning'][0], 'region': 'ET04', 'zone': 'ET0414', 'woreda': 'e', 'kebele': '41405101001'}
+    assert render('planning', row)['cs_planning_details'][0]['woreda'] == 'e'
+
+
+@pytest.mark.parametrize('form', FORMS)
+def test_no_location_code_of_the_lists_is_refused(form):
+    # The ODK lists carry every Region, Zone, Woreda and Kebele code of Master Data. The template's
+    # own check is run over them: a render for each of the 21,000 codes would take hours.
+    template = (ROOT / 'templates' / f'crop_file_import_{form}_intake.j2').read_text(encoding='utf-8')
+    macros = ''.join(re.search(rf'{{% macro {name}\(.*?{{% endmacro %}}', template, re.S).group(0)
+                     for name in ('refuse', 'check_code'))
+    codes = []
+    for level in LOCATION:
+        with open(REPO / 'odk/media/mds' / f'{level}.csv', encoding='utf-8-sig', newline='') as source:
+            codes += [(level, row['name']) for row in csv.DictReader(source)]
+    assert len(codes) > 20000
+    check = Environment().from_string(macros + '{% for level, code in codes %}{{ check_code(level, code) }}{% endfor %}')
+    assert not check.render(codes=codes).strip()
 
 
 def test_a_location_name_is_refused_even_where_the_land_location_is_not_kept():
