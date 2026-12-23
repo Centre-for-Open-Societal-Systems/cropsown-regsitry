@@ -14,6 +14,9 @@ the git log and the pull requests.
 
 ### Changed
 
+- Submissions has a visible List | Card switch beside the page arrows (G2R-918), in place of the three-dot menu:
+  List is the default, the active view is highlighted and one click switches; the search, sort and page stay.
+  Other lists and the user menu are unchanged. Crop's own Submissions page; no core change.
 - Crop maps take any place on Earth (latitude -90..90, longitude -180..180) instead of Ethiopia only.
 - Submissions open in List view for everyone (a view chosen earlier on the old setting is reset once).
 - Map location: Latitude and Longitude are read-only and filled only by Use my location, which sits beside them; clicking or dragging the map no longer moves the pin; the device's coordinates are kept whole instead of rounded to 7 places; a refused, timed-out or unavailable location says how to try again.
