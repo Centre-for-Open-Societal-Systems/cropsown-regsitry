@@ -1,4 +1,4 @@
-"""Crop records saved with only a Farmer ID take the FAN of that farmer, so a search by FAN finds them."""
+"""A crop record entered with only a Farmer ID takes the FAN of that farmer, so a search by FAN finds it."""
 import importlib
 import os
 from pathlib import Path
@@ -20,7 +20,7 @@ FARMER, FAN = "FR-0000000001", "1234" * 4
 class CropRecordFanDatabaseTests(NativeDbFixture):
     async def farmer(self, session, farmer_id=FARMER, fan=FAN):
         await self.add(session, models.G2PRegisterFarmer, functional_record_id=farmer_id, fayda_fan_id=fan,
-                       record_status="ACTIVE")
+                       farmer_name="Test Farmer", record_status="ACTIVE")
 
     async def add(self, session, model, **values):
         for column in model.__table__.columns:
@@ -34,6 +34,20 @@ class CropRecordFanDatabaseTests(NativeDbFixture):
         session.add(row)
         await session.flush()
         return row
+
+    async def test_an_intake_with_only_the_farmer_id_takes_the_fan_and_name_of_the_farmer(self):
+        async with self.sessions() as session:
+            await self.farmer(session)
+            row = models.G2PIntakeFormCropSown(farmer_id=FARMER)
+            await intake.CropIntakeService._fill_farmer_name(row, session)
+            self.assertEqual((row.fayda_fan_id, row.farmer_name), (FAN, "Test Farmer"))
+
+    async def test_a_name_already_entered_stays_and_the_fan_is_still_filled(self):
+        async with self.sessions() as session:
+            await self.farmer(session)
+            row = models.G2PIntakeFormCropSown(farmer_id=FARMER, farmer_name="As Entered")
+            await intake.CropIntakeService._fill_farmer_name(row, session)
+            self.assertEqual((row.fayda_fan_id, row.farmer_name), (FAN, "As Entered"))
 
     async def test_the_seed_lets_a_search_by_fan_find_older_records_and_changes_nothing_on_a_second_run(self):
         async with self.sessions() as session:

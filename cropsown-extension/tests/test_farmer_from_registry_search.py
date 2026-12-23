@@ -102,9 +102,15 @@ def _service():
 class _Gate:
     """farmer_gate with the register read, the setting and the request replaced."""
 
-    def __init__(self, monkeypatch, local, enabled):
+    def __init__(self, monkeypatch, local, enabled, refusal=None):
         intake = _service()
         self.asked = []
+
+        def search(enricher, farmer_id, fan=None):
+            if refusal:
+                raise intake.FarmerReferenceError(refusal)
+            return {"farmer_id": farmer_id}
+        monkeypatch.setattr(intake.G2PFarmerRegistryEnricherService, "search", search)
 
         async def local_farmer(session, farmer_id):
             return local
@@ -122,6 +128,18 @@ def test_the_gate_asks_for_a_farmer_that_is_not_here_when_switched_on(monkeypatc
     gate = _Gate(monkeypatch, None, True)
     assert "is being added from the Farmer Registry" in gate.run("0012 3456 7890 1234")
     assert gate.asked == ["FR-0123456789"]
+
+
+@pytest.mark.parametrize("refusal, reason", [
+    ("FARMER_REFERENCE_NOT_FOUND", "No farmer with Farmer ID FR-0123456789 is in the Farmer Registry"),
+    ("FARMER_REFERENCE_SOURCE_INACTIVE", "inactive in the Farmer Registry and cannot have an active crop record"),
+    ("FARMER_REFERENCE_LOOKUP_UNAVAILABLE", "The Farmer Registry could not be reached"),
+])
+def test_approval_gives_the_reason_the_farmer_cannot_be_fetched(monkeypatch, refusal, reason):
+    gate = _Gate(monkeypatch, None, True, refusal)
+    message = gate.run("0012 3456 7890 1234")
+    assert reason in message and "being added" not in message and "0012" not in message
+    assert gate.asked == []
 
 
 def test_the_gate_refuses_a_farmer_that_is_not_here_when_switched_off(monkeypatch):

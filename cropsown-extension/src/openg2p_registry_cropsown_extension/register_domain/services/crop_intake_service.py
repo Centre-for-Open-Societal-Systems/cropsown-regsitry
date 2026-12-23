@@ -136,6 +136,10 @@ async def farmer_gate(session, farmer_id: str, fan: str | None = None, *, ask: b
             return (f"The farmer {farmer_id} is not in this registry and fetching farmers from the Farmer Registry "
                     "is not switched on")
         if ask:
+            try:  # refused by the Farmer Registry: no fetch will ever add the farmer, so say why
+                await asyncio.to_thread(G2PFarmerRegistryEnricherService().search, farmer_id, fan)
+            except FarmerReferenceError as error:
+                return explain(str(error), {"farmer_id": farmer_id}, error.detail)  # no FAN: a worker logs this text
             await request_farmer(farmer_id)
         return f"The farmer {farmer_id} is being added from the Farmer Registry. Approve again in a minute"
     if local[1] != ACTIVE_STATUS:
@@ -234,17 +238,15 @@ class CropIntakeService(RequiredFieldsMixin, DirectApprovalClosed, G2PIntakeForm
 
     @staticmethod
     async def _fill_farmer_name(row, session):
-        """A record entered without the Farmer's name takes it from the Farmer register, so the intake list and
-        the approval task show the name (the record name is rebuilt from it when the row is saved)."""
-        from ..models import G2PRegisterFarmer
+        """A record entered without the Farmer's name or FAN takes them from the Farmer register: the intake list
+        and the approval task show the name, and a search by FAN finds the record."""
+        from ..models import G2PRegisterFarmer as F
 
-        if row.farmer_name:
-            return
-        name = (await session.execute(select(G2PRegisterFarmer.farmer_name).where(
-            G2PRegisterFarmer.functional_record_id == row.farmer_id,
-            G2PRegisterFarmer.record_status == "ACTIVE").limit(1))).scalar_one_or_none()
-        if name:
-            row.farmer_name = name
+        found = (await session.execute(select(F.farmer_name, F.fayda_fan_id).where(
+            F.functional_record_id == row.farmer_id, F.record_status == "ACTIVE").limit(1))).first()
+        for field, value in zip(("farmer_name", "fayda_fan_id"), found or ()):
+            if value and not getattr(row, field):
+                setattr(row, field, value)
 
     async def approve_submission_with_session(self, submission_id, session, approved_by=None):
         # The workflow engine's decision; the decision call is refused earlier (awe_proxy.py).

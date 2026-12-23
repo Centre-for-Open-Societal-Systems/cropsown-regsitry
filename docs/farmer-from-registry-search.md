@@ -41,10 +41,12 @@ Farmer Registry change ──profile notice──▶ WebSub receiver ─▶ inge
 * **Submit, then approval.** A Crop record whose Farmer is not in the Farmer register is submitted as usual. With
   `REGISTRY_FARMER_REFERENCE_DCI_URL` set, Submit sends the notice above (`request_farmer`,
   `crop_intake_service.py`). The approval is refused until the Farmer has been added: the decision call is stopped
-  before the workflow engine records it (`awe_proxy.py`), and each attempt asks again (at most one message per
-  farmer a minute). Rejecting never waits. With the setting unset, such a record can be submitted but not approved.
-  A FAN that is not the Farmer's own is refused at Submit, or at approval when the Farmer arrives later. A Farmer ID
-  the Farmer Registry does not know never arrives, so the approver rejects it.
+  before the workflow engine records it (`awe_proxy.py`), and each attempt searches the Farmer Registry and, if it
+  accepts the Farmer, asks again (at most one message per farmer a minute). If it refuses (not found, inactive, not
+  approved) or cannot be reached, the approver is told that reason. Rejecting never waits. With the setting unset,
+  such a record can be submitted but not approved. A FAN that is not the Farmer's own is refused at Submit or at
+  approval. A record entered with only a Farmer ID takes the Farmer's FAN at Submit, or at approval when the Farmer
+  arrives later (`meta_data/data-fixes/crop_sown_farmer_fan.sql` fills older records).
 * **Intake auto-approve (accepted tradeoff).** The pipeline-only Farmer intake form is bound to a policy that
   approves without a task. What guards it is that no human can use that form and that the details come from a signed
   Farmer Registry message: the search answer the enricher verified, or the profile notice. Anyone who may post to

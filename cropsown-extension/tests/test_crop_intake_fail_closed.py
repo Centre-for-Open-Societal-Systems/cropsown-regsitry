@@ -40,8 +40,8 @@ class Rows:
     def all(self):
         return self.rows
 
-    def scalar_one_or_none(self):
-        return "Abebe Kebede"
+    def first(self):
+        return "Abebe Kebede", None  # the Farmer name and FAN
 
 
 def service(rows, mnemonic="CropSown", local_ids=()):
