@@ -15,6 +15,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { SelectWidget, setValues, type WidgetRootState } from '@openg2p/registry-widgets';
+import { useCropFilter } from './useCropFilter';
 
 type Config = Record<string, any>;
 
@@ -32,7 +33,9 @@ export function parentCellId(config: Config): string | null {
     return `${widgetId.slice(0, widgetId.length - column.length)}${parent}`;
 }
 
-export function CascadingSelectWidget({ config }: { config: Config }) {
+export function CascadingSelectWidget({ config: given }: { config: Config }) {
+    // A Crop column marked "oan-crop-filter" lists the crops of the row's category (G2R-921).
+    const config = useCropFilter(given);
     const dispatch = useDispatch();
     const widgetId = String(config['widget-id'] ?? '');
     const parentId = parentCellId(config);

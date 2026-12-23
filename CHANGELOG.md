@@ -14,6 +14,11 @@ the git log and the pull requests.
 
 ### Changed
 
+- Crop by category (G2R-921): in Add crop planning and Add cultivation the Crop list shows only the crops of the
+  chosen Crop category in Master Data. Choosing a crop fills Scientific name (and Local name and, in Planning, Growth
+  duration once Master Data has them) and clears those Master Data has none for; Cropping system is filled only when
+  Master Data defines one. A new category clears a crop that is not in it. Planned date and area stay as typed.
+  Crop's own field part; no core change.
 - Crop maps take any place on Earth (latitude -90..90, longitude -180..180) instead of Ethiopia only.
 - Submissions open in List view for everyone (a view chosen earlier on the old setting is reset once).
 - Map location: Latitude and Longitude are read-only and filled only by Use my location, which sits beside them; clicking or dragging the map no longer moves the pin; the device's coordinates are kept whole instead of rounded to 7 places; a refused, timed-out or unavailable location says how to try again.
