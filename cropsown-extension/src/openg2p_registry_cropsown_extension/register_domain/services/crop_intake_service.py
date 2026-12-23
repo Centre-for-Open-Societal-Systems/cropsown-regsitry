@@ -279,6 +279,11 @@ class CropIntakeService(RequiredFieldsMixin, DirectApprovalClosed, G2PIntakeForm
             problem = self._season_problem(row, sections)
             if problem:
                 _refuse(problem[1])
+            # A registered plot's Land ID is one of the farmer's lands in the Farmer Registry (G2R-926).
+            from .farmer_lands import planning_land_problem
+            problem = await planning_land_problem(session, submission_id, row.farmer_id, row.fayda_fan_id)
+            if problem:
+                _refuse(problem)
             # A Farmer not here yet is asked for after checking the Farmer Registry and submitted; approval waits.
             held = await farmer_gate(session, row.farmer_id, row.fayda_fan_id, ask=False)
             if held and await local_farmer(session, row.farmer_id) is not None:
