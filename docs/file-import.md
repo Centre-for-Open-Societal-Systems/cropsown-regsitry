@@ -143,7 +143,7 @@ Import configuration: `file_import_to_crop_planning_intake`.
 | `cluster_<n>_supervisor_name` | `cs_cluster_details` | No | Text |
 | `cluster_<n>_supervisor_mobile_number` | `cs_cluster_details` | No | Text |
 
-Each `cluster_<n>_*` column exists for n = 1, 2 and 3 (for example `cluster_1_land_id`, `cluster_2_land_id`, `cluster_3_land_id`): up to three Clusters (Cluster information details) in the same intake as the planning row. A group with any value becomes one row and needs its Land ID; leave a group blank to skip it. `cluster_<n>_land_id` is the cluster's Land ID; `cluster_name`, `cluster_area_timad` and `cluster_plan` become `cluster_<n>_name`, `cluster_<n>_area_timad` and `cluster_<n>_plan`. Cluster ID and Total cultivated area (hectares) are filled by the registry. More than three: add them in the staff portal or by change request.
+Each `cluster_<n>_*` column exists for n = 1, 2 and 3 (for example `cluster_1_land_id`, `cluster_2_land_id`, `cluster_3_land_id`): up to three Clusters (Cluster information details) in the same intake as the planning row. A group with any value becomes one row and needs its Land ID; leave a group blank to skip it. `cluster_<n>_land_id` is the cluster's Land ID; `cluster_name`, `cluster_area_timad` and `cluster_plan` become `cluster_<n>_name`, `cluster_<n>_area_timad` and `cluster_<n>_plan`. Total cultivated area (hectares) is filled by the registry. More than three: add them in the staff portal or by change request.
 
 
 ## Cultivation intake (`crop_cultivation_intake_import_template.csv`)
@@ -238,7 +238,7 @@ Import configuration: `file_import_to_crop_cultivation_intake`.
 | `cluster_<n>_supervisor_name` | `cs_cultivation_cluster_details` | No | Text |
 | `cluster_<n>_supervisor_mobile_number` | `cs_cultivation_cluster_details` | No | Text |
 
-Each `cluster_<n>_*` column exists for n = 1, 2 and 3 (for example `cluster_1_land_id`, `cluster_2_land_id`, `cluster_3_land_id`): up to three Cultivation clusters (Cultivation cluster details) in the same intake as the cultivation row. A group with any value becomes one row and needs its Land ID; leave a group blank to skip it. Same columns as the Planning clusters. Cluster ID and Total cultivated area (hectares) are filled by the registry. More than three: add them in the staff portal or by change request.
+Each `cluster_<n>_*` column exists for n = 1, 2 and 3 (for example `cluster_1_land_id`, `cluster_2_land_id`, `cluster_3_land_id`): up to three Cultivation clusters (Cultivation cluster details) in the same intake as the cultivation row. A group with any value becomes one row and needs its Land ID; leave a group blank to skip it. Same columns as the Planning clusters. Total cultivated area (hectares) is filled by the registry. More than three: add them in the staff portal or by change request.
 
 ## Sowing intake (`crop_sowing_intake_import_template.csv`)
 

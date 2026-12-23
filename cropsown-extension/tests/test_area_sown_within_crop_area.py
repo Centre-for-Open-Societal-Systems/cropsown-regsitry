@@ -78,13 +78,13 @@ def test_area_sown_at_the_actual_crop_area_is_accepted():
 
 def test_area_sown_above_the_actual_crop_area_names_the_land_the_crop_and_both_areas():
     message = refused(session=Session(TEFF_10), area_sown=20)
-    assert message == ("Area sown (20 hectares) for Teff on Land ID 'L1' cannot be more than "
+    assert message == ("Area sown (20 hectares) for CROP_TEFF on Land ID 'L1' cannot be more than "
                        "the Actual crop area (10 hectares) in Cultivation.")
 
 
 def test_each_crop_is_compared_with_its_own_cultivation_row():
     sowing(Session(TEFF_10), commodity="CROP_QUINOA", area_sown=5)
-    assert "Quinoa" in refused(session=Session(TEFF_10), commodity="CROP_QUINOA", area_sown=6)
+    assert "CROP_QUINOA" in refused(session=Session(TEFF_10), commodity="CROP_QUINOA", area_sown=6)
 
 
 def test_a_registered_cultivation_record_is_used_when_the_intake_has_none():
@@ -107,7 +107,7 @@ def test_with_no_cultivation_row_the_planning_land_area_of_the_land_bounds_area_
         sowing(Session(plannings=planning), **row, area_sown=20)
         sowing(Session(plannings=planning), **row, area_sown=25)
         assert refused(session=Session(plannings=planning), **row, area_sown=30) == (
-            "Area sown (30 hectares) for Teff on Land ID 'L1' cannot be more than the Total land area "
+            "Area sown (30 hectares) for CROP_TEFF on Land ID 'L1' cannot be more than the Total land area "
             "(25 hectares) in Planning.")
     sowing(Session(registered_plannings=planning), land_area=None, area_sown=25)
     assert "Total land area (25 hectares) in Planning" in refused(
@@ -146,6 +146,6 @@ def test_area_harvested_up_to_total_land_area_is_accepted_and_more_is_refused():
 
 
 @pytest.mark.parametrize("code", ["PURSLANE", "CROP_PURSLANE", "purslane"])
-def test_the_sowing_area_message_names_the_crop_by_its_label(code):
+def test_the_sowing_area_message_names_the_crop_by_its_stored_code(code):
     message = refused(session=Session([(code, 5)]), commodity=code, area_sown=6)
-    assert "for Purslane on Land ID 'L1'" in message
+    assert f"for {code} on Land ID 'L1'" in message

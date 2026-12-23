@@ -223,7 +223,6 @@ async def validate_land_total_unchanged(record: dict, session, own: str, earlier
     A land no earlier stage holds with a total area takes the row's own. The Clustered side of a
     row is not compared. A change request may name only the row it edits, in the `own` section."""
     from .domain_validation_utils import as_float
-    from .plain_text import area_text
 
     _, land_id = row_lands(record)
     area = as_float(record.get("land_area"))
@@ -233,8 +232,8 @@ async def validate_land_total_unchanged(record: dict, session, own: str, earlier
     found, _ = await _find_land_total(record, session, earlier, "land_area", land_id)
     if found and found[0] is not None and abs(area - found[0]) > 1e-6:
         validation_error(
-            f"Total land area ({area_text(area)} hectares) for Land ID '{land_id}' is not the Total land area "
-            f"({area_text(found[0])} hectares) in {SECTION_NAMES[found[1]]}. A plot's Total land area stays the "
+            f"Total land area ({area:g} hectares) for Land ID '{land_id}' is not the Total land area "
+            f"({found[0]:g} hectares) in {SECTION_NAMES[found[1]]}. A plot's Total land area stays the "
             "same from stage to stage: correct it or the Land ID."
         )
 
@@ -307,13 +306,6 @@ async def _land_rows(record: dict, session, section: str, columns: str, land_id:
     return found
 
 
-def _crop_name(code) -> str:
-    """The crop's label from any code form ("PURSLANE", "CROP_PURSLANE", "purslane", "faba_bean")."""
-    from .plain_text import CODE, commodity_label
-    key = "CROP_" + _bare_crop(code)
-    return commodity_label(key) if CODE.match(key) else str(code or "").strip()
-
-
 async def validate_sown_crop_cultivated(record: dict, session) -> None:
     """The crop sown on a land is one Cultivation recorded for it in this season (this intake's rows
     and the farmer's registered ones). A land with no Cultivation row is not compared. A Clustered
@@ -336,9 +328,9 @@ async def validate_sown_crop_cultivated(record: dict, session) -> None:
                 if season_matches(season, row_season):
                     crops.extend(str(c).strip() for c in row_crops if c and str(c).strip())
         if crops and not any(commodity_matches(crop, c) for c in crops):
-            recorded = ", ".join(sorted({_crop_name(c) for c in crops}))
+            recorded = ", ".join(sorted(set(crops)))
             validation_error(
-                f"Crop '{_crop_name(crop)}' in Sowing is not recorded for {land_label} '{land_id}' in "
+                f"Crop '{crop}' in Sowing is not recorded for {land_label} '{land_id}' in "
                 f"Cultivation. Sow a crop Cultivation recorded for this land ({recorded}), or check the Land ID."
             )
 
@@ -372,7 +364,6 @@ async def validate_area_sown_within_crop_area(record: dict, session) -> None:
     if session is None:
         return
     from .domain_validation_utils import as_float
-    from .plain_text import area_text
 
     sown = as_float(record.get("area_sown"))
     if sown is None:
@@ -381,8 +372,8 @@ async def validate_area_sown_within_crop_area(record: dict, session) -> None:
     limit = await _area_limit(record, session)
     if limit and sown > limit[0] + 1e-6:
         validation_error(
-            f"Area sown ({area_text(sown)} hectares) for {_crop_name(record.get('commodity'))} on Land ID "
-            f"'{land}' cannot be more than the {limit[1]} ({area_text(limit[0])} hectares) in {limit[2]}."
+            f"Area sown ({sown:g} hectares) for {record.get('commodity')} on Land ID "
+            f"'{land}' cannot be more than the {limit[1]} ({limit[0]:g} hectares) in {limit[2]}."
         )
 
 
@@ -438,18 +429,6 @@ def _sum_areas(rows: list[dict], field: str) -> Decimal:
     return total
 
 
-def _season_text(season: str | None) -> str:
-    from .plain_text import season_label
-
-    raw = str(season or "").strip()
-    if not raw:
-        return ""
-    label = season_label(raw)
-    if label == raw and raw.isupper() and raw.isalpha():
-        return raw.capitalize()
-    return label
-
-
 async def _cultivated_crop_area_for(rows: list[dict], land_id: str, commodity: str, session) -> float | None:
     if session is None or not land_id or not commodity:
         return None
@@ -475,7 +454,6 @@ async def validate_clustered_area_sown_per_land(records: list[dict], session) ->
     records one for that land and crop) or Total cultivated area (largest typed on the rows, else
     the earlier cluster's when "Is planning record created?" is Yes)."""
     from .domain_validation_utils import as_bool, as_float, is_blank
-    from .plain_text import area_text
 
     by_land_season: dict[tuple[str, str], list[tuple[dict, str]]] = {}
     for record in records:
@@ -491,7 +469,7 @@ async def validate_clustered_area_sown_per_land(records: list[dict], session) ->
 
     for (land_id, _), entries in by_land_season.items():
         rows = [entry[0] for entry in entries]
-        season_text = _season_text(next((s for _, s in entries if s), ""))
+        season_text = next((s for _, s in entries if s), "")
 
         by_crop: dict[str, list[dict]] = {}
         for row in rows:
@@ -508,9 +486,9 @@ async def validate_clustered_area_sown_per_land(records: list[dict], session) ->
                 lead = "Total area sown, cluster" if len(crop_rows) > 1 else "Area sown, cluster"
                 season_part = f" ({season_text})" if season_text else ""
                 validation_error(
-                    f"{lead} ({area_text(crop_sown)} hectares) for {_crop_name(raw_crop)}{season_part} "
+                    f"{lead} ({float(crop_sown):g} hectares) for {raw_crop}{season_part} "
                     f"on Land ID (cluster) '{land_id}' cannot be more than the Actual crop area "
-                    f"({area_text(cultivated)} hectares) in Cultivation."
+                    f"({float(cultivated):g} hectares) in Cultivation."
                 )
 
         if len(rows) < 2:
@@ -531,7 +509,7 @@ async def validate_clustered_area_sown_per_land(records: list[dict], session) ->
                         total, where = found[0], f" in {SECTION_NAMES[found[1]]}"
                     break
         if total is not None and sown > Decimal(str(total)) + Decimal("1e-6"):
-            crops = sorted({_crop_name(r.get("commodity")) for r in rows
+            crops = sorted({str(r.get("commodity")) for r in rows
                             if r.get("commodity") and str(r.get("commodity")).strip()})
             if len(crops) == 1 and season_text:
                 scope = f" for {crops[0]} ({season_text})"
@@ -542,9 +520,9 @@ async def validate_clustered_area_sown_per_land(records: list[dict], session) ->
             else:
                 scope = ""
             validation_error(
-                f"Total area sown, cluster ({area_text(sown)} hectares){scope} "
+                f"Total area sown, cluster ({float(sown):g} hectares){scope} "
                 f"on Land ID (cluster) '{land_id}' cannot be more than "
-                f"Total cultivated area ({area_text(total)} hectares){where}."
+                f"Total cultivated area ({float(total):g} hectares){where}."
             )
 
 
@@ -768,13 +746,13 @@ async def validate_sowing_against_cultivation(session, section_payload: list[dic
                 if sow_date and cult_date and sow_date < cult_date:
                     validation_error(
                         f"Sowing Date ({ethiopian_date_text(sow_date)}) cannot be earlier than "
-                        f"Cultivation Date ({ethiopian_date_text(cult_date)}) for Land ID '{land_id}' and Crop '{_crop_name(commodity)}'."
+                        f"Cultivation Date ({ethiopian_date_text(cult_date)}) for Land ID '{land_id}' and Crop '{commodity}'."
                     )
             elif cluster_date:
                 if sow_date and sow_date < cluster_date:
                     validation_error(
                         f"Sowing Date ({ethiopian_date_text(sow_date)}) cannot be earlier than "
-                        f"Cultivation Cluster Date ({ethiopian_date_text(cluster_date)}) for Land ID '{land_id}' and Crop '{_crop_name(commodity)}'."
+                        f"Cultivation Cluster Date ({ethiopian_date_text(cluster_date)}) for Land ID '{land_id}' and Crop '{commodity}'."
                     )
             else:
                 # No matching Cultivation: the matching Planning row's Planned date, if any.
@@ -785,7 +763,7 @@ async def validate_sowing_against_cultivation(session, section_payload: list[dic
                         if sow_date and plan_date and sow_date < plan_date:
                             validation_error(
                                 f"Sowing Date ({ethiopian_date_text(sow_date)}) cannot be earlier than "
-                                f"Planned Date ({ethiopian_date_text(plan_date)}) in Planning for Land ID '{land_id}' and Crop '{_crop_name(commodity)}'."
+                                f"Planned Date ({ethiopian_date_text(plan_date)}) in Planning for Land ID '{land_id}' and Crop '{commodity}'."
                             )
                         break
 
@@ -915,8 +893,8 @@ async def validate_harvest_against_sowing(session, section_payload: list[dict], 
                         continue
                     if not any(commodity_matches(commodity, c) for c in crops):
                         validation_error(
-                            f"Crop '{_crop_name(commodity)}' is not recorded for Land ID '{land_id}' in {stage}. "
-                            f"Harvest a crop recorded for this land ({', '.join(sorted({_crop_name(c) for c in crops}))}), or check the Land ID."
+                            f"Crop '{commodity}' is not recorded for Land ID '{land_id}' in {stage}. "
+                            f"Harvest a crop recorded for this land ({', '.join(sorted(set(crops)))}), or check the Land ID."
                         )
                     break
 
@@ -932,7 +910,7 @@ async def validate_harvest_against_sowing(session, section_payload: list[dict], 
                     validation_error(
                         f"Harvest Date ({ethiopian_date_text(harvest_date)}) must be after "
                         f"Sowing Date ({ethiopian_date_text(sow_date)}) for Land ID '{land_id}'"
-                        + (f" and Crop '{_crop_name(commodity)}'." if commodity else ".")
+                        + (f" and Crop '{commodity}'." if commodity else ".")
                     )
             else:
                 # No matching Sowing: the first of Cultivation, then Planning, that matches.
@@ -945,6 +923,6 @@ async def validate_harvest_against_sowing(session, section_payload: list[dict], 
                     if harvest_date and earlier_date and harvest_date <= earlier_date:
                         validation_error(
                             f"Harvest Date ({ethiopian_date_text(harvest_date)}) must be after "
-                            f"{stage} ({ethiopian_date_text(earlier_date)}) for Land ID '{land_id}' and Crop '{_crop_name(commodity)}'."
+                            f"{stage} ({ethiopian_date_text(earlier_date)}) for Land ID '{land_id}' and Crop '{commodity}'."
                         )
                     break

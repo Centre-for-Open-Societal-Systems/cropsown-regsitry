@@ -24,8 +24,6 @@ class Initializer(BaseInitializer):
         install_history_change_request_source()
         from .history_without_change_request import install as install_history_without_change_request
         install_history_without_change_request()
-        from .register_domain.services.attribute_messages import install_attribute_messages
-        install_attribute_messages()
         from .register_domain.services.crop_intake_service import install as install_crop_intake
         install_crop_intake()
         from .pipeline_change_request import install_farmer_ingest, protect_approval_facts

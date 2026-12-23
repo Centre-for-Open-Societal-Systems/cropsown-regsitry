@@ -169,7 +169,7 @@ def test_odk_rows_with_a_changed_land_id_are_refused(service, rows, earlier, wha
     assert f"{what} for Land ID" in refused(service, rows(land="1111"), Session(**earlier))
 
 
-def not_cultivated(crop="Teff", recorded="Faba bean", label="Land ID"):
+def not_cultivated(crop="teff", recorded="faba_bean", label="Land ID"):
     return (f"Crop '{crop}' in Sowing is not recorded for {label} '9657' in Cultivation. Sow a crop "
             f"Cultivation recorded for this land ({recorded}), or check the Land ID.")
 
@@ -239,4 +239,4 @@ def test_a_clustered_sowing_is_held_to_the_crops_of_its_cultivation_cluster():
                                              "primary_commodity": "faba_bean", "secondary_commodity": "maize"}])
     save(SOWING, [{**row, "commodity": "maize"}], cluster)
     assert refused(SOWING, [{**row, "commodity": "teff"}], cluster) == not_cultivated(
-        recorded="Faba bean, Maize", label="Land ID (cluster)")
+        recorded="faba_bean, maize", label="Land ID (cluster)")

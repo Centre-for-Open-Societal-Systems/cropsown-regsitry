@@ -19,7 +19,6 @@ from openg2p_registry_cropsown_extension.register_domain.services.g2p_register_d
 from openg2p_registry_cropsown_extension.register_domain.services.g2p_register_domain_service_sowing import (  # noqa: E402
     G2PRegisterDomainServiceSowing,
 )
-from openg2p_registry_cropsown_extension.register_domain.services.harvest_metrics import matching_row  # noqa: E402
 
 MASTER = (["rec-1"], "fan", "2026", "SEASON_MEHER")
 
@@ -79,7 +78,7 @@ def test_sowing_accepts_the_cultivated_crop_in_either_form(sown, cultivated):
 
 def test_sowing_still_refuses_a_crop_cultivation_did_not_record():
     session = Session({"g2p_intake_form_cultivations": [("teff", "SEASON_MEHER")]})
-    assert "Crop 'Maize' in Sowing is not recorded" in refusal(
+    assert "Crop 'CROP_MAIZE' in Sowing is not recorded" in refusal(
         checks.validate_sown_crop_cultivated, record("CROP_MAIZE"), session)
 
 
@@ -130,7 +129,7 @@ def test_clustered_rows_of_one_crop_in_both_forms_are_added_up(first, second):
         checks.validate_clustered_area_sown_per_land, rows, session)
 
 
-# The domain services' own earlier-record lookups, and the Harvest performance figures.
+# The domain services' own earlier-record lookups.
 
 
 class Registry(Session):
@@ -189,8 +188,3 @@ def test_the_service_lookups_skip_another_crop(prefix, extra):
            harvest_date="2026-06-15", **extra)
 
 
-@pytest.mark.parametrize("harvested, earlier", BOTH_WAYS)
-def test_harvest_figures_use_the_row_of_the_same_crop_in_either_form(harvested, earlier):
-    rows = [{"land_id": "L1", "commodity": "CROP_MAIZE"}, {"land_id": "L1", "commodity": earlier}]
-    assert matching_row(rows, {"land_id": "L1", "commodity": harvested}) is rows[1]
-    assert matching_row(rows[:1], {"land_id": "L1", "commodity": harvested}) is None

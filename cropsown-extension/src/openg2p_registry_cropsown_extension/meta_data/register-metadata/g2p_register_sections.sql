@@ -134,14 +134,6 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         },
         {
          "widget": "text",
-         "column-key": "cluster_id",
-         "widget-type": "input",
-         "widget-label": "Cluster ID",
-         "widget-readonly": true,
-         "widget-data-path": "cluster_id"
-        },
-        {
-         "widget": "text",
          "column-key": "cluster_name",
          "widget-type": "input",
          "widget-label": "Farmer production cluster name",
@@ -909,14 +901,6 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "patternMessage": "validation_land_id",
           "maxLength": 50
          }
-        },
-        {
-         "widget": "text",
-         "column-key": "cluster_id",
-         "widget-type": "input",
-         "widget-label": "Cluster ID",
-         "widget-readonly": true,
-         "widget-data-path": "cluster_id"
         },
         {
          "widget": "text",
@@ -2701,61 +2685,6 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}}
         },
         {
-         "widget": "number",
-         "column-key": "yield_kg_ha",
-         "widget-type": "input",
-         "column-group": "Production result",
-         "widget-label": "Yield (kg per hectare)",
-         "widget-readonly": true,
-         "widget-data-path": "yield_kg_ha",
-         "widget-data-format": {"textAlign": "left", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
-         "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}}
-        },
-        {
-         "widget": "number",
-         "column-key": "yield_performance_pct",
-         "widget-type": "input",
-         "column-group": "Production result",
-         "widget-label": "Yield performance (%)",
-         "widget-readonly": true,
-         "widget-data-path": "yield_performance_pct",
-         "widget-data-format": {"textAlign": "left", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
-         "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}}
-        },
-        {
-         "widget": "number",
-         "column-key": "fertilizer_efficiency",
-         "widget-type": "input",
-         "column-group": "Production result",
-         "widget-label": "Fertilizer Efficiency",
-         "widget-readonly": true,
-         "widget-data-path": "fertilizer_efficiency",
-         "widget-data-format": {"textAlign": "left", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
-         "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}}
-        },
-        {
-         "widget": "number",
-         "column-key": "land_utilization_rate",
-         "widget-type": "input",
-         "column-group": "Production result",
-         "widget-label": "Land utilization rate",
-         "widget-readonly": true,
-         "widget-data-path": "land_utilization_rate",
-         "widget-data-format": {"textAlign": "left", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
-         "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}}
-        },
-        {
-         "widget": "number",
-         "column-key": "seed_productivity",
-         "widget-type": "input",
-         "column-group": "Production result",
-         "widget-label": "Seed Productivity",
-         "widget-readonly": true,
-         "widget-data-path": "seed_productivity",
-         "widget-data-format": {"textAlign": "left", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
-         "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}}
-        },
-        {
          "widget": "text",
          "column-key": "da_name",
          "widget-type": "input",
@@ -4416,16 +4345,6 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "cluster_longitude",
          "widget-data-options": {"action": "show", "condition": {"field": "is_cluster_land_recorded", "value": false, "operator": "equals"}}
-        },
-        {
-         "widget": "text",
-         "column-key": "cluster_id",
-         "widget-type": "input",
-         "column-group": "Cluster details",
-         "widget-label": "Cluster ID",
-         "widget-readonly": true,
-         "widget-data-path": "cluster_id",
-         "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "CLUSTERED", "operator": "contains"}}
         },
         {
          "widget": "text",

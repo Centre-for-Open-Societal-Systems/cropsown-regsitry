@@ -86,7 +86,7 @@ def refused(rows, session=None):
 def test_two_clustered_rows_over_the_limit_are_refused():
     message = refused([clustered("FPC 1", 20, 30), clustered("FPC 2", 15, 30)])
     assert message == (
-        "Total area sown, cluster (35 hectares) for Meher on Land ID (cluster) 'C1' "
+        "Total area sown, cluster (35 hectares) for SEASON_MEHER on Land ID (cluster) 'C1' "
         "cannot be more than Total cultivated area (30 hectares)."
     )
 
@@ -117,7 +117,7 @@ def test_different_typed_totals_use_the_largest_when_no_cultivation_crop_exists(
     # Typed totals 25 and 30 -> largest is 30.
     sow([clustered("FPC 1", 20, 25), clustered("FPC 2", 10, 30)])
     assert refused([clustered("FPC 1", 20, 25), clustered("FPC 2", 15, 30)]) == (
-        "Total area sown, cluster (35 hectares) for Meher on Land ID (cluster) 'C1' "
+        "Total area sown, cluster (35 hectares) for SEASON_MEHER on Land ID (cluster) 'C1' "
         "cannot be more than Total cultivated area (30 hectares)."
     )
 
@@ -129,12 +129,12 @@ def test_cultivation_actual_crop_area_bounds_clustered_rows_carrying_a_crop():
         clustered("FPC 1", 15, 30, commodity="CROP_TEFF"),
         clustered("FPC 2", 15, 30, commodity="CROP_TEFF"),
     ], session) == (
-        "Total area sown, cluster (30 hectares) for Teff (Meher) on Land ID (cluster) 'C1' "
+        "Total area sown, cluster (30 hectares) for CROP_TEFF (SEASON_MEHER) on Land ID (cluster) 'C1' "
         "cannot be more than the Actual crop area (25 hectares) in Cultivation."
     )
     # Single clustered row carrying a crop is also checked against Cultivation's Actual crop area.
     assert refused([clustered("FPC 1", 28, 30, commodity="CROP_TEFF")], session) == (
-        "Area sown, cluster (28 hectares) for Teff (Meher) on Land ID (cluster) 'C1' "
+        "Area sown, cluster (28 hectares) for CROP_TEFF (SEASON_MEHER) on Land ID (cluster) 'C1' "
         "cannot be more than the Actual crop area (25 hectares) in Cultivation."
     )
     # Total cultivated area still limits rows when Cultivation's Actual crop area is larger.
@@ -160,7 +160,7 @@ def test_recorded_cluster_land_total_applies_when_rows_leave_total_blank():
         with pytest.raises(G2PRegistryException) as error:
             asyncio.run(checks.validate_area_sown_per_land(rows, session))
     assert error.value.message == (
-        "Total area sown, cluster (35 hectares) for Meher on Land ID (cluster) 'C1' "
+        "Total area sown, cluster (35 hectares) for SEASON_MEHER on Land ID (cluster) 'C1' "
         "cannot be more than Total cultivated area (30 hectares) in Cultivation cluster."
     )
 
