@@ -64,8 +64,10 @@ def test_file_import_stores_the_list_codes(form, given, stored):
     ('independent', ['INDEPENDENT']),
 ])
 def test_odk_stores_the_list_codes(answer, stored):
-    row = {'cluster_status_ids': answer, 'independant_details': {
-        'area_sown': 1, 'sowing_date_gc': '2026-07-01', 'independent_harvest_date': '2026-11-01', 'independent_qty_harvested': 8}}
+    row = {'cluster_status_ids': answer, 'commodity': 'maize',
+           'independant_details': {'land_info_id': 'L1', 'area_sown': 1, 'sowing_date_gc': '2026-07-01',
+                                   'independent_harvest_date': '2026-11-01', 'independent_qty_harvested': 8},
+           'clustered_details': {'cluster_land_info_id': 'C1'}}
     sowing = odk(sowing_details=[row])['cs_sowing_details'][0]
     harvest = odk(harvesting=[row])['cs_harvest_details'][0]
     assert sowing['cluster_status'] == stored

@@ -2,20 +2,17 @@
 
 A submission the registry refuses creates no intake and its sender is not told, so each form
 must ask for it on the phone. These tests read the required fields from the section metadata,
-and pass a submission holding only the required answers through the ODK transform and the
-registry's field checks."""
-import importlib
+and pass a submission holding only the required answers through the ODK transform and its checks."""
 import importlib.util
 import itertools
 import json
 import re
-import sys
-import types
 from pathlib import Path
 
 import openpyxl
 import pytest
 from jinja2 import Environment
+from jinja2.exceptions import UndefinedError
 
 REPO = Path(__file__).resolve().parents[1]
 EXTENSION = REPO / "cropsown-extension/src/openg2p_registry_cropsown_extension"
@@ -95,28 +92,25 @@ def sql_rows(name):
     return rows
 
 
-@pytest.fixture
-def registry(monkeypatch):
-    """The registry's own required-field and field-format modules, without the platform."""
-    packages = {"cropsown_under_test": EXTENSION,
-                "cropsown_under_test.register_domain": EXTENSION / "register_domain",
-                "cropsown_under_test.register_domain.services": EXTENSION / "register_domain/services"}
-    for name, path in packages.items():
-        package = types.ModuleType(name)
-        package.__path__ = [str(path)]
-        monkeypatch.setitem(sys.modules, name, package)
-    errors = types.ModuleType("openg2p_registry_core.errors")
-    errors.G2PRegistryErrorCodes = errors.G2PRegistryException = Exception
-    monkeypatch.setitem(sys.modules, "openg2p_registry_core", types.ModuleType("openg2p_registry_core"))
-    monkeypatch.setitem(sys.modules, "openg2p_registry_core.errors", errors)
-    interfaces = types.ModuleType("openg2p_registry_core.interfaces")  # field_rules takes the ID rules beside the enricher
-    interfaces.G2PPayloadEnricherInterface = object
-    monkeypatch.setitem(sys.modules, "openg2p_registry_core.interfaces", interfaces)
-    required = importlib.import_module("cropsown_under_test.required_fields")
-    fields = importlib.import_module("cropsown_under_test.register_domain.services.field_rules")
-    yield required, fields
-    for name in [n for n in sys.modules if n.startswith("cropsown_under_test.")]:
-        del sys.modules[name]
+def nodes(tree):
+    """Every object of a UI schema."""
+    if isinstance(tree, dict):
+        yield tree
+    for child in tree.values() if isinstance(tree, dict) else tree if isinstance(tree, list) else ():
+        yield from nodes(child)
+
+
+def widgets_of(schema, is_list):
+    """The input widgets of a section: the columns of its table, or its fields."""
+    if is_list:
+        return next(n["widget-data-columns"] for n in nodes(schema) if "widget-data-columns" in n)
+    return [n for n in nodes(schema) if "widget" in n and "widget-id" in n]
+
+
+def field_of(widget):
+    path = widget.get("widget-data-path")
+    path = path.get("value") if isinstance(path, dict) else path
+    return widget.get("column-key") or (path.split(".")[-1] if path else None)
 
 
 def intake_sections(form_id):
@@ -130,21 +124,17 @@ def intake_sections(form_id):
 
 
 @pytest.mark.parametrize("form_id", builder.FORM_IDS)
-def test_every_required_registry_field_is_a_required_question(registry, form_id):
-    required, _ = registry
+def test_every_required_registry_field_is_a_required_question(form_id):
     questions = {**COMMON, **QUESTIONS[form_id]}
     rows = survey(form_id)
     wanted, either_or = [], set()
     for mnemonic, is_list, schema in intake_sections(form_id):
-        table = required.table_of(schema) if is_list else None
-        widgets = table["widget-data-columns"] if table else list(required.widgets_of(schema))
-        for widget in widgets:
-            conditional = any(r["action"] == "require" for r in required._rules(widget.get("widget-data-options")))
-            if (widget.get("widget") not in required.SKIPPED and not widget.get("widget-readonly")
-                    and (widget.get("widget-required") is True or conditional)):
-                wanted.append((mnemonic, required.field_of(widget)))
+        for widget in widgets_of(schema, is_list):
+            conditional = "'require'" in str(widget.get("widget-data-options"))
+            if not widget.get("widget-readonly") and (widget.get("widget-required") is True or conditional):
+                wanted.append((mnemonic, field_of(widget)))
                 if widget.get("widget-required") is not True:
-                    either_or.add((mnemonic, required.field_of(widget)))
+                    either_or.add((mnemonic, field_of(widget)))
     assert wanted, form_id
     for key in wanted:
         assert key in questions, f"{form_id}: no ODK question recorded for the required registry field {key}"
@@ -203,39 +193,37 @@ def submission(form_id, without=(), answers=None):
     return root
 
 
-def refusals(registry, form_id, without=(), answers=None):
-    """What the registry's required-field and format checks say of the transformed submission."""
-    required, fields = registry
+def transform(expanded, tail=""):
     template = (EXTENSION / "templates/odk_to_crop_intake.j2").read_text(encoding="utf-8")
-    record = json.loads(Environment().from_string(template).render(expanded=submission(form_id, without, answers)))
-    problems = []
-    for mnemonic, is_list, schema in intake_sections(form_id):
-        data = record.get(mnemonic) or []
-        rows = [dict(r) for r in (data if isinstance(data, list) else [data])]
-        problems += [f"{mnemonic}: {issue.field} {issue.key}" for issue in fields.clean_records(rows)]
-        for row in rows:
-            row["cluster_status"] = row.get("cluster_status") or []
-        problems += required.section_problems(schema, is_list, rows, rows[0] if rows and not is_list else {})
-    return problems
+    return Environment().from_string(template + tail).render(expanded=expanded)
+
+
+def refusals(form_id, without=(), answers=None):
+    """What the transform's required-field and format checks say of the submission."""
+    try:
+        json.loads(transform(submission(form_id, without, answers)))
+    except UndefinedError as error:
+        return [str(error)]
+    return []
 
 
 @pytest.mark.parametrize("form_id", builder.FORM_IDS)
-def test_the_required_answers_alone_are_accepted(registry, form_id):
-    assert refusals(registry, form_id) == []
+def test_the_required_answers_alone_are_accepted(form_id):
+    assert refusals(form_id) == []
 
 
 @pytest.mark.parametrize("form_id", ("crop_sown_registry_plan", "crop_sown_registry_prep"))
 @pytest.mark.parametrize("question, field", [("start_gc", "start_month"), ("end_gc", "end_month"),
                                              ("cluster_start_gc", "start_month"), ("cluster_end_gc", "end_day")])
-def test_a_blank_planting_date_is_not_stored_as_month_zero(registry, form_id, question, field):
+def test_a_blank_planting_date_is_not_stored_as_month_zero(form_id, question, field):
     # The registry does not require a planting date: an older form's blank one is kept blank.
-    assert refusals(registry, form_id, without={question}) == []
+    assert refusals(form_id, without={question}) == []
 
 
-def test_a_blank_independent_area_sown_is_not_taken_from_the_cluster(registry):
+def test_a_blank_independent_area_sown_is_not_taken_from_the_cluster():
     # The Sowing form asks a Clustered and Independent row for both areas and requires the Independent one.
-    problems = refusals(registry, "crop_sown_registry_sown", without={"area_sown"}, answers={"cluster_area_sown": 5.0})
-    assert problems == ["Sowing Details, row 1: fill in Area sown (hectares)"]
+    problems = refusals("crop_sown_registry_sown", without={"area_sown"}, answers={"cluster_area_sown": 5.0})
+    assert problems == ["Area sown (hectares) is required in Sowing"]
 
 
 def phone_accepts_name(name):
@@ -246,9 +234,14 @@ def phone_accepts_name(name):
 
 @pytest.mark.parametrize("name", ["Abebe Kebede", "አበበ", "Haile-Mariam", "Re'esa", "Re\u2019esa", "'Abebe",
                                   "Abebe K.", "A1", "-", "'", "\u2019", "\u2018Abebe", "፡", "x" * 101])
-def test_the_phone_takes_a_person_name_as_the_registry_does(registry, name):
-    _, fields = registry
-    assert phone_accepts_name(name) == (fields.name_issue(name, "da_name") is None)
+def test_the_phone_takes_a_person_name_as_the_transform_does(name):
+    try:
+        transform({**submission("crop_sown_registry_plan"), "planning": []},
+                  "{{ check_value('da_name', " + json.dumps(name) + ") }}")
+        accepted = True
+    except UndefinedError:
+        accepted = False
+    assert phone_accepts_name(name) == accepted
 
 
 def phone_accepts(rule, value, answers):
@@ -269,19 +262,12 @@ SEASONS = ("SEASON_MEHER", "SEASON_IRRIGATION")
 
 
 @pytest.mark.parametrize("form_id, season_question, water_question, section", WATER_ROWS)
-def test_the_phone_takes_a_water_source_as_the_registry_does(registry, form_id, season_question,
-                                                             water_question, section):
-    checks = importlib.import_module("cropsown_under_test.register_domain.services.domain_validation_utils")
+def test_the_phone_takes_a_water_source_as_the_transform_does(form_id, season_question, water_question, section):
     rows = {row["name"]: row for row in survey(form_id) if row["name"]}
     # a season the form lets a submission leave blank is taken from the Production Season
     row_seasons = SEASONS if rows[season_question]["required"] == "yes" else (*SEASONS, "")
-    template = (EXTENSION / "templates/odk_to_crop_intake.j2").read_text(encoding="utf-8")
     for production_season, row_season, water in itertools.product(SEASONS, row_seasons, ("rainfall", "river")):
-        answers = {"production_season": production_season, season_question: row_season, water_question: water}
-        record = json.loads(Environment().from_string(template).render(expanded=submission(form_id, answers=answers)))
-        try:
-            checks.validate_water_source_for_season(record[section][0], production_season)
-            accepted = True
-        except Exception:
-            accepted = False
+        answers = {"production_season": production_season, "water_resource_id": "river", "cluster_water_resource_id": "river",
+                   season_question: row_season, water_question: water}
+        accepted = not refusals(form_id, answers=answers)
         assert phone_accepts(rows[water_question]["constraint"], water, answers) == accepted, answers

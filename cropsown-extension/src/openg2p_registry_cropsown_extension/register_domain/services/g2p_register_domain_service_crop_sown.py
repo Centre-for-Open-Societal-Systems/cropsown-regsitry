@@ -132,8 +132,6 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
         return True
 
     async def validate_domain_attributes(self, records: list[dict], session=None, **kwargs):
-        from .field_rules import validate_record_fields
-        await validate_record_fields(records)
         section_id = kwargs.get("section_id")
         for record in records:
             sec_id = section_id or record.get("section_id") or record.get("_section_id")
@@ -192,11 +190,6 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
             )
             if not is_farmer_identity:
                 continue
-
-            from .domain_validation_utils import validate_alphabetical_name
-            farmer_name = get_row_field(record, "farmer_name")
-            if farmer_name:
-                validate_alphabetical_name(farmer_name, "Farmer name")
 
             is_common_intake = (sec_id == "cropsown_common_intake_record_section_01")
 

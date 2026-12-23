@@ -191,7 +191,7 @@ def test_committed_workbooks(form_id):
                for r in land_ids), form_id
     for r in survey:
         if r["name"] in builder.NO_DATE_LIMIT.get(form_id, set()):
-            assert not r.get("constraint") and not r.get("constraint_message"), (form_id, r["name"])
+            assert (r["constraint"], r["constraint_message"]) == builder.EARLIEST_DATE, (form_id, r["name"])
     required = builder.REQUIRED[form_id]
     assert {r["name"] for r in survey if r["name"] in required} == set(required), form_id
     for r in survey:
@@ -268,7 +268,7 @@ def test_pest_dates_and_land_ids_read_as_on_the_web_form(pack, tmp_path):
     assert infestation_land[0]["constraint"] == builder.LAND_ID_CONSTRAINT
     # Date of observation may be a future date, as on the server
     observation = [r for r in sown if r["name"] == "observation_date"]
-    assert len(observation) == 1 and not observation[0].get("constraint") and not observation[0].get("constraint_message")
+    assert len(observation) == 1 and (observation[0]["constraint"], observation[0]["constraint_message"]) == builder.EARLIEST_DATE
 
 
 def test_planning_and_cultivation_ask_the_land_and_crop_locations_as_on_the_web_form(pack, tmp_path):
@@ -347,7 +347,7 @@ def check_damage_question(path):
     [question] = [r for r in sheet(openpyxl.load_workbook(path), "survey") if r["name"] == "estimated_damage"]
     # text, as first published: ODK Central refuses a version that changes the type of a field
     assert (question["type"], question["appearance"]) == ("text", "numbers")
-    # the registry stores a percentage: field_rules.PERCENTAGE_FIELDS
+    # the registry stores a percentage
     pattern = re.fullmatch(r"regex\(\., '(\^.*\$)'\)", question["constraint"]).group(1)
     for typed in ("0", "7", "20", "99", "99.99", "12.5", "0.5", "100", "100.0"):
         assert re.search(pattern, typed), typed

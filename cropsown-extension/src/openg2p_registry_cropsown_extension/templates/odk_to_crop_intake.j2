@@ -173,6 +173,137 @@
 {% set farmer_id_val = farmer_id.get('farmer_id') or farmer_plot.get('farmer_id') or '' %}
 {#- A Farmer ID that is given must be FR- plus 10 digits; a submission without one is left to the later steps, as before. Fails the row with the message exactly as written, in the plain and in the chainable environment alike. -#}
 {% macro refuse(message) %}{{ unset.__class__(message)() }}{% endmacro %}
+{#- checks:begin
+    Field checks for data that does not come through the web form (ODK, file import, partner).
+    The platform renders each template alone (no include or import), so this block is copied
+    into every template that uses it. Edit it here, then copy it over; a test compares them.
+    check_row(row, where, required) refuses the first wrong value, naming the field.
+    check_land_totals(rows, field) refuses rows of one Land ID that add up to more than the land. -#}
+{% macro stop(message) %}{{ unset.__class__(message)() }}{% endmacro %}
+{% set labels = {
+  'farmer_id': 'Farmer ID', 'fayda_fan_id': 'Fayda Alias Number (FAN)', 'crop_year': 'Crop year',
+  'production_season': 'Production season', 'season': 'Season', 'cluster_season': 'Season (cluster)',
+  'land_id': 'Land ID', 'cluster_land_id': 'Land ID (cluster)', 'commodity': 'Crop', 'area_sown': 'Area sown (hectares)',
+  'sowing_date': 'Sowing date', 'harvest_date': 'Harvest date', 'qty_harvested': 'Quantity harvested',
+  'da_name': 'Development agent name', 'supervisor_name': 'Supervisor name',
+  'da_mobile_number': 'Development agent mobile number', 'supervisor_mobile_number': 'Supervisor mobile number',
+  'local_name': 'Local name', 'scientific_name': 'Scientific name', 'start_gc': 'Start date', 'end_gc': 'End date',
+  'actual_cultivation_date': 'Actual cultivation date', 'cluster_harvest_date': 'Cluster harvest date',
+  'land_area': 'Total land area', 'planned_area': 'Planned crop area', 'actual_crop_area': 'Actual crop area',
+  'cluster_area_hectare': 'Total cultivated area', 'cluster_area_sown': 'Area sown, cluster',
+  'area_harvested': 'Area harvested', 'collected_land': 'Collected land', 'cluster_plan': 'Planned area (cluster)',
+  'collected_by_combiner': 'Area collected by combine harvester', 'post_harvest_loss_pct': 'Post-harvest loss (%)',
+  'cluster_post_harvest_loss_pct': 'Post-harvest loss, cluster (%)', 'estimated_damage_pct': 'Estimated crop damage',
+  'qty_stored': 'Quantity stored', 'qty_sold': 'Quantity sold'
+} %}
+{% set date_fields = ['start_gc', 'end_gc', 'planned_date', 'actual_cultivation_date', 'sowing_date', 'harvest_date', 'cluster_harvest_date', 'establishing_date', 'observation_date'] %}
+{% set number_limits = {
+  'land_area': [0, none], 'planned_area': [0, none], 'expected_yield': [0, none], 'planned_seed_qty': [0, none],
+  'planned_fertilizer_qty': [0, none], 'growth_duration_days': [0, none], 'planned_labor': [0, none],
+  'actual_crop_area': [0, none], 'actual_yield': [0, none], 'actual_seed_qty': [0, none], 'actual_fertilizer_qty': [0, none],
+  'actual_growth_duration_days': [0, none], 'cluster_area_timad': [0, none], 'cluster_area_hectare': [0, none],
+  'cluster_plan': [0, none], 'collected_land': [0, none], 'collected_quintal': [0, none], 'collected_by_combiner': [0, none],
+  'number_of_smallholders': [0, none], 'area_sown': [0, none], 'fertilizer_qty': [0, none], 'cluster_area_sown': [0, none],
+  'area_harvested': [0, none], 'qty_harvested': [0, none], 'qty_stored': [0, none], 'qty_sold': [0, none],
+  'cluster_area_harvested': [0, none], 'cluster_qty_harvested': [0, none], 'cluster_qty_stored': [0, none],
+  'cluster_qty_sold': [0, none], 'area_under_production': [0, none], 'yield_per_ha': [0, none], 'estimated_damage_pct': [0, 100], 'post_harvest_loss_pct': [0, 100], 'cluster_post_harvest_loss_pct': [0, 100],
+  'latitude': [-90, 90], 'crop_latitude': [-90, 90], 'cluster_latitude': [-90, 90],
+  'longitude': [-180, 180], 'crop_longitude': [-180, 180], 'cluster_longitude': [-180, 180],
+  'start_month': [1, 12], 'end_month': [1, 12], 'start_day': [1, 31], 'end_day': [1, 31]
+} %}
+{% set not_above = [
+  ['planned_area', 'land_area', 'is_land_recorded'], ['actual_crop_area', 'land_area', 'is_land_recorded'],
+  ['area_sown', 'land_area', 'is_land_recorded'], ['area_harvested', 'land_area', 'is_land_recorded'],
+  ['cluster_area_sown', 'cluster_area_hectare', none], ['collected_land', 'cluster_area_hectare', none],
+  ['cluster_plan', 'cluster_area_hectare', none], ['collected_by_combiner', 'cluster_plan', none]
+] %}
+{% set summed_within = [['qty_stored', 'qty_sold', 'qty_harvested', ''], ['cluster_qty_stored', 'cluster_qty_sold', 'cluster_qty_harvested', ' (cluster)']] %}
+{% macro text_of(value) %}{{ '' if value is none or value is undefined else value | string | trim }}{% endmacro %}
+{% macro name_of(field) %}{{ labels.get(field) or field.replace('_', ' ') | capitalize }}{% endmacro %}
+{#- 'yes' for a plain decimal number such as 12, -3 or 0.5; nothing for anything else. -#}
+{% macro is_number(text) %}{% set body = text[1:] if text[:1] == '-' else text %}{% if body.isascii() and body.replace('.', '', 1).isdigit() and body[:1] != '.' and body[-1:] != '.' %}yes{% endif %}{% endmacro %}
+{% macro check_date(field, text) %}
+{%- set p = text[:10].split('-') -%}
+{%- set ok = false -%}
+{%- if p | length == 3 and p[0] | length == 4 and p[1] | length == 2 and p[2] | length == 2 and (p | join('')).isascii() and (p | join('')).isdigit() -%}
+{%- set y = p[0] | int -%}{%- set m = p[1] | int -%}{%- set d = p[2] | int -%}
+{%- if 1 <= m <= 12 -%}
+{%- set leap = y % 4 == 0 and (y % 100 != 0 or y % 400 == 0) -%}
+{%- set ok = 1 <= d <= [31, 29 if leap else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1] -%}
+{%- endif -%}
+{%- endif -%}
+{%- if not ok -%}{{ stop(name_of(field) ~ ': enter a real date as year-month-day, for example 2018-12-25') }}{%- endif -%}
+{%- if p[0] | int < 1900 -%}{{ stop(name_of(field) ~ ': the date is too early. Enter a date in 1900 or later') }}{%- endif -%}
+{%- endmacro %}
+{% macro check_value(field, value) %}
+{%- set raw = '' if value is none or value is undefined or value is boolean else value | string -%}
+{%- set text = raw | trim -%}
+{%- if field in ['land_id', 'cluster_land_id'] -%}
+{%- if raw and not text -%}{{ stop(name_of(field) ~ ': enter the ID from the land certificate') }}{%- endif -%}
+{%- if raw | length > 50 -%}{{ stop(name_of(field) ~ ': enter at most 50 characters') }}{%- endif -%}
+{%- elif text -%}
+{%- if field in ['da_name', 'supervisor_name'] -%}
+{%- set letters = text.replace(' ', '').replace("'", '').replace('-', '').replace('’', '') -%}
+{%- if text | length > 100 or not letters.isalpha() -%}{{ stop(name_of(field) ~ ': use 1 to 100 letters, spaces, hyphens or apostrophes. Do not use digits or other symbols') }}{%- endif -%}
+{%- elif field in ['da_mobile_number', 'supervisor_mobile_number'] -%}
+{%- set rest = text[4:] if text[:4] == '+251' else (text[1:] if text[:1] == '0' else '') -%}
+{%- if not (rest | length == 9 and rest.isascii() and rest.isdigit() and rest[:1] in ['7', '9']) -%}{{ stop(name_of(field) ~ ': enter a valid Ethiopian mobile number (e.g. +251911234567 or 0911234567)') }}{%- endif -%}
+{%- elif field in ['local_name', 'scientific_name'] -%}
+{%- set rest = text.replace(' ', '').replace('.', '').replace('-', '').replace('_', '') -%}
+{%- if rest and not (rest.isascii() and rest.isalnum()) -%}{{ stop(name_of(field) ~ ' can contain only letters, numbers and spaces') }}{%- endif -%}
+{%- elif field in date_fields -%}
+{{- check_date(field, text) -}}
+{%- elif field in number_limits -%}
+{%- set low, high = number_limits[field] -%}
+{%- if field == 'estimated_damage_pct' and text[-1:] == '%' -%}{%- set text = text[:-1] | trim -%}{%- endif -%}
+{%- if not is_number(text) -%}{{ stop(name_of(field) ~ ': enter a number only, with no letters, spaces or other symbols') }}{%- endif -%}
+{%- set n = text | float -%}
+{%- if high is none and n < low -%}{{ stop(name_of(field) ~ ': enter a number that is 0 or greater. Negative values are not allowed') }}{%- endif -%}
+{%- if high is not none and not low <= n <= high -%}{{ stop(name_of(field) ~ ': enter a number between ' ~ low ~ ' and ' ~ high) }}{%- endif -%}
+{%- if field == 'planned_area' and n == 0 -%}{{ stop('Planned crop area must be greater than zero') }}{%- endif -%}
+{%- if field.endswith(('_month', '_day')) and '.' in text -%}{{ stop(name_of(field) ~ ': enter a whole number') }}{%- endif -%}
+{%- endif -%}
+{%- endif -%}
+{%- endmacro %}
+{% macro check_row(row, where='', required=[]) %}
+{%- for field in required -%}
+{%- if not text_of(row.get(field)) -%}{{ stop(name_of(field) ~ ' is required' ~ where) }}{%- endif -%}
+{%- endfor -%}
+{%- for field, value in row.items() -%}{{- check_value(field, value) -}}{%- endfor -%}
+{%- set start = text_of(row.get('start_gc'))[:10] -%}{%- set end = text_of(row.get('end_gc'))[:10] -%}
+{%- if start and end and end < start -%}{{ stop('End date cannot be earlier than Start date') }}{%- endif -%}
+{%- set set_up = text_of(row.get('establishing_date'))[:10] -%}
+{%- if set_up and ((start and set_up < start) or (end and set_up > end)) -%}{{ stop('Establishing date must be between Start date and End date') }}{%- endif -%}
+{%- if text_of(row.get('season')).replace('CROP_SEASON_', '') | upper == 'SEASON_IRRIGATION' and text_of(row.get('water_source')) | upper == 'RAINFALL' -%}
+{{- stop('Water source cannot be Rainfed when the Season is Irrigation (dry season). Choose the irrigation water source') -}}
+{%- endif -%}
+{%- for part, whole, unless in not_above -%}
+{%- set a = text_of(row.get(part)) -%}{%- set b = text_of(row.get(whole)) -%}
+{%- if not b and whole == 'cluster_area_hectare' and text_of(row.get('cluster_area_timad')) -%}{%- set b = text_of(row.get('cluster_area_timad') | float * 0.25) -%}{%- endif -%}
+{%- if a and b and not (unless and row.get(unless) is sameas true) and (b | float) > 0 and (a | float) > (b | float) + 0.000001 -%}
+{{- stop(name_of(part) ~ ' (' ~ a ~ ') cannot be more than ' ~ name_of(whole) ~ ' (' ~ b ~ ')') -}}
+{%- endif -%}
+{%- endfor -%}
+{%- for stored, sold, total, side in summed_within -%}
+{%- set t = text_of(row.get(total)) -%}
+{%- if t and (text_of(row.get(stored)) | float) + (text_of(row.get(sold)) | float) > (t | float) + 0.000001 -%}
+{{- stop('Quantity stored plus quantity sold' ~ side ~ ' must not be more than the quantity harvested' ~ side) -}}
+{%- endif -%}
+{%- endfor -%}
+{%- endmacro %}
+{% macro check_land_totals(rows, field) %}
+{%- for land, group in rows | selectattr('land_id') | groupby('land_id') -%}
+{%- set sum = namespace(used=0.0, land=0.0) -%}
+{%- for row in group -%}
+{%- set sum.used = sum.used + (text_of(row.get(field)) | float) -%}
+{%- if not sum.land -%}{%- set sum.land = text_of(row.get('land_area')) | float -%}{%- endif -%}
+{%- endfor -%}
+{%- if sum.land > 0 and sum.used > sum.land + 0.000001 -%}
+{{- stop('Total ' ~ name_of(field) | lower ~ ' across all records for Land ID ' ~ land ~ ' is more than Total land area (' ~ sum.land ~ ' hectares)') -}}
+{%- endif -%}
+{%- endfor -%}
+{%- endmacro %}
+{#- checks:end -#}
 {% set farmer_id_check = (farmer_id_val or '') | string | trim | upper %}
 {% if farmer_id_check and not (farmer_id_check.startswith('FR-') and farmer_id_check[3:].isdigit() and farmer_id_check.isascii() and farmer_id_check | length == 13) %}{{ refuse('Farmer ID must be FR- plus 10 digits') }}{% endif %}
 {% set fan_check = (fayda_id or '') | string | replace(' ', '') %}
@@ -258,6 +389,7 @@
   }],
   {#- The farmer's address comes from the Farmer Registry (Address section, not on
       the Planning form); the location stays on crop_farmer_lookup above. -#}
+  {% set plan_rows = [] %}
   "cs_planning_details": [
   {% for p in plan_list %}
     {% set cd = p.get('crop_details') if p.get('crop_details') else p %}
@@ -310,6 +442,16 @@
     {% set wmeth_val = p.get('method_id') or p.get('water_source_method') or '' %}
     {% set raw_wfreq = (p.get('frequency') or p.get('water_source_frequency') or '') | lower %}
     {% set wfreq_val = p.get('frequency') or p.get('water_source_frequency') or '' %}
+    {% set checked = {'land_id': p.get('land_info_id'), 'season': p_season, 'commodity': crop_val, 'land_area': p.get('land_area'),
+      'planned_area': cpi.get('crop_planned_area'), 'water_source': wsrc_val, 'start_gc': p.get('start_gc'), 'end_gc': p.get('end_gc'),
+      'start_month': p.get('start_month'), 'start_day': p.get('start_day'), 'end_month': p.get('end_month'), 'end_day': p.get('end_day'),
+      'planned_date': plan_dt, 'growth_duration_days': cpi.get('crop_growth_duration'), 'expected_yield': cpi.get('crop_expected'),
+      'planned_seed_qty': spi.get('seed_planned_qty'), 'planned_fertilizer_qty': spi.get('seed_planned_fertilizer_qty'),
+      'planned_labor': spi.get('planned_labor'), 'local_name': cd.get('local_name'), 'scientific_name': cd.get('scientific_name'),
+      'latitude': p_lat, 'longitude': p_lon, 'crop_latitude': gps_part(p.get('crop_gps'), 'lat'), 'crop_longitude': gps_part(p.get('crop_gps'), 'lon'),
+      'da_name': sp.get('surveyor_name'), 'da_mobile_number': sp.get('surveyor_mobile_number'), 'supervisor_name': sp.get('supervisor_name'), 'supervisor_mobile_number': sp.get('supervisor_mobile_number')} %}
+    {{ check_row(checked, ' in Crop planning', ['land_id', 'season', 'commodity']) }}
+    {% set _ = plan_rows.append(checked) %}
     {
       "is_plot_not_registered": {{ is_plot_unreg }},
       "land_id": {{ (p.get('land_info_id') or '') | trim | tojson }},
@@ -358,6 +500,7 @@
     }{% if not loop.last %},{% endif %}
   {% endfor %}
   ],
+  {{ check_land_totals(plan_rows, 'planned_area') }}
   "cs_cluster_details": [
   {% for c in ns_plan_clusters.items %}
     {% set c_gps = c.get('cluster_gps') or {} %}
@@ -385,6 +528,18 @@
     {% set c_lon = c_coords[0] if c_coords | length > 0 else '' %}
     {% set c_alt = c_coords[2] if c_coords | length > 2 else '' %}
     {% set c_gps_str = (c_lat ~ ', ' ~ c_lon) if (c_lat != '' and c_lon != '') else '' %}
+    {% set checked = {'land_id': c.get('land_info_id') or c.get('cluster_land_info_id'), 'season': c_season, 'water_source': c_wsrc,
+      'start_gc': c.get('cluster_start_gc'), 'end_gc': c.get('cluster_end_gc'), 'start_month': c.get('cluster_start_month'),
+      'start_day': c.get('cluster_start_day'), 'end_month': c.get('cluster_end_month'), 'end_day': c.get('cluster_end_day'),
+      'latitude': c_lat, 'longitude': c_lon, 'cluster_area_timad': c.get('cluster_area_timad'),
+      'cluster_area_hectare': hectares(c) | trim | replace('null', ''), 'cluster_plan': c.get('cluster_plan'),
+      'collected_land': c.get('cluster_collected_land_quintal') if c.get('cluster_collected_land_quintal') is not none else c.get('collected_land_quintal'), 'collected_quintal': c.get('cluster_collected_quintal'),
+      'collected_by_combiner': c.get('cluster_collected_by_combiner') if c.get('cluster_collected_by_combiner') is not none else c.get('collected_by_combiner'), 'number_of_smallholders': c.get('cluster_smallholders'),
+      'da_name': c.get('surveyor_name') or c.get('cluster_surveyor_name'),
+      'da_mobile_number': c.get('surveyor_mobile_number') or c.get('cluster_surveyor_mobile_number'),
+      'supervisor_name': c.get('supervisor_name') or c.get('cluster_supervisor_name'),
+      'supervisor_mobile_number': c.get('supervisor_mobile_number') or c.get('cluster_supervisor_mobile_number')} %}
+    {{ check_row(checked, ' in Cluster information', ['land_id']) }}
     {
       "land_id": {{ (c.get('land_info_id') or c.get('cluster_land_info_id') or '') | trim | tojson }},
       "cluster_name": {{ (c.get('cluster_name') or '') | trim | tojson }},
@@ -456,6 +611,7 @@
     "crop_year": {{ crop_year | string | tojson }},
     "production_season": {{ season_val | tojson }}
   }],
+  {% set prep_rows = [] %}
   "cs_cultivation_details": [
   {% for p in prep_list %}
     {% set cd = p.get('crop_details') if p.get('crop_details') else p %}
@@ -503,6 +659,17 @@
     {% set wmeth_val = p.get('method_id') or p.get('water_source_method') or '' %}
     {% set raw_wfreq = (p.get('frequency') or p.get('water_source_frequency') or '') | lower %}
     {% set wfreq_val = p.get('frequency') or p.get('water_source_frequency') or '' %}
+    {% set checked = {'land_id': p.get('land_info_id'), 'season': p_season, 'commodity': crop_val, 'land_area': p.get('land_area'),
+      'actual_crop_area': cai.get('actual_crop_area'), 'water_source': wsrc_val, 'start_gc': p.get('start_gc'), 'end_gc': p.get('end_gc'),
+      'start_month': p.get('start_month'), 'start_day': p.get('start_day'), 'end_month': p.get('end_month'), 'end_day': p.get('end_day'),
+      'actual_cultivation_date': cult_dt, 'actual_growth_duration_days': cai.get('actual_growth_duration'), 'actual_yield': cai.get('actual_yield'),
+      'actual_seed_qty': sai.get('actual_seed_qty'), 'actual_fertilizer_qty': sai.get('actual_fertilizer_qty'),
+      'local_name': cd.get('local_name'), 'scientific_name': cd.get('scientific_name'),
+      'latitude': gps_part(p.get('planning_gps'), 'lat'), 'longitude': gps_part(p.get('planning_gps'), 'lon'),
+      'crop_latitude': gps_part(p.get('crop_gps'), 'lat'), 'crop_longitude': gps_part(p.get('crop_gps'), 'lon'),
+      'da_name': sp.get('surveyor_name'), 'da_mobile_number': sp.get('surveyor_mobile_number'), 'supervisor_name': sp.get('supervisor_name'), 'supervisor_mobile_number': sp.get('supervisor_mobile_number')} %}
+    {{ check_row(checked, ' in Cultivation', ['land_id', 'season'] + ([] if planned == 'yes' else ['commodity'])) }}
+    {% set _ = prep_rows.append(checked) %}
     {
       "is_planning_record_created": {{ planned_val }},
       "is_plot_not_registered": {{ is_plot_unreg }},
@@ -554,6 +721,7 @@
     }{% if not loop.last %},{% endif %}
   {% endfor %}
   ],
+  {{ check_land_totals(prep_rows, 'actual_crop_area') }}
   "cs_cultivation_cluster_details": [
   {% for c in ns_prep_clusters.items %}
     {% set c_gps = c.get('gps') or c.get('cluster_gps') or {} %}
@@ -592,6 +760,18 @@
       {% set c_alt = '' %}
     {% endif %}
     {% set c_gps_str = (c_lat ~ ', ' ~ c_lon) if (c_lat != '' and c_lon != '') else '' %}
+    {% set checked = {'land_id': c.get('land_info_id') or c.get('cluster_land_info_id'), 'season': c_season, 'water_source': c_wsrc,
+      'start_gc': c.get('cluster_start_gc'), 'end_gc': c.get('cluster_end_gc'), 'start_month': c.get('cluster_start_month'),
+      'start_day': c.get('cluster_start_day'), 'end_month': c.get('cluster_end_month'), 'end_day': c.get('cluster_end_day'),
+      'latitude': c_lat, 'longitude': c_lon, 'cluster_area_timad': c.get('cluster_area_timad'),
+      'cluster_area_hectare': hectares(c) | trim | replace('null', ''), 'cluster_plan': c.get('cluster_plan'),
+      'collected_land': c.get('cluster_collected_land_quintal'), 'collected_quintal': c.get('cluster_collected_quintal'),
+      'collected_by_combiner': c.get('cluster_collected_by_combiner'), 'number_of_smallholders': c.get('cluster_smallholders'),
+      'da_name': c.get('surveyor_name') or c.get('cluster_surveyor_name'),
+      'da_mobile_number': c.get('surveyor_mobile_number') or c.get('cluster_surveyor_mobile_number'),
+      'supervisor_name': c.get('supervisor_name') or c.get('cluster_supervisor_name'),
+      'supervisor_mobile_number': c.get('supervisor_mobile_number') or c.get('cluster_supervisor_mobile_number')} %}
+    {{ check_row(checked, ' in Cluster information', ['land_id']) }}
     {
       "land_id": {{ (c.get('land_info_id') or c.get('cluster_land_info_id') or '') | trim | tojson }},
       "cluster_name": {{ (c.get('cluster_name') or '') | trim | tojson }},
@@ -688,6 +868,18 @@
     {% set fert_val = (id_details.get('actual_fertilizer_type') or '') | upper %}
     {% set raw_cls = (cl_details.get('season_id') or sow_season) | lower %}
     {% set cl_season = season_map.get(raw_cls, raw_cls | upper) %}
+    {% set ind_row = has_ind or not has_cl %}
+    {% set old = s.get('land_info_id') or '' %}
+    {% set checked = {'land_id': id_details.get('land_info_id') or (old if ind_row else ''),
+      'cluster_land_id': cl_details.get('cluster_land_info_id') or (old if has_cl else ''),
+      'season': sow_season, 'cluster_season': cl_season, 'commodity': crop_val, 'land_area': id_details.get('land_area'),
+      'area_sown': raw_area if ind_row else '', 'sowing_date': sow_dt, 'fertilizer_qty': id_details.get('actual_fertilizer_qty'),
+      'is_land_recorded': id_details.get('is_land_recorded') == 'yes',
+      'cluster_area_hectare': cl_details.get('cluster_area_hectare') if has_cl else '', 'cluster_area_sown': cl_sown if has_cl else '',
+      'latitude': gps_part(id_details.get('planning_gps'), 'lat'), 'longitude': gps_part(id_details.get('planning_gps'), 'lon'),
+      'cluster_latitude': gps_part(cl_details.get('cluster_gps'), 'lat'), 'cluster_longitude': gps_part(cl_details.get('cluster_gps'), 'lon'),
+      'da_name': sp.get('surveyor_name'), 'da_mobile_number': sp.get('surveyor_mobile_number'), 'supervisor_name': sp.get('supervisor_name'), 'supervisor_mobile_number': sp.get('supervisor_mobile_number')} %}
+    {{ check_row(checked, ' in Sowing', (['cluster_land_id', 'cluster_season'] if has_cl else []) + (['land_id', 'season', 'commodity', 'area_sown', 'sowing_date'] if has_ind else (['land_id'] if ind_row else []))) }}
     {
 {{ land_rows(s, id_details, cl_details, has_ind, has_cl, region_map) }}
       "cluster_status": {{ cs_json }},
@@ -752,6 +944,8 @@
       {% set damage = damage | trim %}
       {% if damage[-1:] == '%' and damage[:-1] | trim %}{% set damage = damage[:-1] | trim %}{% endif %}
     {% endif %}
+    {{ check_row({'land_id': inf.get('infestation_land_info_id'), 'observation_date': inf.get('observation_date'),
+      'estimated_damage_pct': inf.get('estimated_damage')}, ' in Infestation', ['land_id']) }}
     {
       "land_id": {{ (inf.get('infestation_land_info_id') or '') | trim | tojson }},
       "commodity": {{ (crop_val) | trim | tojson }},
@@ -865,6 +1059,20 @@
     {% set raw_crop = (ih_info.get('actual_crop_name') or ih_info.get('crop_name_id') or h.get('commodity') or ih_info.get('commodity') or '') | lower %}
     {% set crop_val = crop_map.get(raw_crop, ih_info.get('actual_crop_name') or ih_info.get('crop_name_id') or h.get('commodity') or ih_info.get('commodity') or '') %}
     {% set cl_name = cl_info.get('cluster_fpc_name') or cl_info.get('cluster_name') or cl_info.get('harvest_fpc_name') or h.get('cluster_name') or '' %}
+    {% set ind_row = has_ind or not has_cl %}
+    {% set old = h.get('land_info_id') or '' %}
+    {% set checked = {'land_id': ih_info.get('land_info_id') or (old if ind_row else ''),
+      'cluster_land_id': cl_info.get('cluster_land_info_id') or (old if has_cl else ''),
+      'commodity': crop_val, 'land_area': ih_info.get('land_area'), 'is_land_recorded': ih_info.get('is_land_recorded') == 'yes',
+      'harvest_date': h_date, 'area_harvested': raw_h_area if has_ind else '', 'qty_harvested': raw_qty if has_ind else '',
+      'post_harvest_loss_pct': raw_loss if has_ind else '', 'qty_stored': raw_stored if has_ind else '', 'qty_sold': raw_sold if has_ind else '',
+      'cluster_harvest_date': cl_date, 'cluster_area_harvested': cl_area if has_cl else '', 'cluster_qty_harvested': cl_qty if has_cl else '',
+      'cluster_post_harvest_loss_pct': cl_loss_pct if has_cl else '', 'cluster_qty_stored': cl_s_qty if has_cl else '',
+      'cluster_qty_sold': cl_sold_qty if has_cl else '',
+      'latitude': gps_part(ih_info.get('planning_gps'), 'lat'), 'longitude': gps_part(ih_info.get('planning_gps'), 'lon'),
+      'cluster_latitude': gps_part(cl_info.get('cluster_gps'), 'lat'), 'cluster_longitude': gps_part(cl_info.get('cluster_gps'), 'lon'),
+      'da_name': sp.get('surveyor_name'), 'da_mobile_number': sp.get('surveyor_mobile_number'), 'supervisor_name': sp.get('supervisor_name'), 'supervisor_mobile_number': sp.get('supervisor_mobile_number')} %}
+    {{ check_row(checked, ' in Harvest', (['cluster_land_id'] if has_cl else []) + (['land_id', 'commodity', 'harvest_date', 'qty_harvested'] if has_ind else (['land_id'] if ind_row else []))) }}
     {
 {{ land_rows(h, ih_info, cl_info, has_ind, has_cl, region_map) }}
       "cluster_status": {{ cs_json }},

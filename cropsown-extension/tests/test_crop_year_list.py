@@ -57,20 +57,6 @@ def test_the_record_view_shows_the_crop_year_label_read_only():
     assert widget["widget-data-source"]["valueKey"] == "value_code"
 
 
-def test_a_blank_year_is_refused_by_the_required_widget():
-    spec = importlib.util.spec_from_file_location(
-        "crop_required_fields_pure", REPO / "cropsown-extension/src/openg2p_registry_cropsown_extension/required_fields.py")
-    rf = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(rf)
-    ui = sections()["cropsown_intake_season_section_01"]
-    schema = {"section-title": "Production Season", "panels": [{"widgets": list(widgets(ui))}]}
-    record = {"production_season": "SEASON_MEHER"}
-    for blank in ({}, {"crop_year": ""}, {"crop_year": None}):
-        found = rf.section_problems(schema, False, [{**record, **blank}], {"root": {**record, **blank}}, {}, None)
-        assert found == ["Production Season: fill in Crop year"]
-    assert rf.section_problems(schema, False, [{**record, "crop_year": "2026"}], {"root": {}}, {}, None) == []
-
-
 def test_a_year_that_is_not_on_the_list_is_refused_and_2026_is_taken():
     pytest.importorskip("openg2p_registry_core")
     from openg2p_registry_core.errors import G2PRegistryException
@@ -168,7 +154,7 @@ def test_worker_validates_crop_year_from_each_intake_transform(
     else:
         key = {"planning": "planning", "cultivation": "cult_land_prep",
                "sowing": "sowing_details", "harvesting": "harvesting"}[stage]
-        detail = {"land_info_id": "L1"}
+        detail = {"land_info_id": "L1", "commodity": "maize", "crop_details": {"crop_name_id": "maize"}}
         if cluster_section and clustered:
             detail["cluster_information"] = [{"cluster_land_info_id": "C1", "cluster_name": "FPC"}]
         elif not cluster_section:
@@ -201,7 +187,7 @@ def test_worker_validates_crop_year_from_each_intake_transform(
     monkeypatch.setattr(validation, "_config", WorkerSettings())
     monkeypatch.setattr(validation.G2PAttributeValueValidator, "_load",
                         AsyncMock(return_value={"CROP_YEAR": OPEN_YEARS}))
-    rules = importlib.import_module("openg2p_registry_cropsown_extension.register_domain.services.field_rules")
+    rules = importlib.import_module("openg2p_registry_cropsown_extension.register_domain.services.attribute_messages")
     monkeypatch.setattr(rules, "_translations", AsyncMock(return_value={}))
 
     match = SEASON_SECTIONS[0 if stage == "planning" else 1]

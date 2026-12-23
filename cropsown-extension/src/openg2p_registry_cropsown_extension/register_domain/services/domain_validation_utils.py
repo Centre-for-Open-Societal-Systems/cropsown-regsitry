@@ -143,32 +143,20 @@ def validate_not_more_than(record: dict, field: str, limit_field: str, message: 
         validation_error(message.format(value=f"{value:g}", limit=f"{limit:g}"))
 
 
-def validate_alphabetical_name(value, field_name: str) -> None:
-    if is_blank(value):
-        return
-    if field_name in {"Farmer name", "Development agent name", "Supervisor name"}:
-        from .field_rules import explain, name_issue
-        problem=name_issue(value,"farmer_name")
-        if problem:
-            validation_error(explain(problem).replace("Farmer name",field_name,1))
-        return
-    import re
-    # Non-person botanical/local names retain their separate legacy contract.
-    if not re.match(r"^[a-zA-Z0-9\s\.\-_]+$", str(value).strip()):
-        validation_error(f"{field_name} can contain only letters, numbers and spaces")
-
-
-def validate_mobile_number(value, field_name: str) -> None:
-    if is_blank(value):
-        return
-    import re
-    # Ethiopian mobile numbers: +251 or 0 prefix, then 7/9, then 8 digits
-    # (e.g. +251911234567 or 0911234567).
-    if not re.match(r"^(\+251[79]\d{8}|0[79]\d{8})$", str(value).strip()):
-        validation_error(
-            f"{field_name} must be a valid Ethiopian mobile number "
-            f"(e.g. +251911234567 or 0911234567)"
-        )
+def validate_cluster_amounts(record: dict) -> None:
+    """Collected and planned amounts stay inside the cluster's area and plan."""
+    area = as_float(record.get("cluster_area_hectare"))
+    plan = as_float(record.get("cluster_plan"))
+    collected = as_float(record.get("collected_land"))
+    combiner = as_float(record.get("collected_by_combiner"))
+    if area is not None and collected is not None and collected > area:
+        validation_error("Collected land must not be more than the total cultivated area")
+    if area is not None and plan is not None and plan > area:
+        validation_error(f"Planned area ({plan} hectares) must not be more than the total cultivated area "
+                         f"({area} hectares, calculated from {as_float(record.get('cluster_area_timad'))} timad)")
+    if plan is not None and combiner is not None and combiner > plan:
+        validation_error(f"Area collected by combine harvester ({combiner} hectares) must not be more than "
+                         f"the planned area ({plan} hectares)")
 
 
 def validate_land_id(value, field_name: str = "Land ID") -> None:

@@ -25,26 +25,12 @@ class G2PRegisterDomainServiceHarvest(G2PRegisterDomainService):
         await refresh_after_change(session, change_request.internal_record_id)
 
     async def validate_domain_attributes(self, records: list[dict], session=None, **kwargs):
-        from .field_rules import validate_record_fields
-        await validate_record_fields(records, table=True)
         from .domain_validation_utils import is_record_deleted
         active_records = [r for r in records if not is_record_deleted(r)]
         for record in active_records:
 
-            from .domain_validation_utils import validate_alphabetical_name, validate_mobile_number
-            validate_alphabetical_name(record.get("farmer_name"), "Farmer name")
-            validate_alphabetical_name(record.get("da_name"), "Development agent name")
-            validate_alphabetical_name(record.get("supervisor_name"), "Supervisor name")
-            validate_mobile_number(record.get("da_mobile_number"), "Development agent mobile number")
-            validate_mobile_number(record.get("supervisor_mobile_number"), "Supervisor mobile number")
             # Clustered needs Land ID (cluster), Independent needs Land ID; both ticked
             # needs both. No Cluster status (ODK, file import): Land ID, as before.
-            from .cropsown_intake_validation_service import cluster_sides
-            clustered, independent = cluster_sides(record)
-            if clustered and not str(record.get("cluster_land_id") or "").strip():
-                validation_error("Land ID (cluster) is required in Harvest details.")
-            if (independent or not clustered) and not str(record.get("land_id") or "").strip():
-                validation_error("Land ID is required in Harvest details.")
             from .domain_validation_utils import resolve_production_season
             prod_season = await resolve_production_season(record, session)
             if prod_season and not record.get("production_season"):
@@ -61,7 +47,6 @@ class G2PRegisterDomainServiceHarvest(G2PRegisterDomainService):
 
             compute_harvest_yield(record)
 
-            self._validate_post_harvest_loss(record)
             self._validate_disposal_quantities(record)
             self._validate_cluster_disposal_quantities(record)
             # Same row: Total land area shows only when "Is planning record created?" is No.
@@ -363,11 +348,6 @@ class G2PRegisterDomainServiceHarvest(G2PRegisterDomainService):
                     return parse_date(row[0]) if row[0] else start, parse_date(row[1]) if row[1] else end
 
         return start, end
-
-    def _validate_post_harvest_loss(self, record: dict) -> None:
-        loss_pct = as_float(record.get("post_harvest_loss_pct"))
-        if loss_pct is not None and not 0 <= loss_pct <= 100:
-            validation_error("Post-harvest loss (%) must be between 0 and 100")
 
     def _validate_disposal_quantities(self, record: dict) -> None:
         qty_harvested = as_float(record.get("qty_harvested"))

@@ -62,6 +62,18 @@ def test_an_activity_the_form_cannot_take_says_why(payload, message):
         render(payload)
 
 
+@pytest.mark.parametrize("undefined", [Undefined, ChainableUndefined])
+@pytest.mark.parametrize(("row", "message"), [
+    ({"land_id": "P1", "area_sown": "-1"}, "Area sown"),
+    ({"land_id": "P1", "sowing_date": "next week"}, "Sowing date"),
+    ({"land_id": "P1", "land_area": 1, "area_sown": 2}, "cannot be more than")])
+def test_a_wrong_value_is_refused(row, message, undefined):
+    sent = activity("sowing")
+    sent["record"]["cs_sowing_details"] = [row]
+    with pytest.raises(UndefinedError, match=message):
+        render(sent, undefined)
+
+
 def test_each_activity_type_matches_one_form():
     forms = {row["semantic_pattern_id"]: row for row in seeded("incoming_model_semantic_patterns")}
     for share_id in SECTIONS:

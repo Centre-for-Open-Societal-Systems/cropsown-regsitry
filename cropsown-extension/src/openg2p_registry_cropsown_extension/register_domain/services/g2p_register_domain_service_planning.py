@@ -26,8 +26,6 @@ class G2PRegisterDomainServicePlanning(G2PRegisterDomainService):
         await refresh_after_change(session, change_request.internal_record_id)
 
     async def validate_domain_attributes(self, records: list[dict], session=None, **kwargs):
-        from .field_rules import validate_record_fields
-        await validate_record_fields(records, table=True)
         from .domain_validation_utils import is_record_deleted
         active_records = [r for r in records if not is_record_deleted(r)]
         for record in active_records:
@@ -36,20 +34,6 @@ class G2PRegisterDomainServicePlanning(G2PRegisterDomainService):
                 if isinstance(record.get(key), (int, float)) and not isinstance(record.get(key), bool):
                     record[key] = str(record[key])
 
-            from .domain_validation_utils import validate_alphabetical_name, validate_mobile_number
-            validate_alphabetical_name(record.get("farmer_name"), "Farmer name")
-            validate_alphabetical_name(record.get("da_name"), "Development agent name")
-            validate_alphabetical_name(record.get("supervisor_name"), "Supervisor name")
-            validate_alphabetical_name(record.get("local_name"), "Local name")
-            validate_alphabetical_name(record.get("scientific_name"), "Scientific name")
-            validate_mobile_number(record.get("da_mobile_number"), "Development agent mobile number")
-            validate_mobile_number(record.get("supervisor_mobile_number"), "Supervisor mobile number")
-            if not str(record.get("land_id") or "").strip():
-                validation_error("Land ID is required in Crop planning.")
-            if not str(record.get("season") or "").strip():
-                validation_error("Season is required in Crop planning.")
-            if not str(record.get("commodity") or "").strip():
-                validation_error("Crop is required in Crop planning.")
 
             from .domain_validation_utils import resolve_production_season
             prod_season = await resolve_production_season(record, session)
@@ -62,14 +46,14 @@ class G2PRegisterDomainServicePlanning(G2PRegisterDomainService):
                     validation_error(
                         f"Season '{season}' in Crop planning details does not match the Production season '{prod_season}' specified in Farmer identity."
                     )
-            from .domain_validation_utils import validate_water_source_for_season
+            from .domain_validation_utils import validate_season_window, validate_water_source_for_season
             validate_water_source_for_season(record, prod_season)
 
 
             compute_season_parts(record)
             self._validate_date_in_season(record, "planned_date")
             self._validate_planned_area(record)
-            self._validate_season_window(record)
+            validate_season_window(record)
             self._validate_planned_date(record)
         self._validate_cumulative_planned_area(active_records)
         self._validate_no_duplicate_commodity_season(active_records)
@@ -82,8 +66,6 @@ class G2PRegisterDomainServicePlanning(G2PRegisterDomainService):
 
     def _validate_planned_area(self, record: dict) -> None:
         planned_area = as_float(record.get("planned_area"))
-        if planned_area is not None and planned_area <= 0:
-            validation_error("Planned crop area must be greater than zero")
         # Same row: a Planned crop area needs the Total land area it is part of (ODK
         # checks it on the phone).
         from .domain_validation_utils import is_blank
@@ -94,13 +76,6 @@ class G2PRegisterDomainServicePlanning(G2PRegisterDomainService):
         if planned_area is not None and land_area is not None and land_area > 0:
             if planned_area > land_area:
                 validation_error(f"Planned crop area ({planned_area} hectares) cannot be greater than Total land area ({land_area} hectares).")
-
-    def _validate_season_window(self, record: dict) -> None:
-        """End date on or after Start date (both given), on Next, submit, ODK, file
-        import and change requests."""
-        start, end = parse_date(record.get("start_gc")), parse_date(record.get("end_gc"))
-        if start and end and end < start:
-            validation_error("End date cannot be earlier than Start date.")
 
     def _validate_cumulative_planned_area(self, records: list[dict]) -> None:
         by_land: dict[str, list[dict]] = {}

@@ -19,19 +19,3 @@ def test_damage_is_stored_as_a_number(value, stored):
     row = {"estimated_damage_pct": value}
     service._validate_estimated_damage(row)
     assert row["estimated_damage_pct"] == stored
-
-
-@pytest.mark.parametrize(
-    ("value", "message"),
-    [
-        ("101%", "between 0% and 100%"),
-        ("-1", "must not be negative"),
-        ("1000", "999.99 or less"),
-        ("12 percent", "cannot contain letters"),
-        ("1.2.3", "must be a number"),
-    ],
-)
-def test_bad_damage_names_the_field(value, message):
-    with pytest.raises(Exception) as failure:
-        service._validate_estimated_damage({"estimated_damage_pct": value})
-    assert message in str(failure.value)

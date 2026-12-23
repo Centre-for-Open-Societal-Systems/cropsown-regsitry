@@ -15,7 +15,6 @@ pytest.importorskip("openg2p_registry_core")
 
 PACKAGE = os.environ.get("REGISTRY_EXTENSION_MODULE", "openg2p_registry_cropsown_extension")
 intake = importlib.import_module(PACKAGE + ".register_domain.services.crop_intake_service")
-required_intake = importlib.import_module(PACKAGE + ".required_intake")
 from openg2p_registry_core.errors import G2PRegistryException  # noqa: E402
 
 GOOD = "FR-0123456789"
@@ -49,7 +48,6 @@ def service(rows, mnemonic="CropSown", local_ids=()):
     svc._get_submission_or_error = AsyncMock(return_value=SimpleNamespace(register_id="r", form_id="f"))
     svc._get_register_definition = AsyncMock(return_value=SimpleNamespace(register_mnemonic=mnemonic))
     svc._get_form_sections = AsyncMock(return_value=[SimpleNamespace(section_mnemonic="cs_intake_season")])
-    svc.ensure_form_complete = AsyncMock()
     session = SimpleNamespace(execute=AsyncMock(return_value=Rows(rows, local_ids)), flush=AsyncMock())
     return svc, session
 
@@ -70,7 +68,7 @@ def submit(svc, session):
 
 def validate(svc, session):
     base = SimpleNamespace(issues=[], is_valid=True)
-    with patch.object(required_intake.RequiredFieldsMixin, "validate_submission_for_approval_with_session",
+    with patch.object(intake.G2PIntakeFormDataService, "validate_submission_for_approval_with_session",
                       AsyncMock(return_value=base)):
         return run(svc.validate_submission_for_approval_with_session("s", session))
 

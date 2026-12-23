@@ -27,7 +27,6 @@ SRC = Path(importlib.import_module(PACKAGE).__file__).parent
 META = SRC / "meta_data"
 LOADER = SRC.parents[2] / "docker" / "db-seed" / "load_sample_data.py"
 plain = importlib.import_module(PACKAGE + ".register_domain.services.plain_text")
-field_rules = importlib.import_module(PACKAGE + ".register_domain.services.field_rules")
 INTAKE_FORMS = {
     "5bf0068c-ce19-46f8-874c-7147997f793b": "Crop planning intake",
     "6be15ab9-0f1b-4c38-995f-395d52a1b17a": "Crop cultivation intake",
@@ -147,13 +146,11 @@ def test_the_fayda_number_has_one_name():
     for key in ("fayda_fan_id", "Fayda Alias Number (FAN)", "link_foundational_id"):
         assert words[key] == "Fayda Alias Number (FAN)"
     assert words["validation_fayda_fan_id"].startswith("Fayda Alias Number (FAN): enter exactly 16 digits")
-    assert field_rules.LABELS["fayda_fan_id"] == "Fayda Alias Number (FAN)"
     for key in ("Fayda ID", "Fayda FAN ID", "Fayda ID (FAN)", "Fayda FIN", "Fayda ID (FAN or FIN)"):
         assert key not in words, key
-    for key, message in {**words, **field_rules.MESSAGES}.items():
+    for key, message in words.items():
         if isinstance(message, str) and key.startswith("validation_"):
             assert "FIN" not in message and "Fayda ID" not in message, key
-    assert words["validation_rule_fan_format"] == field_rules.MESSAGES["validation_rule_fan_format"]
 
 
 def test_the_register_name_is_sentence_case():
