@@ -47,7 +47,7 @@ read-only.
 
 ## Staff UI overrides kept as debt
 
-The four overrides below compensate for gaps in the pinned OpenG2P platform staff UI (`deps.json`: `29d2a23`, `@openg2p/registry-widgets` `1.1.9-dev.17`). Each is kept as technical debt until OpenG2P ships the upstream fix.
+The overrides below compensate for gaps in the pinned OpenG2P platform staff UI (`deps.json`: `29d2a23`, `@openg2p/registry-widgets` `1.1.9-dev.17`). Each is kept as technical debt until OpenG2P ships the upstream fix.
 
 1. **Intake form Cancel returns to the registry (#332, G2R-259)**
    - **Why it exists:** Cancelling a new Planning, Cultivation, Sowing, or Harvesting intake form navigated to the submissions list (`/intake-form/<type>`) and ran `window.location.reload()`, leaving staff on the form instead of returning to `/<locale>/register/<type>`.
@@ -72,6 +72,12 @@ The four overrides below compensate for gaps in the pinned OpenG2P platform staf
    - **Files:** `ui/staff-ui/overrides/src/features/intake-form/components/ImportModal.tsx`, `ui/staff-ui/overrides/src/oan/sampleFiles.ts`, `docker/staff-ui/Dockerfile` (test: `test/test_import_sample_files.py`).
    - **Change vs. `29d2a23`:** Copies upstream `ImportModal.tsx` to add a **Download sample file** link above `FileUploadField` keyed by `importFileConfig?.data_model_id` in `sampleFiles.ts`, while `docker/staff-ui/Dockerfile` copies the four CSVs from `import-templates/` into `.app/public/import-templates/`. Upstream `ImportModal.tsx` has no sample-file link or template download support on import configurations.
    - **Upstream change to delete it:** Add an optional sample/template file or download endpoint to import configurations (`g2p_registry_import_file_configurations` / `importFileConfig`) and render the download link in upstream `ImportModal.tsx`.
+
+5. **Widget provider: Crop widgets, translated messages, section Previous/Next (#356, G2R-919)**
+   - **Why it exists:** Crop's own field types must be registered wherever registry widgets render; validation messages showed their key instead of their sentence; and the intake form's Previous/Next looked the same whether usable or not.
+   - **Files:** `ui/staff-ui/overrides/src/shared/widgets/RegistryWidgetProvider.tsx`, `ui/staff-ui/overrides/src/oan/widgets/register.ts`, `ui/staff-ui/overrides/src/oan/validationMessages.ts`, `ui/staff-ui/overrides/src/oan/widgets/sectionNav.ts` (tests: `test/section-nav.test.mjs`).
+   - **Change vs. `29d2a23`:** Copies upstream `RegistryWidgetProvider.tsx`; imports `register.ts` (which registers the Crop widgets and adds the `sectionNav.ts` style sheet), wraps the store so `validation_*` keys are translated, and sets the translated `common.previous` for the muted Previous on a form's first section. `sectionNav.ts` styles the library's `.intake-form-prev-btn` / `.intake-form-save-btn` (contrasting fill when available, muted when disabled) and draws the first section's muted Previous as a CSS pseudo-element, which nothing can click or focus.
+   - **Upstream change to delete it:** A registration hook for extension widgets, translated validation messages in `@openg2p/registry-widgets`, and in `IntakeFormLayout` a disabled (not missing) Previous on the first section with distinct available/disabled button styles.
 
 ## Docker
 
