@@ -112,3 +112,9 @@ test('the select override applies the crop filter before anything else', () => {
   assert.match(select, /import \{ useCropFilter \} from '\.\/useCropFilter';/);
   assert.match(select, /export function CascadingSelectWidget\(\{ config: given \}[^)]*\) \{\s*\/\/[^\n]*\n\s*const config = useCropFilter\(given\);/);
 });
+
+test('a new category\'s crops reach the select, which loads its options only once', () => {
+  const hook = read('ui/staff-ui/overrides/src/oan/widgets/useCropFilter.ts');
+  assert.match(hook, /dispatch\(setDataSource\(\{ widgetId, data: options \} as never\)\)/);
+  assert.match(hook, /\}, \[optionsKey, widgetId\]\);/);
+});

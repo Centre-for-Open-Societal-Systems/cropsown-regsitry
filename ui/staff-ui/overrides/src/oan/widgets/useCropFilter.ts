@@ -10,7 +10,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { setValues, useWidgetContext, type WidgetRootState } from '@openg2p/registry-widgets';
+import { setDataSource, setValues, useWidgetContext, type WidgetRootState } from '@openg2p/registry-widgets';
 import { cropCells, cropDetails, cropFits, cropList, cropOptions, type CropValue } from './cropFilter';
 
 type Config = Record<string, any>;
@@ -79,9 +79,22 @@ export function useCropFilter(config: Config): Config {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [category, crop, crops]);
 
-    return useMemo(() => {
-        if (!cells || !crops) return config;
-        return { ...config, 'widget-data-source': { type: 'static', options: cropOptions(crops, category, crop) } };
+    const options = useMemo(
+        () => (cells && crops ? cropOptions(crops, category, crop) : null),
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [config, crops, category, crop]);
+        [!!cells, crops, category, crop],
+    );
+    // The platform select loads its options once (it reloads only when its id or data source type
+    // changes), so a new category's crops are handed to it here, after its own load.
+    const optionsKey = options ? JSON.stringify(options) : '';
+    useEffect(() => {
+        if (options) dispatch(setDataSource({ widgetId, data: options } as never));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [optionsKey, widgetId]);
+
+    return useMemo(() => {
+        if (!options) return config;
+        return { ...config, 'widget-data-source': { type: 'static', options } };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [config, optionsKey]);
 }
