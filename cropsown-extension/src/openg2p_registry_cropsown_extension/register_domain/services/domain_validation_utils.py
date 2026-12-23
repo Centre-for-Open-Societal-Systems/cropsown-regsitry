@@ -145,7 +145,7 @@ def validate_not_more_than(record: dict, field: str, limit_field: str, message: 
 
 def validate_cluster_amounts(record: dict) -> None:
     """Collected and planned amounts stay inside the cluster's area and plan."""
-    area = as_float(record.get("cluster_area_hectare"))
+    area, timad = as_float(record.get("cluster_area_hectare")), as_float(record.get("cluster_area_timad"))
     plan = as_float(record.get("cluster_plan"))
     collected = as_float(record.get("collected_land"))
     combiner = as_float(record.get("collected_by_combiner"))
@@ -153,7 +153,7 @@ def validate_cluster_amounts(record: dict) -> None:
         validation_error("Collected land must not be more than the total cultivated area")
     if area is not None and plan is not None and plan > area:
         validation_error(f"Planned area ({plan} hectares) must not be more than the total cultivated area "
-                         f"({area} hectares, calculated from {as_float(record.get('cluster_area_timad'))} timad)")
+                         f"({area} hectares, calculated from {timad} timad)")
     if plan is not None and combiner is not None and combiner > plan:
         validation_error(f"Area collected by combine harvester ({combiner} hectares) must not be more than "
                          f"the planned area ({plan} hectares)")

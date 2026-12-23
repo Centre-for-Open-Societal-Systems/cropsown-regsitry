@@ -72,13 +72,6 @@ def test_a_clustered_harvest_is_dated_against_the_sowing_of_its_cluster_land():
     assert "Land ID (cluster) 'CL-1'" in error.value.message
 
 
-def test_the_save_asks_for_the_land_id_of_each_side_ticked():
-    for name, section in (("sowing", "Sowing"), ("harvest", "Harvest")):
-        code = (SERVICES / f"g2p_register_domain_service_{name}.py").read_text(encoding="utf-8")
-        assert f'"Land ID (cluster) is required in {section} details."' in code
-        assert "if (independent or not clustered) and not str(record.get(\"land_id\")" in code
-
-
 def test_each_land_id_shows_for_its_status():
     for section_id in ("cropsown_sowing_details_section_01", "cropsown_harvest_details_section_01"):
         columns = {c["column-key"]: c for w in widgets(sections()[section_id])

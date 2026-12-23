@@ -9,7 +9,7 @@ CropIntakeService adds to the platform's intake service:
 - the Farmer check: when the Farmer is not yet in this registry's Farmer register, Submit asks the Farmer
   Registry to send it: the notice that names a farmer only goes through the platform's ingest service, whose
   enricher fetches the details. The intake is submitted, and is not approved until the farmer has arrived. The record keeps the IDs it was submitted with as its link;
-- the required-field and direct-approval guards; a FAN with no Farmer ID takes its Farmer ID at Submit.
+- the direct-approval guard; a FAN with no Farmer ID takes its Farmer ID at Submit.
 """
 import asyncio
 import logging

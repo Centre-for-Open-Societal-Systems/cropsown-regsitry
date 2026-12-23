@@ -27,13 +27,17 @@ def stage(name, row, header=HEADER):
     return render(header, **{name: [row]})
 
 
+# the answers every row needs
+ROW = {'land_info_id': 'L1', 'crop_name_id': 'CROP_TEFF'}
+
+
 def independent(**answers):
-    return {'cluster_status_ids': 'independent', 'independant_details': answers}
+    return {'cluster_status_ids': 'independent', 'independant_details': {**ROW, **answers}}
 
 
-SOWN = independent(sowing_date_gc='2026-11-01')
+SOWN = independent(sowing_date_gc='2026-11-01', area_sown=1)
 HARVEST = independent(independent_harvest_date='2026-11-01', independent_qty_harvested=8)
-CLUSTER = {'cluster_gps': None, 'cluster_area_hectare': 0}
+CLUSTER = {'cluster_land_info_id': 'C1', 'cluster_gps': None, 'cluster_area_hectare': 0}
 
 
 def blank(row, *fields):
@@ -41,7 +45,7 @@ def blank(row, *fields):
 
 
 def test_blank_planning_answers_stay_blank():
-    out = stage('planning', {'land_info_id': 'L1', 'cluster_information': CLUSTER})
+    out = stage('planning', {**ROW, 'cluster_information': CLUSTER})
     blank(out['cs_planning_details'][0], 'land_area', 'start_month', 'end_day', 'growth_duration_days', 'expected_yield',
           'planned_seed_qty', 'planned_fertilizer_qty', 'planned_labor', 'is_plot_not_registered')
     assert out['cs_planning_details'][0]['planned_date'] == ''
@@ -52,7 +56,7 @@ def test_blank_planning_answers_stay_blank():
 
 
 def test_blank_cultivation_answers_stay_blank():
-    out = stage('cult_land_prep', {'land_info_id': 'L1', 'cluster_information': CLUSTER})
+    out = stage('cult_land_prep', {**ROW, 'cluster_information': CLUSTER})
     row = out['cs_cultivation_details'][0]
     blank(row, 'land_area', 'actual_growth_duration_days', 'actual_yield', 'actual_seed_qty', 'actual_fertilizer_qty',
           'start_month', 'is_plot_not_registered')
@@ -61,8 +65,8 @@ def test_blank_cultivation_answers_stay_blank():
 
 
 def test_blank_sowing_and_harvest_answers_stay_blank():
-    sown = render(sowing_details=[SOWN], infestation_incidents=[{'infestation_type_ids': 'pest'}])
-    blank(sown['cs_sowing_details'][0], 'area_sown', 'fertilizer_qty')
+    sown = render(sowing_details=[SOWN], infestation_incidents=[{'infestation_land_info_id': 'L1', 'infestation_type_ids': 'pest'}])
+    blank(sown['cs_sowing_details'][0], 'fertilizer_qty')
     assert sown['cs_infestation_details'][0]['observation_date'] == ''
     harvest = stage('harvesting', HARVEST)['cs_harvest_details'][0]
     blank(harvest, 'area_harvested', 'post_harvest_loss_pct', 'qty_stored', 'qty_sold')
@@ -70,16 +74,16 @@ def test_blank_sowing_and_harvest_answers_stay_blank():
 
 
 def test_a_typed_zero_stays_zero():
-    row = stage('planning', {'land_area': 0, 'crop_planned_inputs': {'crop_growth_duration': 0, 'crop_expected': 0},
-                             'cluster_information': {'cluster_area_timad': 0, 'cluster_area_hectare': 0}})
+    row = stage('planning', {**ROW, 'land_area': 0, 'crop_planned_inputs': {'crop_growth_duration': 0, 'crop_expected': 0},
+                             'cluster_information': {'cluster_land_info_id': 'C1', 'cluster_area_timad': 0, 'cluster_area_hectare': 0}})
     plan, cluster = row['cs_planning_details'][0], row['cs_cluster_details'][0]
     assert (plan['land_area'], plan['growth_duration_days'], plan['expected_yield'], cluster['cluster_area_hectare']) == (0, 0, 0, 0)
 
 
 def test_a_cluster_answer_does_not_fill_a_blank_independent_one():
-    cluster = {'cluster_area_sown': 5, 'cluster_area_harvested': 5, 'cluster_qty_stored': 2, 'cluster_qty_sold': 1}
+    cluster = {'cluster_land_info_id': 'C1', 'cluster_area_sown': 5, 'cluster_area_harvested': 5, 'cluster_qty_stored': 2, 'cluster_qty_sold': 1}
     sown = stage('sowing_details', {**SOWN, 'cluster_status_ids': 'clustered independent', 'clustered_details': cluster})
-    blank(sown['cs_sowing_details'][0], 'area_sown')
+    assert sown['cs_sowing_details'][0]['area_sown'] == 1  # not the cluster's 5
     harvest = stage('harvesting', {**HARVEST, 'cluster_status_ids': 'clustered independent', 'clustered_details': cluster})
     blank(harvest['cs_harvest_details'][0], 'area_harvested', 'qty_stored', 'qty_sold')
 
@@ -104,18 +108,18 @@ def test_a_blank_required_answer_is_refused(name, row, message):
 
 @pytest.mark.parametrize('name', ['sowing_details', 'harvesting'])
 def test_a_clustered_row_is_not_asked_the_independent_answers(name):
-    stage(name, {'cluster_status_ids': 'clustered'})
+    stage(name, {'cluster_status_ids': 'clustered', 'clustered_details': {'cluster_land_info_id': 'C1'}})
 
 
 def cultivated(date):
-    return stage('cult_land_prep', {'land_info_id': 'L1', 'start_gc': '2026-06-01', 'crop_details': {'collected_gc': date}})
+    return stage('cult_land_prep', {**ROW, 'start_gc': '2026-06-01', 'crop_details': {'crop_name_id': 'CROP_TEFF', 'collected_gc': date}})
 
 
 def test_an_entered_date_is_kept_and_a_future_cultivation_date_is_refused():
     assert cultivated('2026-11-11')['cs_cultivation_details'][0]['actual_cultivation_date'] == '2026-11-11'
     with pytest.raises(Exception, match='^Actual cultivation date cannot be in the future$'):
         cultivated('2026-11-12')
-    plan = stage('planning', {'land_info_id': 'L1', 'start_gc': '2026-06-01', 'crop_details': {'collected_gc': '2027-01-05'}})
+    plan = stage('planning', {**ROW, 'start_gc': '2026-06-01', 'crop_details': {'crop_name_id': 'CROP_TEFF', 'collected_gc': '2027-01-05'}})
     assert plan['cs_planning_details'][0]['planned_date'] == '2027-01-05'
 
 

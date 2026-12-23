@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 from jinja2 import Environment
+from jinja2.exceptions import UndefinedError
 
 PACKAGE = os.environ.get('REGISTRY_EXTENSION_MODULE', 'openg2p_registry_cropsown_extension')
 ROOT = Path(importlib.import_module(PACKAGE).__file__).parent
@@ -43,7 +44,7 @@ def sowing(**details):
 
 
 def harvested(**details):
-    asked = {'independent_harvest_date': '2026-11-01', 'independent_qty_harvested': 8}
+    asked = {'crop_name_id': 'CROP_TEFF', 'independent_harvest_date': '2026-11-01', 'independent_qty_harvested': 8}
     row = {'cluster_status_ids': 'independent', 'independant_details': {**INDEPENDENT, **asked, **details}}
     return render(harvesting=[row])['cs_harvest_details'][0]['area_harvested']
 
@@ -52,13 +53,18 @@ def harvested(**details):
 def test_planning_and_cultivation_areas_are_stored_as_entered(read):
     assert read(None) is None
     assert read('') is None
-    assert read(0) == 0.0
+    if read is planned:  # a planned area is more than zero
+        with pytest.raises(UndefinedError, match='greater than zero'):
+            read(0)
+    else:
+        assert read(0) == 0.0
     assert read('2.5') == 2.5
 
 
 def test_area_sown_is_stored_as_entered():
-    assert sowing()['area_sown'] is None
-    assert sowing(independent_area_sown='')['area_sown'] is None
+    for blank in ({}, {'independent_area_sown': ''}):
+        with pytest.raises(UndefinedError, match='Area sown'):
+            sowing(**blank)
     assert sowing(independent_area_sown=0)['area_sown'] == 0.0
     assert sowing(independent_area_sown='1.5')['area_sown'] == 1.5
 
@@ -71,8 +77,8 @@ def test_area_harvested_is_stored_as_entered():
 
 
 def test_a_future_sowing_date_is_kept():
-    assert sowing(sowing_date_gc='2027-03-01')['sowing_date'] == '2027-03-01'
-    assert sowing(sowing_date_gc='2026-07-01')['sowing_date'] == '2026-07-01'
+    for day in ('2027-03-01', '2026-07-01'):
+        assert sowing(sowing_date_gc=day, independent_area_sown=1)['sowing_date'] == day
 
 
 def test_no_placeholder_area_is_left_in_the_mapping():

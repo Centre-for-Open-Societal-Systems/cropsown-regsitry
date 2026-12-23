@@ -11,6 +11,7 @@ from jinja2.exceptions import UndefinedError
 PACKAGE=os.environ.get('REGISTRY_EXTENSION_MODULE','openg2p_registry_cropsown_extension')
 ROOT=Path(importlib.import_module(PACKAGE).__file__).parent
 IS_CROP='cropsown' in PACKAGE
+ROW={'land_info_id':'L1','crop_name_id':'CROP_TEFF'}  # the answers every row needs
 
 
 @pytest.mark.parametrize('identifier,field', [('0000123456789012','fayda_fan_id')])
@@ -20,7 +21,7 @@ def test_odk_one_identifier_is_split_without_importing_farmer_profile(identifier
               'first_name':'Untrusted','gender':'OTHER','mobile_number':'Untrusted'}
     if IS_CROP:
         data={'farmer_identity':identity,'production_season_info':{'crop_year':'2026','production_season':'meher'},
-              stage:[{}] if stage!='harvesting' else {}, 'address_info':{'woreda_id':'holding-woreda'}}
+              stage:[ROW] if stage!='harvesting' else ROW, 'address_info':{'woreda_id':'holding-woreda'}}
         template='odk_to_crop_intake.j2';section='crop_farmer_lookup'
     else:
         data={'farmer':identity,'location':{'location_source':'mds','region_code':'ET01',
@@ -54,7 +55,7 @@ def test_odk_one_identifier_is_split_without_importing_farmer_profile(identifier
 def test_odk_season_uses_mds_codes_without_reinterpreting_unsupported_bega(value, expected):
     template = (ROOT/'templates'/'odk_to_crop_intake.j2').read_text(encoding='utf-8')
     result=json.loads(Environment().from_string(template).render(expanded={
-        'planning':[{}], 'farmer_identity':{'farmer_id':'FR-0000000001','fayda_id':'0000123456789012'},
+        'planning':[ROW], 'farmer_identity':{'farmer_id':'FR-0000000001','fayda_id':'0000123456789012'},
         'production_season_info':{'crop_year':'2026','production_season':value}}))
     assert result['cs_intake_season'][0]['production_season']==expected
 
@@ -64,7 +65,7 @@ def test_odk_crop_year_is_text_even_when_central_sends_a_number(stage):
     """ODK Central returns an int question as a JSON number; the crop year column is text."""
     template=(ROOT/'templates'/'odk_to_crop_intake.j2').read_text(encoding='utf-8')
     result=json.loads(Environment().from_string(template).render(expanded={
-        stage:[{}] if stage!='harvesting' else {},
+        stage:[ROW] if stage!='harvesting' else ROW,
         'farmer_identity':{'farmer_id':'FR-0000000001','fayda_id':'0000123456789012'},
         'production_season_info':{'crop_year':2026,'production_season':'SEASON_MEHER'}}))
     season=result['cs_intake_season' if stage=='planning' else 'cs_common_intake_season'][0]
@@ -74,7 +75,7 @@ def test_odk_crop_year_is_text_even_when_central_sends_a_number(stage):
 def test_odk_infestation_types_use_the_pack_codes():
     template=(ROOT/'templates'/'odk_to_crop_intake.j2').read_text(encoding='utf-8')
     result=json.loads(Environment().from_string(template).render(expanded={
-        'sowing_details':[{}],
+        'sowing_details':[ROW],
         'farmer_identity':{'farmer_id':'FR-0000000001','fayda_id':'0000123456789012'},
         'production_season_info':{'crop_year':2026,'production_season':'SEASON_MEHER'},
         'infestation_incidents':[{'infestation_land_info_id':'L1','infestation_type_ids':'pest weed disease'}]}))
@@ -83,9 +84,9 @@ def test_odk_infestation_types_use_the_pack_codes():
 
 
 INBOUND = {
-    'odk_to_crop_intake.j2': lambda farmer_id: {'farmer_identity': {'farmer_id': farmer_id, 'fayda_id': '0000123456789012'}, 'planning': [{}],
+    'odk_to_crop_intake.j2': lambda farmer_id: {'farmer_identity': {'farmer_id': farmer_id, 'fayda_id': '0000123456789012'}, 'planning': [ROW],
                                              'production_season_info': {'crop_year': '2026', 'production_season': 'SEASON_MEHER'}},
-    'dci_to_openg2p_cropsown.json.j2': lambda farmer_id: {'crop_sown_details': {'farmer_info': {'farmer_id': farmer_id}}},
+    'dci_to_openg2p_cropsown.json.j2': lambda farmer_id: {'crop_sown_details': {'production_year': '2026', 'farmer_info': {'farmer_id': farmer_id, 'demographic_info': {'identifier': {'identifier_value': '0000123456789012'}}}}},
 }
 READABLE = 'Farmer ID must be FR- plus 10 digits'
 
@@ -115,7 +116,7 @@ def test_inbound_templates_refuse_other_lengths_with_the_readable_message(templa
 
 def _identity_only(identity):
     data={'farmer_identity':identity,'production_season_info':{'crop_year':'2026','production_season':'meher'},
-          'planning':[{}],'address_info':{'woreda_id':'holding-woreda'}}
+          'planning':[ROW],'address_info':{'woreda_id':'holding-woreda'}}
     template=(ROOT/'templates'/'odk_to_crop_intake.j2').read_text(encoding='utf-8')
     return json.loads(Environment().from_string(template).render(expanded=data))['crop_farmer_lookup'][0]
 

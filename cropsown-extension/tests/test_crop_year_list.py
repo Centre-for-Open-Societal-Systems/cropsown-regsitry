@@ -187,7 +187,7 @@ def test_worker_validates_crop_year_from_each_intake_transform(
     monkeypatch.setattr(validation, "_config", WorkerSettings())
     monkeypatch.setattr(validation.G2PAttributeValueValidator, "_load",
                         AsyncMock(return_value={"CROP_YEAR": OPEN_YEARS}))
-    rules = importlib.import_module("openg2p_registry_cropsown_extension.register_domain.services.attribute_messages")
+    rules = importlib.import_module("openg2p_registry_cropsown_extension.register_domain.services.field_rules")
     monkeypatch.setattr(rules, "_translations", AsyncMock(return_value={}))
 
     match = SEASON_SECTIONS[0 if stage == "planning" else 1]

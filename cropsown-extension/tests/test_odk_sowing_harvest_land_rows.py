@@ -39,7 +39,7 @@ def harvest(row):
 def test_sowing_with_both_statuses_carries_each_land_id_and_its_answers():
     row = sowing({'cluster_status_ids': 'clustered independent',
                   'clustered_details': {**CLUSTER, 'cluster_name': 'FPC'},
-                  'independant_details': {**INDEPENDENT, 'crop_name_id': 'CROP_TEFF', 'sowing_date_gc': '2026-07-01'}})
+                  'independant_details': {**INDEPENDENT, 'crop_name_id': 'CROP_TEFF', 'area_sown': 1, 'sowing_date_gc': '2026-07-01'}})
     assert (row['land_id'], row['cluster_land_id']) == ('L1', 'C1')
     assert row['is_land_recorded'] is True and row['is_cluster_land_recorded'] is False
     assert [row[k] for k in ('cluster_region', 'cluster_zone', 'cluster_woreda', 'cluster_kebele', 'cluster_sub_kebele',
@@ -66,7 +66,7 @@ def test_harvest_independent_no_carries_the_land_details():
     ('clustered', '', 'OLD'), ('independent', 'OLD', ''), ('clustered independent', 'OLD', 'OLD'), ('', 'OLD', '')])
 def test_an_older_form_land_id_goes_to_the_side_ticked(status, land, cluster_land):
     for render_row in (sowing, harvest):
-        required = {'sowing_date_gc': '2026-07-01', 'independent_harvest_date': '2026-11-01', 'independent_qty_harvested': 8}
+        required = {'crop_name_id': 'CROP_TEFF', 'area_sown': 1, 'sowing_date_gc': '2026-07-01', 'independent_harvest_date': '2026-11-01', 'independent_qty_harvested': 8}
         row = render_row({'land_info_id': 'OLD', 'cluster_status_ids': status, 'independant_details': required})
         assert (row['land_id'], row['cluster_land_id']) == (land, cluster_land)
         assert row['is_land_recorded'] is None and row['is_cluster_land_recorded'] is None

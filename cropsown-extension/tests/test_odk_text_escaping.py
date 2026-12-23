@@ -45,8 +45,8 @@ def test_a_new_line_alone_is_stored_as_empty():
     ('<b>&</b>', '<b>&</b>'),
 ])
 def test_text_is_escaped_and_trimmed(typed, stored):
-    row = cultivation(local_name=typed, scientific_name=typed)
-    assert row['local_name'] == stored and row['scientific_name'] == stored
+    # a free-text answer; the two plant names take letters and numbers only
+    assert cultivation(seed_actual_inputs={'seed_variety': typed})['seed_variety'] == stored
 
 
 def test_ordinary_values_are_unchanged():
