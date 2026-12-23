@@ -15,6 +15,7 @@ pytest.importorskip("openg2p_registry_core")
 
 PACKAGE = os.environ.get("REGISTRY_EXTENSION_MODULE", "openg2p_registry_cropsown_extension")
 messages = importlib.import_module(PACKAGE + ".register_domain.services.attribute_messages")
+rules = importlib.import_module(PACKAGE + ".register_domain.services.field_rules")
 intake = importlib.import_module(PACKAGE + ".register_domain.services.crop_intake_service")
 from openg2p_registry_core.errors import G2PRegistryException
 from seed_rows import sections, translations, widgets
@@ -85,7 +86,7 @@ def test_the_installed_validator_rewords_what_core_refuses(monkeypatch):
     monkeypatch.setattr(core.G2PAttributeValueValidator, "enabled", property(lambda self: True))
     monkeypatch.setattr(core.G2PAttributeValueValidator, "_load", AsyncMock(
         return_value={"CROP_COMMODITY": {"CROP_MAIZE", "CROP_TEFF"}, "CROP_SEASON": {"SEASON_MEHER"}}))
-    monkeypatch.setattr(messages, "_translations", AsyncMock(return_value={}))
+    monkeypatch.setattr(rules, "_translations", AsyncMock(return_value={}))
     validator = messages.install_attribute_messages()
     field_map = {"commodity": "CROP_COMMODITY", "production_season": "CROP_SEASON"}
     with pytest.raises(G2PRegistryException) as caught:

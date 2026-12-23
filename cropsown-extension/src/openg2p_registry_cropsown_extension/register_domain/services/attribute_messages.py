@@ -11,7 +11,6 @@ The sentence is a registry translation (validation_code_choice), so it can be
 changed in the registry's language data; this module holds the default.
 """
 
-import logging
 import re
 
 DEFAULT_TEXT = "{label}: choose {noun} from the list."
@@ -99,35 +98,6 @@ def reword(message: str, messages: dict | None = None) -> str:
     return " ".join(part for part in (p.strip(" ;") for p in out) if part)
 
 
-async def _translations():
-    """Use registry language metadata; English remains available in pure probes."""
-    from openg2p_fastapi_common.context import dbengine, get_async_session_maker
-    from sqlalchemy import text
-    from sqlalchemy.exc import SQLAlchemyError
-
-    try:
-        if dbengine.get() is None:
-            return {}
-        async with get_async_session_maker()() as session:
-            value = (
-                await session.execute(
-                    text(
-                        "SELECT domain_translation FROM registry_languages WHERE is_default LIMIT 1"
-                    )
-                )
-            ).scalar_one_or_none()
-        if isinstance(value, str):
-            import json
-
-            value = json.loads(value)
-        return value if isinstance(value, dict) else {}
-    except (LookupError, RuntimeError, SQLAlchemyError, OSError, ValueError):
-        logging.getLogger(__name__).warning(
-            "Registry translations unavailable; using English defaults"
-        )
-        return {}
-
-
 def install_attribute_messages():
     from openg2p_fastapi_common.context import component_registry
     from openg2p_registry_core.errors import G2PRegistryErrorCodes, G2PRegistryException
@@ -145,6 +115,8 @@ def install_attribute_messages():
                 text = error.message or ""
                 if not problems_in(text):
                     raise
+                from .field_rules import _translations
+
                 raise G2PRegistryException(code=error.code, message=reword(text, await _translations())) from error
 
     core = G2PAttributeValueValidator.get_component()
