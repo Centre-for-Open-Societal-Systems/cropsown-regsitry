@@ -254,3 +254,14 @@ def test_sowing_seasons_are_required_while_shown():
     for node in found.values():
         rules = {a["action"]: a["condition"] for a in node["widget-data-options"]["actions"]}
         assert rules["require"] == rules["show"]
+
+
+def test_a_typed_fan_is_stored_without_spaces_and_a_blank_as_nothing():
+    pytest.importorskip("openg2p_registry_core")
+    from openg2p_registry_cropsown_extension.register_domain.services.field_rules import normalize_identity
+
+    records = [{"farmer_id": " FR-0000000001 ", "fayda_fan_id": "0012 3456 7890 1234"},
+               {"farmer_id": "  ", "fayda_fan_id": "12345"}, {"land_id": "L1"}]
+    normalize_identity(records)
+    assert records == [{"farmer_id": "FR-0000000001", "fayda_fan_id": "0012345678901234"},
+                       {"farmer_id": None, "fayda_fan_id": "12345"}, {"land_id": "L1"}]

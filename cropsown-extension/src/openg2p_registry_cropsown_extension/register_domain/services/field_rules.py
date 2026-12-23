@@ -1,9 +1,12 @@
-"""Registry translations for the code-list messages (attribute_messages).
+"""The two things the field rules still do on the server; the rules themselves are set in configuration.
 
-The field rules that were here are now set in configuration.
+The Farmer ID and FAN are stored as the lookup reads them, and attribute_messages reads the translations.
 """
 
 import logging
+
+from ...ingestion_pipeline.enricher_services.g2p_cropsown_enricher_services import (
+    FarmerReferenceError, normalize_farmer_id, normalize_uid)
 
 
 async def _translations():
@@ -33,3 +36,17 @@ async def _translations():
             "Registry field translations unavailable; using explained English defaults"
         )
         return {}
+
+
+def normalize_identity(records):
+    """"0012 3456 ..." is stored without spaces and a blank as nothing. A wrong value is left as typed:
+    the form's own format rule refuses it."""
+    for record in records or []:
+        for field, normalizer in (("farmer_id", normalize_farmer_id), ("fayda_fan_id", normalize_uid)):
+            value = record.get(field)
+            if not isinstance(value, str):
+                continue
+            try:
+                record[field] = normalizer(value) if value.strip() else None
+            except FarmerReferenceError:
+                pass

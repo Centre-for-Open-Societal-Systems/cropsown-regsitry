@@ -132,6 +132,8 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
         return True
 
     async def validate_domain_attributes(self, records: list[dict], session=None, **kwargs):
+        from .field_rules import normalize_identity
+        normalize_identity(records)
         section_id = kwargs.get("section_id")
         for record in records:
             sec_id = section_id or record.get("section_id") or record.get("_section_id")
