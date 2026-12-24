@@ -47,7 +47,7 @@ read-only.
 
 ## Staff UI overrides kept as debt
 
-The four overrides below compensate for gaps in the pinned OpenG2P platform staff UI (`deps.json`: `29d2a23`, `@openg2p/registry-widgets` `1.1.9-dev.17`). Each is kept as technical debt until OpenG2P ships the upstream fix.
+The overrides below compensate for gaps in the pinned OpenG2P platform staff UI (`deps.json`: `29d2a23`, `@openg2p/registry-widgets` `1.1.9-dev.17`). Each is kept as technical debt until OpenG2P ships the upstream fix.
 
 1. **Intake form Cancel returns to the registry (#332, G2R-259)**
    - **Why it exists:** Cancelling a new Planning, Cultivation, Sowing, or Harvesting intake form navigated to the submissions list (`/intake-form/<type>`) and ran `window.location.reload()`, leaving staff on the form instead of returning to `/<locale>/register/<type>`.
@@ -72,6 +72,12 @@ The four overrides below compensate for gaps in the pinned OpenG2P platform staf
    - **Files:** `ui/staff-ui/overrides/src/features/intake-form/components/ImportModal.tsx`, `ui/staff-ui/overrides/src/oan/sampleFiles.ts`, `docker/staff-ui/Dockerfile` (test: `test/test_import_sample_files.py`).
    - **Change vs. `29d2a23`:** Copies upstream `ImportModal.tsx` to add a **Download sample file** link above `FileUploadField` keyed by `importFileConfig?.data_model_id` in `sampleFiles.ts`, while `docker/staff-ui/Dockerfile` copies the four CSVs from `import-templates/` into `.app/public/import-templates/`. Upstream `ImportModal.tsx` has no sample-file link or template download support on import configurations.
    - **Upstream change to delete it:** Add an optional sample/template file or download endpoint to import configurations (`g2p_registry_import_file_configurations` / `importFileConfig`) and render the download link in upstream `ImportModal.tsx`.
+
+5. **Submissions page: intake ID label, List view first, List/Card switch (#248, #481, G2R-918)**
+   - **Why it exists:** The Submissions list needed its own ID label and List as the first view, and staff could change the view only through the three-dot menu.
+   - **Files:** `ui/staff-ui/overrides/src/app/[locale]/intake-form/[type]/page.tsx`, `ui/staff-ui/overrides/src/oan/ListCardToggle.tsx`, `ui/staff-ui/overrides/src/oan/viewToggle.ts` (test: `test/list-card-toggle.test.mjs`).
+   - **Change vs. `29d2a23`:** Copies the platform page. `ListCardToggle` is passed in `actions`, stores the view under the list's `viewStorageKey` and re-keys `EntityListPage` so it opens in that view (search, sort and page are the page's state and stay). Its style moves it after `PaginationBar` and hides the following `MoreMenu`, whose only items here are the two views; other pages keep `MoreMenu`.
+   - **Upstream change to delete it:** A visible view switch in `EntityListPage` (or a controlled `view`/`onViewChange` with `showViewToggle` on `MoreMenu`).
 
 ## Docker
 
