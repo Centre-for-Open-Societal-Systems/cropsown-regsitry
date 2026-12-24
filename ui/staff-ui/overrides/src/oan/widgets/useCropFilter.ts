@@ -5,13 +5,14 @@
  * table row dialog (Add crop planning, Add cultivation): the list offers only the crops of the row's
  * Crop category; a new category clears a crop that is not in it, with the details it filled; a new
  * crop fills its details from Master Data and clears those Master Data has no value for. A row opened
- * for editing keeps what it has until the user changes the category or the crop. See cropFilter.ts.
+ * for editing keeps what it has until the user changes the category or the crop. Where Master Data
+ * gives no crop a category, the platform's full list stays and no cell is touched. See cropFilter.ts.
  * Used by the select override (CascadingSelectWidget); every select without the mark is unchanged.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { setDataSource, setValues, useWidgetContext, type WidgetRootState } from '@openg2p/registry-widgets';
-import { cropCells, cropDetails, cropFits, cropList, cropOptions, type CropValue } from './cropFilter';
+import { canFilter, cropCells, cropDetails, cropFits, cropList, cropOptions, type CropValue } from './cropFilter';
 
 type Config = Record<string, any>;
 type Handler = (service: string, endpoint: string, method: string, params: Record<string, unknown>) => Promise<unknown>;
@@ -47,7 +48,7 @@ export function useCropFilter(config: Config): Config {
         let current = true;
         loadCrops(dataSourceRequestHandler, source)
             .then((list) => {
-                if (current) setCrops(list);
+                if (current && canFilter(list)) setCrops(list);
             })
             .catch(() => undefined); // the platform's own full list stays
         return () => {

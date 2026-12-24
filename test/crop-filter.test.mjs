@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
   CROP_FILTER,
+  canFilter,
   cropCells,
   cropDetails,
   cropFits,
@@ -76,6 +77,17 @@ test('a crop fills its details and clears those Master Data has none for; croppi
     'cs_planning_details_table-dlg-2-local_name': null,
     'cs_planning_details_table-dlg-2-cropping_system': 'CS_MONO',
   });
+});
+
+test('values without attributes leave the platform list and the row alone', () => {
+  // As Master Data answers where it returns no attributes on code values.
+  const bare = crops.map(({ value_code, value_display }) => ({ value_code, value_display }));
+  assert.equal(canFilter(bare), false);
+  assert.equal(canFilter(crops), true);
+  assert.equal(canFilter([]), false);
+  // Such a list is never taken up: with no list, the hook changes neither the options nor a cell.
+  const hook = read('ui/staff-ui/overrides/src/oan/widgets/useCropFilter.ts');
+  assert.match(hook, /if \(current && canFilter\(list\)\) setCrops\(list\);/);
 });
 
 test('the list is read from the attribute values answer', () => {

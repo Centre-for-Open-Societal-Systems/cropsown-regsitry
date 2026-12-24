@@ -46,6 +46,10 @@ const text = (value: unknown) => (value === null || value === undefined ? '' : S
 
 export const categoryOf = (crop: CropValue | undefined) => text(crop?.attributes?.category);
 
+// Whether this Master Data gives categories at all. An API that returns no attributes does not:
+// the Crop list and the row's cells are then left as the platform has them.
+export const canFilter = (crops: CropValue[]) => crops.some((crop) => categoryOf(crop) !== '');
+
 // The crops of a category, as select options in the list's own order. No category:
 // no crops, unless the row already has a crop (an older row), which stays listed.
 export function cropOptions(crops: CropValue[], category: unknown, current?: unknown): Option[] {

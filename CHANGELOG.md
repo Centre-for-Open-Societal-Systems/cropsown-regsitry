@@ -18,6 +18,7 @@ the git log and the pull requests.
   chosen Crop category in Master Data. Choosing a crop fills Scientific name (and Local name and, in Planning, Growth
   duration once Master Data has them) and clears those Master Data has none for; Cropping system is filled only when
   Master Data defines one. A new category clears a crop that is not in it. Planned date and area stay as typed.
+  Where Master Data gives no crop a category, the full list stays and nothing is filled or cleared.
   Crop's own field part; no core change.
 - Staff pick dates in the Gregorian calendar, in place of the Ethiopian one. Stored values do not change.
 - Crop maps take any place on Earth (latitude -90..90, longitude -180..180) instead of Ethiopia only.
