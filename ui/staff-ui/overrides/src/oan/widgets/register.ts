@@ -20,3 +20,7 @@ widgetRegistry.register({ widget: 'number', component: OanNumberWidget as never 
 // The Ethiopian-calendar date popup is lifted out of clipping ancestors (the dialog
 // body, table scrollers), so it opens fully visible; one fix covers every date entry.
 installCalendarPopupPlacement();
+
+// Intake form Previous/Next: an available button is highlighted, an unavailable one muted (G2R-919).
+import { installSectionNavStyle } from './sectionNav';
+installSectionNavStyle();

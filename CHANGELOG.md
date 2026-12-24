@@ -14,6 +14,9 @@ the git log and the pull requests.
 
 ### Changed
 
+- Intake form Previous and Next (G2R-919): a button that can be used has a filled, contrasting look with its label
+  and arrow; one that cannot is muted and cannot be clicked, tapped or reached with the keyboard. The first section
+  shows a muted Previous instead of none. Crop's own style on the platform's buttons; no core change.
 - Staff pick dates in the Gregorian calendar, in place of the Ethiopian one. Stored values do not change.
 - Crop maps take any place on Earth (latitude -90..90, longitude -180..180) instead of Ethiopia only.
 - Submissions open in List view for everyone (a view chosen earlier on the old setting is reset once).
