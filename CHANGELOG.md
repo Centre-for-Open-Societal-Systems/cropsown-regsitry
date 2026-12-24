@@ -18,6 +18,7 @@ the git log and the pull requests.
   cultivation and both cluster tables sets Start and End from the season's start and end month and day in Master Data
   (CROP_SEASON) and the crop year; a season that runs past the year end ends in the next year. Start and End are
   read-only. Crop's own field part; no core change.
+- Staff pick dates in the Gregorian calendar, in place of the Ethiopian one. Stored values do not change.
 - Crop maps take any place on Earth (latitude -90..90, longitude -180..180) instead of Ethiopia only.
 - Submissions open in List view for everyone (a view chosen earlier on the old setting is reset once).
 - Map location: Latitude and Longitude are read-only and filled only by Use my location, which sits beside them; clicking or dragging the map no longer moves the pin; the device's coordinates are kept whole instead of rounded to 7 places; a refused, timed-out or unavailable location says how to try again.
