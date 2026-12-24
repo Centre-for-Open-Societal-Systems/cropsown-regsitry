@@ -46,7 +46,7 @@ Farmer Registry change ──profile notice──▶ WebSub receiver ─▶ inge
   approved) or cannot be reached, the approver is told that reason. Rejecting never waits. With the setting unset,
   such a record can be submitted but not approved. A FAN that is not the Farmer's own is refused at Submit or at
   approval. A record entered with only a Farmer ID takes the Farmer's FAN at Submit, or at approval when the Farmer
-  arrives later (`meta_data/data-fixes/crop_sown_farmer_fan.sql` fills older records).
+  arrives later. Records approved before this keep an empty FAN, and a search by FAN does not find them.
 * **Intake auto-approve (accepted tradeoff).** The pipeline-only Farmer intake form is bound to a policy that
   approves without a task. What guards it is that no human can use that form and that the details come from a signed
   Farmer Registry message: the search answer the enricher verified, or the profile notice. Anyone who may post to
