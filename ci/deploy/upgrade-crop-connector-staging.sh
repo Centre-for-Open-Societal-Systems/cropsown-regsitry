@@ -53,6 +53,21 @@ for secret in "$NAMESPACE/cropsown-connector" "$NAMESPACE/cropsown-ecr" "$NAMESP
   kubectl get secret -n "${secret%%/*}" "${secret#*/}" -o name > /dev/null || { echo "Secret $secret is missing." >&2; exit 1; }
 done
 
+# Hand-made Secrets and keys the definitions Job reads (its optional: true refs). Plain text: no PyYAML on the agents.
+definition_secrets() {
+  python3 - "$1" <<'PY'
+import sys
+lines = open(sys.argv[1], encoding="utf-8").read().splitlines()
+refs = set()
+for at, line in enumerate(lines):
+    if line.strip() == "secretKeyRef:":
+        ref = {k.strip(): v.strip() for k, _, v in (part.partition(":") for part in lines[at + 1:at + 4])}
+        if ref.get("optional") == "true" and ref.get("name") and ref.get("key"):
+            refs.add(f"{ref['name']} {ref['key']}")
+print("\n".join(sorted(refs)))
+PY
+}
+
 # 2. The connector image of the build that was promoted.
 # A function, not a here-document inside <( ): bash 4.2 (the build agents) cannot parse the
 # quotes in this script inside a process substitution ("bad substitution: no closing `)'").
@@ -117,7 +132,7 @@ echo "ui: $CONNECTOR_UI_IMAGE_REPOSITORY@$CONNECTOR_UI_IMAGE_DIGEST"
 python3 - "$STATE/override.values.json" "$CONNECTOR_IMAGE_REPOSITORY" "$CONNECTOR_IMAGE_DIGEST" "$CONNECTOR_UI_IMAGE_REPOSITORY" "$CONNECTOR_UI_IMAGE_DIGEST" "$BUILD_TAG" <<'PY'
 import json, sys
 path, repository, digest, ui_repository, ui_digest, tag = sys.argv[1:7]
-override = {name: {"image": {"repository": repository, "tag": tag, "digest": digest}} for name in ("api", "worker", "beat")}
+override = {name: {"image": {"repository": repository, "tag": tag, "digest": digest}} for name in ("api", "worker", "beat", "consumer")}
 override["ui"] = {"image": {"repository": ui_repository, "tag": tag, "digest": ui_digest}}
 json.dump(override, open(path, "w"), indent=2)
 PY
@@ -126,6 +141,14 @@ PY
 helm lint "$CHART" -f "$VALUES" -f "$STATE/override.values.json" -f "$DEFINITIONS"
 helm get manifest "$RELEASE" -n "$NAMESPACE" > "$STATE/current.yaml"
 helm template "$RELEASE" "$CHART" -n "$NAMESPACE" -f "$VALUES" -f "$STATE/override.values.json" -f "$DEFINITIONS" > "$STATE/target.yaml"
+# A missing one fails the definitions hook (even for enabled: false) and --atomic rolls everything back.
+helm template "$RELEASE" "$CHART" -n "$NAMESPACE" -f "$VALUES" -f "$STATE/override.values.json" -f "$DEFINITIONS" \
+  --show-only templates/definitions-job.yaml > "$STATE/definitions-job.yaml"
+while read -r secret key; do
+  [ -n "$secret" ] || continue
+  kubectl get secret -n "$NAMESPACE" "$secret" -o go-template="{{with index .data \"$key\"}}x{{end}}" 2> /dev/null | grep -q x \
+    || { echo "Secret $NAMESPACE/$secret, read by a connector definition, has no '$key' (or is missing). Create it first." >&2; exit 1; }
+done < <(definition_secrets "$STATE/definitions-job.yaml")
 echo "=== manifest diff (running release -> git chart + values + image build $BUILD_TAG) ==="
 diff -u "$STATE/current.yaml" "$STATE/target.yaml" || true
 echo "=== end of diff ==="
@@ -150,6 +173,12 @@ for d in api worker beat; do
 done
 got=$(kubectl get deployment -n "$NAMESPACE" "$RELEASE-ui" -o jsonpath='{.spec.template.spec.containers[0].image}')
 test "$got" = "$CONNECTOR_UI_IMAGE_REPOSITORY@$CONNECTOR_UI_IMAGE_DIGEST" || { echo "$RELEASE-ui runs $got" >&2; exit 1; }
+# The Kafka consumer exists only where consumer.enabled is true.
+if kubectl get deployment -n "$NAMESPACE" "$RELEASE-consumer" > /dev/null 2>&1; then
+  kubectl rollout status -n "$NAMESPACE" "deployment/$RELEASE-consumer" --timeout=300s
+  got=$(kubectl get deployment -n "$NAMESPACE" "$RELEASE-consumer" -o jsonpath='{.spec.template.spec.containers[0].image}')
+  test "$got" = "$CONNECTOR_IMAGE_REPOSITORY@$CONNECTOR_IMAGE_DIGEST" || { echo "$RELEASE-consumer runs $got" >&2; exit 1; }
+fi
 API_POD=$(kubectl get pod -n "$NAMESPACE" -l "app.kubernetes.io/instance=$RELEASE,app.kubernetes.io/component=api" -o name | head -n 1)
 kubectl exec -n "$NAMESPACE" "${API_POD#pod/}" -- python -c '
 import urllib.error, urllib.request
