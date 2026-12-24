@@ -1,6 +1,6 @@
 # Farmer from the Farmer Registry (signed search)
 
-Describes how a Farmer reaches this registry from the Farmer Registry (`farmer-enrichment.md` covers the lookup identity and secrets). Almost all of it is OpenG2P's own pipeline and configuration.
+Describes how a Farmer reaches this registry from the Farmer Registry ([Farmer lookup: identity and keys](farmer-enrichment.md) covers who signs the search). Almost all of it is OpenG2P's own pipeline and configuration.
 
 ```
 Submit (Crop)                  Crop pipeline                                              Farmer Registry
@@ -69,6 +69,12 @@ The same template (`crop_farmer_search_response_intake.j2`) handles the rest of 
 * A farmer who is `INACTIVE` and new to Crop gets `record_status` and the reason from a section that only this intake
   form has (`cropsown_farmer_intake_status_section`). An update reads the identity section only, so it never changes
   an existing farmer's status.
+
+A notice that has to change a detail in the identity section fails as a whole, status included, while an identity change
+for that farmer is waiting for approval; this covers a reactivation that clears a stored reason, and an Inactive notice
+only if it also changes such a detail. The platform tries it six times, about 20 seconds apart, then shows it as FAILED
+in Incoming Messages with no change request, and staff cannot process it again there. It is not taken up again: only a
+later notice from the Farmer Registry for that farmer, after the waiting change is decided, brings the change in.
 
 On every approved farmer change the Farmer Registry also publishes `farmer-registry.farmer-profile.v1`: the farmer
 id and the same `farmer_reference` block as the search answer (without the photo and the land list). The Crop
