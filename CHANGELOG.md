@@ -14,6 +14,22 @@ the git log and the pull requests.
 
 ### Changed
 
+- Crop by category (G2R-921): in Add crop planning and Add cultivation the Crop list shows only the crops of the
+  chosen Crop category in Master Data. Choosing a crop fills Scientific name (and Local name and, in Planning, Growth
+  duration once Master Data has them) and clears those Master Data has none for; Cropping system is filled only when
+  Master Data defines one. A new category clears a crop that is not in it. Planned date and area stay as typed.
+  Where Master Data gives no crop a category, the full list stays and nothing is filled or cleared.
+  Crop's own field part; no core change.
+- Season fills Start date and End date on the screen (G2R-923): picking the Season in Add crop planning, Add
+  cultivation and both cluster tables sets Start and End from the season's start and end month and day in Master Data
+  (CROP_SEASON) and the crop year; a season that runs past the year end ends in the next year. Start and End can still be
+  typed: a season without dates in Master Data fills nothing. A changed Season with no dates empties the ones the
+  previous season gave, a row opened after the crop year changed moves the season's dates to it, and typed dates of
+  an unchanged season are kept. Crop's own field part; no core change.
+- New intake lists the forms in crop stage order (G2R-917): Planning, Cultivation, Sowing, Harvesting. OpenG2P sorts
+  them by their key, so the keys are now `Crop 1 planning intake` to `Crop 4 harvesting intake`; the names people see
+  stay the same in every language. Approval tasks raised before the change show the form's English name.
+- Staff pick dates in the Gregorian calendar, in place of the Ethiopian one. Stored values do not change.
 - Planning Land ID is checked against the Farmer Registry when the Crop planning details section is saved (Next) and
   again at Submit (G2R-926): when the plot is registered ("Is plot
   registered?" Yes or not answered), the Land ID must be one of the farmer's lands, and the row takes that land's Total
@@ -24,6 +40,9 @@ the git log and the pull requests.
 
 ### Fixed
 
+- A Farmer Registry update that changes a farmer's name now changes the Farmer name and the record title too.
+- A farmer who is Inactive in the Farmer Registry and new to Crop is added as Inactive, with the reason if the message
+  has one.
 - Submissions ID column (G2R-913): a Planning file import row with only the FAN, and a DCI submission, now show the
   Farmer ID, or the FAN when there is no Farmer ID. They showed a blank ID and the farmer's name with the year.
 - File import accepts negative latitude and longitude and refuses values outside -90..90 and -180..180 in plain words; it used to refuse every negative coordinate. Coordinates are kept exactly as written.
@@ -94,6 +113,10 @@ the git log and the pull requests.
 
 ### Known issues
 
+- A farmer who is Active again keeps the old inactive reason text.
+- A Farmer Registry notice that changes a farmer's details is not applied, status included, while another identity
+  change for that farmer is waiting for approval. This includes a reactivation of a farmer whose saved full name is
+  out of date against the name parts ([farmer search](docs/farmer-from-registry-search.md)).
 - 13 search fields of the Harvest, Infestation, Planning, Production and Sowing registers are not columns, so they
   never reach `search_text` and a record cannot be found by them. They are listed in `test/test_search_text.py`.
 - `scripts/bump-rp-version.sh` moves only the Dockerfiles and the `Jenkinsfile`. The platform version in
