@@ -111,7 +111,8 @@ the git log and the pull requests.
 
 - A farmer who is Active again keeps the old inactive reason text.
 - A Farmer Registry notice that changes a farmer's details is not applied, status included, while another identity
-  change for that farmer is waiting for approval ([farmer search](docs/farmer-from-registry-search.md)).
+  change for that farmer is waiting for approval. This includes a reactivation of a farmer whose saved full name is
+  out of date against the name parts ([farmer search](docs/farmer-from-registry-search.md)).
 - 13 search fields of the Harvest, Infestation, Planning, Production and Sowing registers are not columns, so they
   never reach `search_text` and a record cannot be found by them. They are listed in `test/test_search_text.py`.
 - `scripts/bump-rp-version.sh` moves only the Dockerfiles and the `Jenkinsfile`. The platform version in

@@ -71,8 +71,9 @@ The same template (`crop_farmer_search_response_intake.j2`) handles the rest of 
   an existing farmer's status.
 
 A notice that has to change a detail in the identity section fails as a whole, status included, while an identity change
-for that farmer is waiting for approval. A notice that changes only the status goes through. The full name counts as a
-detail, so this includes a farmer whose stored full name is behind the name parts. The platform tries it six times, about 20 seconds apart, then shows it as FAILED
+for that farmer is waiting for approval. A notice that changes only the status goes through. Known limit: the full name
+counts as a detail, so a farmer whose stored full name is out of date against the name parts is affected even when
+only the status changed. The platform tries it six times, about 20 seconds apart, then shows it as FAILED
 in Incoming Messages with no change request, and staff cannot process it again there. It is not taken up again: only a
 later notice from the Farmer Registry for that farmer, after the waiting change is decided, brings the change in.
 

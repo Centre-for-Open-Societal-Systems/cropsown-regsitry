@@ -193,3 +193,12 @@ def test_a_reactivation_carrying_the_name_that_is_waiting_for_approval_is_refuse
     assert "pending change request already exists" in raised
     assert ingestion_status == "PENDING"  # tried again, then FAILED
     assert new == []
+
+
+def test_a_reactivation_of_a_farmer_with_an_outdated_full_name_is_refused_while_a_change_waits(reactivate):
+    """A known limit: the notice carries the full name, so an outdated one makes it an identity change too."""
+    names = {**STORED, "farmer_name": "Abebe Kebede Tadesse"}
+    raised, ingestion_status, new = reactivate(names, {"mobile_number": "912345678"}, STORED)
+    assert "pending change request already exists" in raised
+    assert ingestion_status == "PENDING"
+    assert new == []
