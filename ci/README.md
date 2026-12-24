@@ -7,9 +7,19 @@ What checks a change to this repository, and where each check runs. Chart delive
 
 | Runner | Trigger | What it runs |
 | --- | --- | --- |
-| GitHub Actions, [`checks.yml`](../.github/workflows/checks.yml) | every push and pull request | `contracts`: `ci/validate.sh`, the record number link drawn with the pinned widget library ([`widgets/check-record-link.sh`](widgets/check-record-link.sh)), the connector chart render, and in the [test image](refactor/profile-tests.Dockerfile): `cropsown-extension/tests`, the native metadata rehearsal and the signed HTTP onboarding gate. `chart`: Helm dependency build, lint and render. |
+| GitHub Actions, [`checks.yml`](../.github/workflows/checks.yml) | every push and pull request | `contracts`: `ci/validate.sh`, the connector chart render, and in the [test image](refactor/profile-tests.Dockerfile): `cropsown-extension/tests`, the native metadata rehearsal and the signed HTTP onboarding gate. `chart`: Helm dependency build, lint and render. |
 | Jenkins, [`Jenkinsfile`](../Jenkinsfile) | one multibranch job | `staging` branch: [`pipelines/staging.groovy`](pipelines/staging.groovy). Everything else, including pull requests: [`pipelines/dev.groovy`](pipelines/dev.groovy), which starts with `validate.sh --native` in the test image. Only `develop` goes on to publish and deploy. Neither deploys until every GitHub check of the commit is green ([`deploy/require-green-checks.sh`](deploy/require-green-checks.sh)). |
 | Jenkins, [`Jenkinsfile.operator`](../Jenkinsfile.operator) | started by hand only | Operator actions ([`pipelines/operator.groovy`](pipelines/operator.groovy)). `develop`: `publish-only`, `fresh-install`, `connector-plan`, `connector-upgrade`. `main`: `prod-dry-run`, `prod-deploy` ([`pipelines/prod.groovy`](pipelines/prod.groovy), [`deploy/deploy-prod.sh`](deploy/deploy-prod.sh)). |
+
+## Record number link
+
+[`widgets/check-record-link.sh`](widgets/check-record-link.sh) draws the record number link on the farmer's page with the
+widget library the staff UI is pinned to. No pipeline runs it: run it by hand whenever the pinned widget library changes
+(`ui/staff-ui/deps.json`). It needs Node and network access to GitHub and npm.
+
+```bash
+bash ci/widgets/check-record-link.sh
+```
 
 ## validate.sh
 

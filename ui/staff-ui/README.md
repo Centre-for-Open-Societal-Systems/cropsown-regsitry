@@ -75,7 +75,7 @@ The five overrides below compensate for gaps in the pinned OpenG2P platform staf
 
 5. **Record number link on the farmer's page**
    - **Why it exists:** The platform's table widgets have no link setting, and a read-only cell shows any custom widget as plain text; only `parent-lookup` is looked up in the widget registry.
-   - **Files:** `ui/staff-ui/overrides/src/oan/widgets/RecordLinkWidget.tsx`, `recordLink.ts`, `register.ts` (column settings `oan-record-register` and `oan-record-rows`; tests: `test/record-link.test.mjs`, `ci/widgets/check-record-link.sh`).
+   - **Files:** `ui/staff-ui/overrides/src/oan/widgets/RecordLinkWidget.tsx`, `recordLink.ts`, `register.ts` (column settings `oan-record-register` and `oan-record-rows`; tests: `test/record-link.test.mjs`, `ci/widgets/check-record-link.sh`, which no pipeline runs: run it by hand whenever the pinned widget library changes).
    - **Change vs. `29d2a23`:** Registers `parent-lookup` as a pass-through: a marked column shows a link to the one row with that record number, every other column renders the platform's lookup.
    - **Upstream change to delete it:** A link setting on table columns.
 
