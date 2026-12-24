@@ -14,6 +14,9 @@ the git log and the pull requests.
 
 ### Changed
 
+- Intake form Previous and Next (G2R-919): a button that can be used has a filled, contrasting look with its label
+  and arrow; one that cannot is muted and cannot be clicked, tapped or reached with the keyboard. The first section
+  shows a muted Previous instead of none. Crop's own style on the platform's buttons; no core change.
 - Submissions has a visible List | Card switch beside the page arrows (G2R-918), in place of the three-dot menu:
   List is the default, the active view is highlighted and one click switches; the search, sort and page stay.
   Other lists and the user menu are unchanged. Crop's own Submissions page; no core change.
