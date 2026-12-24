@@ -15351,9 +15351,9 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
  "Record status": "Record status",
  "Record number": "Record number",
  "oan_farmer_lookup_looking": "Looking for the farmer…",
- "oan_farmer_lookup_missing": "This farmer is not in Crop yet. Their details are fetched from the Farmer Registry when you click Next.",
+ "oan_farmer_lookup_missing": "This farmer is not in Crop yet; the details are fetched from the Farmer Registry at the next step.",
  "oan_plan_pick": "The farmer''s plans",
  "oan_plan_pick_choose": "Choose a plan (plot, season and crop)",
- "oan_plan_pick_none": "No plan of this farmer for this crop year and season is in Crop yet. Enter the Land ID of the plan."
+ "oan_plan_pick_none": "No plan of this farmer for this crop year and season is in Crop yet; enter the Land ID of the plan."
 }')
 ON CONFLICT ("language_id") DO UPDATE SET "language_code" = EXCLUDED."language_code", "language_label" = EXCLUDED."language_label", "language_flag_base64" = EXCLUDED."language_flag_base64", "is_default" = EXCLUDED."is_default", "core_translation" = EXCLUDED."core_translation", "domain_translation" = EXCLUDED."domain_translation";

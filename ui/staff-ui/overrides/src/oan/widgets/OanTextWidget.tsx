@@ -125,7 +125,7 @@ function FarmerLookupField({ config }: { config: Config }) {
                     {say(
                         t,
                         'oan_farmer_lookup_missing',
-                        'This farmer is not in Crop yet. Their details are fetched from the Farmer Registry when you click Next.',
+                        'This farmer is not in Crop yet; the details are fetched from the Farmer Registry at the next step.',
                     )}
                 </p>
             )}
@@ -214,7 +214,7 @@ function PlanPickField({ config }: { config: Config }) {
                         </label>
                     ) : (
                         <p className="text-sm text-neutral-first/70" role="status">
-                            {say(t, 'oan_plan_pick_none', 'No plan of this farmer for this crop year and season is in Crop yet. Enter the Land ID of the plan.')}
+                            {say(t, 'oan_plan_pick_none', 'No plan of this farmer for this crop year and season is in Crop yet; enter the Land ID of the plan.')}
                         </p>
                     )}
                 </div>
