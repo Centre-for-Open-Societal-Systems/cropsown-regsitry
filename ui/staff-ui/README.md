@@ -47,7 +47,7 @@ read-only.
 
 ## Staff UI overrides kept as debt
 
-The five overrides below compensate for gaps in the pinned OpenG2P platform staff UI (`deps.json`: `29d2a23`, `@openg2p/registry-widgets` `1.1.9-dev.17`). Each is kept as technical debt until OpenG2P ships the upstream fix.
+The overrides below compensate for gaps in the pinned OpenG2P platform staff UI (`deps.json`: `29d2a23`, `@openg2p/registry-widgets` `1.1.9-dev.17`). Each is kept as technical debt until OpenG2P ships the upstream fix.
 
 1. **Intake form Cancel returns to the registry (#332, G2R-259)**
    - **Why it exists:** Cancelling a new Planning, Cultivation, Sowing, or Harvesting intake form navigated to the submissions list (`/intake-form/<type>`) and ran `window.location.reload()`, leaving staff on the form instead of returning to `/<locale>/register/<type>`.
@@ -78,6 +78,12 @@ The five overrides below compensate for gaps in the pinned OpenG2P platform staf
    - **Files:** `ui/staff-ui/overrides/src/oan/widgets/RecordLinkWidget.tsx`, `recordLink.ts`, `register.ts` (column settings `oan-record-register` and `oan-record-rows`; tests: `test/record-link.test.mjs`, `ci/widgets/check-record-link.sh`, which no pipeline runs: run it by hand whenever the pinned widget library changes).
    - **Change vs. `29d2a23`:** Registers `parent-lookup` as a pass-through: a marked column shows a link to the one row with that record number, every other column renders the platform's lookup.
    - **Upstream change to delete it:** A link setting on table columns.
+
+6. **Submissions page: intake ID label, List view first, List/Card switch (#248, #481, G2R-918)**
+   - **Why it exists:** The Submissions list needed its own ID label and List as the first view, and staff could change the view only through the three-dot menu.
+   - **Files:** `ui/staff-ui/overrides/src/app/[locale]/intake-form/[type]/page.tsx`, `ui/staff-ui/overrides/src/oan/ListCardToggle.tsx`, `ui/staff-ui/overrides/src/oan/viewToggle.ts` (test: `test/list-card-toggle.test.mjs`).
+   - **Change vs. `29d2a23`:** Copies the platform page. `ListCardToggle` is passed in `actions`, stores the view under the list's `viewStorageKey` and re-keys `EntityListPage` so it opens in that view (search, sort and page are the page's state and stay). Its style moves it after `PaginationBar` and hides the following `MoreMenu`, whose only items here are the two views; other pages keep `MoreMenu`.
+   - **Upstream change to delete it:** A visible view switch in `EntityListPage` (or a controlled `view`/`onViewChange` with `showViewToggle` on `MoreMenu`).
 
 ## Docker
 

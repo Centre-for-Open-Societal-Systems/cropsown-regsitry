@@ -14,6 +14,9 @@ the git log and the pull requests.
 
 ### Changed
 
+- Submissions has a visible List | Card switch beside the page arrows (G2R-918), in place of the three-dot menu:
+  List is the default, the active view is highlighted and one click switches; the search, sort and page stay.
+  Other lists and the user menu are unchanged. Crop's own Submissions page; no core change.
 - Crop by category (G2R-921): in Add crop planning and Add cultivation the Crop list shows only the crops of the
   chosen Crop category in Master Data. Choosing a crop fills Scientific name (and Local name and, in Planning, Growth
   duration once Master Data has them) and clears those Master Data has none for; Cropping system is filled only when
