@@ -20,9 +20,12 @@ import { TextInputWidget, setValues, useWidgetContext, type WidgetRootState } fr
 import {
     FARMER_LOOKUP,
     PLAN_PICK,
+    cellsToClear,
     farmerDetails,
     isCompleteId,
+    isStaleFill,
     isYes,
+    normalizeId,
     otherId,
     planCells,
     planChoices,
@@ -31,6 +34,7 @@ import {
     farmerPlans,
     findFarmer,
     listLabels,
+    type Filled,
     type Handler,
     type IdKind,
     type Labels,
@@ -39,6 +43,10 @@ import {
 type Config = Record<string, any>;
 
 const DELAY_MS = 400;
+// Kept outside the fields, which are mounted again when a section or row dialog reopens:
+// what the last look-up of each Farmer ID and FAN pair filled, and the cells each row's last picked plan set.
+const lookupFills = new Map<string, Filled>();
+const pickedCells = new Map<string, Record<string, unknown>>();
 const say = (t: ReturnType<typeof useTranslations>, key: string, fallback: string) => (t.has(key) ? t(key) : fallback);
 
 function useHandler(): Handler | undefined {
@@ -55,9 +63,16 @@ function FarmerLookupField({ config }: { config: Config }) {
     const other = useSelector((state: WidgetRootState) => (state.widget.values as Record<string, unknown>)[mark.other]);
     const [state, setState] = useState<{ status: 'idle' | 'looking' | 'found' | 'missing'; details?: FarmerDetails }>({ status: 'idle' });
 
+    const pair = [widgetId, mark.other].sort().join('|');
     const otherRef = useRef(other);
     otherRef.current = other;
     useEffect(() => {
+        // A corrected identifier empties what was filled from the old one, then looks up again.
+        if (isStaleFill(lookupFills.get(pair), widgetId, mark.kind, value, otherRef.current)) {
+            lookupFills.delete(pair);
+            otherRef.current = '';
+            dispatch(setValues({ [mark.other]: '' } as never));
+        }
         // Looked up only when this identifier is complete and the other one is still empty, i.e.
         // when the user enters one of them; the identifier the look-up fills does not look up again.
         if (!request || !isCompleteId(mark.kind, value) || String(otherRef.current ?? '').trim()) {
@@ -73,7 +88,10 @@ function FarmerLookupField({ config }: { config: Config }) {
                     if (!record) return setState({ status: 'missing' });
                     const details = farmerDetails(record);
                     const fill = otherId(mark.kind, details, otherRef.current);
-                    if (fill) dispatch(setValues({ [mark.other]: fill } as never));
+                    if (fill) {
+                        lookupFills.set(pair, { source: widgetId, from: normalizeId(mark.kind, value), value: fill });
+                        dispatch(setValues({ [mark.other]: fill } as never));
+                    }
                     setState({ status: 'found', details });
                 })
                 .catch(() => current && setState({ status: 'idle' }));
@@ -177,7 +195,13 @@ function PlanPickField({ config }: { config: Config }) {
                                 onChange={(event) => {
                                     const choice = choices.find((c) => c.key === event.target.value);
                                     setChosen(event.target.value);
-                                    if (choice && prefix) dispatch(setValues(planCells(choice.plan, prefix, mark.fill) as never));
+                                    if (!choice || !prefix) return;
+                                    const cells = planCells(choice.plan, prefix, mark.fill);
+                                    // A row filled before this screen was loaded: the plan of its Land ID.
+                                    const held = plans?.find((p) => String(p.land_id) === String(values[`${prefix}land_id`]));
+                                    const previous = pickedCells.get(prefix) ?? (held ? planCells(held, prefix, mark.fill) : {});
+                                    pickedCells.set(prefix, cells);
+                                    dispatch(setValues({ ...cellsToClear(previous, cells, values), ...cells } as never));
                                 }}
                             >
                                 <option value="">{say(t, 'oan_plan_pick_choose', 'Choose a plan (plot, season and crop)')}</option>

@@ -81,6 +81,16 @@ export function otherId(kind: IdKind, details: FarmerDetails, current: unknown):
     return value || null;
 }
 
+// The last fill of a Farmer ID and FAN pair: the field looked up from, its identifier, and what
+// the look-up put in the other field. One per pair, so a later look-up the other way replaces it.
+export type Filled = { source: string; from: string; value: string };
+
+// The filled identifier no longer belongs once the one it came from changes. Only while the
+// field still holds what the look-up put there: a value typed over it is the user's.
+export function isStaleFill(filled: Filled | undefined, source: string, kind: IdKind, value: unknown, other: unknown): boolean {
+    return filled?.source === source && normalizeId(kind, value) !== filled.from && text(other) === filled.value;
+}
+
 // A Crop sown record of the intake's crop year and season (either may be unknown yet).
 export function sameSeason(record: Row, cropYear: unknown, season: unknown): boolean {
     const year = text(cropYear);
@@ -121,6 +131,17 @@ export function planCells(plan: Row, prefix: string, columns: string[]): Record<
         if (value !== undefined && value !== null && text(value) !== '') cells[`${prefix}${column}`] = value;
     }
     return cells;
+}
+
+// The cells the previous pick set that the next one does not, emptied. A cell the user has
+// changed since is left alone.
+export function cellsToClear(
+    previous: Record<string, unknown>,
+    next: Record<string, unknown>,
+    row: Record<string, unknown>,
+): Record<string, string> {
+    const stale = Object.keys(previous).filter((key) => !(key in next) && text(row[key]) === text(previous[key]));
+    return Object.fromEntries(stale.map((key) => [key, '']));
 }
 
 // The dialog row prefix of a table cell ("<table>-dlg-<n>-"), or null outside a row dialog.

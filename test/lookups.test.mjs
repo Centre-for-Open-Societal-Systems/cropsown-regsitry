@@ -5,9 +5,11 @@ import {
   CROP_SOWN_REGISTER,
   FARMER_REGISTER,
   PLANNING_REGISTER,
+  cellsToClear,
   exactRecord,
   farmerDetails,
   isCompleteId,
+  isStaleFill,
   isYes,
   normalizeId,
   otherId,
@@ -139,6 +141,35 @@ test('helpers: dialog row prefix, Yes, and the routes\' rows', () => {
   assert.deepEqual(rowsOf([2]), [2]);
   assert.deepEqual(rowsOf({}), []);
   assert.equal(exactRecord([abebe, abebe], 'farmer_id', 'FR-9000000001'), undefined);
+});
+
+test('a corrected Farmer ID or FAN drops what was filled from the old one', () => {
+  const filled = { source: 'farmer_id', from: 'FR-9000000001', value: '9000000000000001' };
+  const stale = (last, value, other) => isStaleFill(last, 'farmer_id', 'farmer_id', value, other);
+  assert.equal(stale(filled, 'FR-9000000002', '9000000000000001'), true);
+  assert.equal(stale(filled, '', '9000000000000001'), true);
+  assert.equal(stale(filled, ' fr-9000000001 ', '9000000000000001'), false);
+  assert.equal(stale(filled, 'FR-9000000002', '9999999999999999'), false);
+  assert.equal(stale(undefined, 'FR-9000000002', '9000000000000001'), false);
+  // The last fill went the other way (from the FAN), so the Farmer ID field drops nothing.
+  assert.equal(stale({ ...filled, source: 'fayda_fan_id' }, '', '9000000000000001'), false);
+  const component = read('ui/staff-ui/overrides/src/oan/widgets/OanTextWidget.tsx');
+  assert.match(component, /if \(isStaleFill\(lookupFills\.get\(pair\)[\s\S]*?dispatch\(setValues\(\{ \[mark\.other\]: '' \}/);
+  assert.match(component, /lookupFills\.set\(pair, \{ source: widgetId, from: normalizeId\(mark\.kind, value\), value: fill \}\);/);
+});
+
+test('picking another plan empties what only the previous one filled, not what the user changed', () => {
+  const columns = planMark().fill;
+  const first = planCells({ ...plans[0], seed_variety: 'BH-661', latitude: '7.1' }, 'r-', columns);
+  const second = planCells(plans[1], 'r-', columns);
+  const row = { ...first, 'r-latitude': '7.2' };
+  const cleared = cellsToClear(first, second, row);
+  assert.equal(cleared['r-seed_variety'], '');
+  assert.equal(cleared['r-scientific_name'], '');
+  assert.ok(!('r-latitude' in cleared), 'typed over');
+  assert.ok(!('r-land_id' in cleared), 'set again by the second plan');
+  const component = read('ui/staff-ui/overrides/src/oan/widgets/OanTextWidget.tsx');
+  assert.match(component, /setValues\(\{ \.\.\.cellsToClear\(previous, cells, values\), \.\.\.cells \}/);
 });
 
 function planMark() {
