@@ -18,6 +18,7 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.pool import StaticPool
+from sqlalchemy.schema import CreateTable
 
 pytest.importorskip("openg2p_registry_celery_worker")
 
@@ -107,7 +108,8 @@ def reactivate(monkeypatch):
                   core.IncomingEnrichedTransformedData, core.IncomingRawDataPayload, models.G2PRegisterFarmer)
         async with engine.begin() as connection:
             for model in tables:
-                await connection.run_sync(model.__table__.create)
+                # The table only: other tests can leave the platform's PostgreSQL indexes on it, twice.
+                await connection.execute(CreateTable(model.__table__))
 
         notice = {"event_id": "approval-1", "farmer_id": FARMER_ID,
                   "event_type": "farmer-registry.farmer-profile.v1",
