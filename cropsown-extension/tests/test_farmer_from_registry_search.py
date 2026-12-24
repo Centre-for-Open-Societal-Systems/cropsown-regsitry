@@ -80,22 +80,6 @@ def test_the_record_title_takes_the_new_name_of_an_updated_farmer():
     assert G2PRegisterDomainServiceFarmer().construct_record_name(updated) == f"Abebe Kebede Tadesse {REFERENCE['farmer_id']}"
 
 
-def test_a_reactivation_is_a_change_on_the_identity_section():
-    from openg2p_registry_cropsown_extension.pipeline_change_request import _identity_changed
-
-    row = render({"farmer_id": "FR-0123456789", "record_status": "ACTIVE"})["cs_farmer_identity"][0]
-    stored = {"farmer_id": "FR-0123456789", "record_status_reason": None}
-    assert not _identity_changed(row, SimpleNamespace(**stored))
-    assert _identity_changed(row, SimpleNamespace(**{**stored, "record_status_reason": "Moved"}))
-
-
-def test_an_active_farmer_is_sent_with_an_empty_inactive_reason():
-    identity = render({**REFERENCE, "record_status": "ACTIVE", "record_status_reason": "Moved"})["cs_farmer_identity"][0]
-    assert identity["record_status_reason"] is None
-    for other in ({}, {"record_status": "INACTIVE", "record_status_reason": "Moved"}):
-        assert "record_status_reason" not in render({**REFERENCE, **other})["cs_farmer_identity"][0]
-
-
 def test_an_inactive_farmer_is_added_inactive_with_the_reason_when_there_is_one():
     sections = render({**REFERENCE, "record_status": "INACTIVE", "record_status_reason": "Moved"})
     assert sections["cs_farmer_intake_status"] == [{"record_status": "INACTIVE", "record_status_reason": "Moved"}]

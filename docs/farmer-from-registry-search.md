@@ -64,15 +64,15 @@ The same template (`crop_farmer_search_response_intake.j2`) handles the rest of 
 
 * The identity section carries the full `farmer_name`, built from the name parts, so an approved update also renames
   the record.
-* For an `ACTIVE` farmer the identity section carries an empty `record_status_reason`, so approving it removes the
-  old inactive reason. A reactivation therefore raises two change requests: this one and the status one.
+* A reactivation raises one change request, the status one, when the identity details are unchanged. Known limit: the
+  reactivated farmer keeps the old inactive reason text.
 * A farmer who is `INACTIVE` and new to Crop gets `record_status` and the reason from a section that only this intake
   form has (`cropsown_farmer_intake_status_section`). An update reads the identity section only, so it never changes
   an existing farmer's status.
 
 A notice that has to change a detail in the identity section fails as a whole, status included, while an identity change
-for that farmer is waiting for approval; this covers a reactivation that clears a stored reason, and an Inactive notice
-only if it also changes such a detail. The platform tries it six times, about 20 seconds apart, then shows it as FAILED
+for that farmer is waiting for approval. A notice that changes only the status goes through. The full name counts as a
+detail, so this includes a farmer whose stored full name is behind the name parts. The platform tries it six times, about 20 seconds apart, then shows it as FAILED
 in Incoming Messages with no change request, and staff cannot process it again there. It is not taken up again: only a
 later notice from the Farmer Registry for that farmer, after the waiting change is decided, brings the change in.
 

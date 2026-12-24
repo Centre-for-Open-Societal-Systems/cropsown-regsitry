@@ -37,7 +37,6 @@ the git log and the pull requests.
 ### Fixed
 
 - A Farmer Registry update that changes a farmer's name now changes the Farmer name and the record title too.
-- A farmer who is Active again no longer keeps the old inactive reason.
 - A farmer who is Inactive in the Farmer Registry and new to Crop is added as Inactive, with the reason if the message
   has one.
 - Submissions ID column (G2R-913): a Planning file import row with only the FAN, and a DCI submission, now show the
@@ -110,6 +109,9 @@ the git log and the pull requests.
 
 ### Known issues
 
+- A farmer who is Active again keeps the old inactive reason text.
+- A Farmer Registry notice that changes a farmer's details is not applied, status included, while another identity
+  change for that farmer is waiting for approval ([farmer search](docs/farmer-from-registry-search.md)).
 - 13 search fields of the Harvest, Infestation, Planning, Production and Sowing registers are not columns, so they
   never reach `search_text` and a record cannot be found by them. They are listed in `test/test_search_text.py`.
 - `scripts/bump-rp-version.sh` moves only the Dockerfiles and the `Jenkinsfile`. The platform version in
