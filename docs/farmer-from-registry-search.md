@@ -60,6 +60,16 @@ where AWE is configured). It names the notice's sender partner and uses the
 same approval policy as the identity section. Approving the status change marks active Crop Sown records for that
 farmer with `Farmer inactive in the Farmer Registry` (and clears that reason on reactivation).
 
+The same template (`crop_farmer_search_response_intake.j2`) handles the rest of the status in configuration:
+
+* The identity section carries the full `farmer_name`, built from the name parts, so an approved update also renames
+  the record.
+* For an `ACTIVE` farmer the identity section carries an empty `record_status_reason`, so approving it removes the
+  old inactive reason. A reactivation therefore raises two change requests: this one and the status one.
+* A farmer who is `INACTIVE` and new to Crop gets `record_status` and the reason from a section that only this intake
+  form has (`cropsown_farmer_intake_status_section`). An update reads the identity section only, so it never changes
+  an existing farmer's status.
+
 On every approved farmer change the Farmer Registry also publishes `farmer-registry.farmer-profile.v1`: the farmer
 id and the same `farmer_reference` block as the search answer (without the photo and the land list). The Crop
 connector receiver wraps and signs it, and the pipeline treats it exactly like the search answer (seed `97x`):
