@@ -26,7 +26,7 @@ FARMER_LANDS = [
 def planning(land_id="Ajt/10/06/02/9/01091", registered=True, **values):
     return SimpleNamespace(land_id=land_id, is_plot_not_registered=None if registered is None else not registered,
                            land_area=values.get("land_area"), ownership_type=values.get("ownership_type"),
-                           soil_fertility_type=values.get("soil_fertility_type"))
+                           soil_fertility_type=values.get("soil_fertility_type"), planned_area=values.get("planned_area"))
 
 
 def test_a_registered_plot_takes_the_area_and_ownership_of_its_land():
@@ -40,6 +40,23 @@ def test_a_land_without_an_area_keeps_the_area_entered():
     row = planning("L-002", land_area=3)
     assert lands.land_problem_and_fill([row], FARMER_LANDS, FARMER) is None
     assert (row.land_area, row.ownership_type) == (3, "rented_in")
+
+
+def test_the_planned_area_is_checked_again_against_the_farmer_registrys_area():
+    # Typed land area 3, planned 2.5; the Farmer Registry says 1.25 hectares: refused, not submitted on 1.25.
+    row = planning(land_area=3, planned_area=2.5)
+    assert lands.land_problem_and_fill([row], FARMER_LANDS, FARMER) == (
+        "Planned crop area (2.5 hectares) cannot be greater than Total land area (1.25 hectares).")
+    assert row.land_area == 1.25
+
+
+def test_the_planned_areas_of_one_land_together_stay_within_the_farmer_registrys_area():
+    rows = [planning(land_area=3, planned_area=1), planning(land_area=3, planned_area=0.5)]
+    assert lands.land_problem_and_fill(rows, FARMER_LANDS, FARMER) == (
+        "Total planned crop area (1.5 hectares) across all records for Land ID 'Ajt/10/06/02/9/01091' "
+        "exceeds Total land area (1.25 hectares).")
+    fits = [planning(land_area=3, planned_area=1), planning(land_area=3, planned_area=0.25)]
+    assert lands.land_problem_and_fill(fits, FARMER_LANDS, FARMER) is None
 
 
 @pytest.mark.parametrize("registered", [True, None], ids=["answered yes", "not answered"])
