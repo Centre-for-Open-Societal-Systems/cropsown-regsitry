@@ -202,9 +202,9 @@ def test_an_empty_required_field_is_refused(share_id, section, row, fields, unde
     ("planning", "cs_planning_details", "Planning"), ("cultivation", "cs_cultivation_details", "Cultivation"),
     ("sowing", "cs_sowing_details", "Sowing"), ("harvesting", "cs_harvest_details", "Harvest")])
 def test_an_activity_without_its_main_rows_is_refused(share_id, section, words):
-    for rows in (None, []):
+    for missing in (None, []):
         sent = activity(share_id)
-        sent["record"][section] = rows
+        sent["record"][section] = missing
         with pytest.raises(UndefinedError, match=f"{words}: add at least one row"):
             render(sent)
 
