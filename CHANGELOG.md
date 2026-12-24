@@ -17,6 +17,7 @@ the git log and the pull requests.
 - The Ethiopian calendar's Year list reads "2019 EC" (G2R-920): the browser's own era name ("AA", "AM", "ERA1")
   is replaced while the calendar is open. Only the label changes; the date picked and stored is the same. Crop's own
   screen part (ecYear.ts, from the existing calendar popup fix); no core change.
+- Staff pick dates in the Gregorian calendar, in place of the Ethiopian one. Stored values do not change.
 - Crop maps take any place on Earth (latitude -90..90, longitude -180..180) instead of Ethiopia only.
 - Submissions open in List view for everyone (a view chosen earlier on the old setting is reset once).
 - Map location: Latitude and Longitude are read-only and filled only by Use my location, which sits beside them; clicking or dragging the map no longer moves the pin; the device's coordinates are kept whole instead of rounded to 7 places; a refused, timed-out or unavailable location says how to try again.
