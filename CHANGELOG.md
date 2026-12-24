@@ -21,6 +21,7 @@ the git log and the pull requests.
   plans for the intake's crop year and season are listed by plot, season and crop; picking one fills Land ID, crop,
   land, season, dates, crop details and location at once. The actual date, growth duration and crop area stay the
   user's. Both use OpenG2P's own register search through the staff portal's routes; no core change, no server code.
+- Staff pick dates in the Gregorian calendar, in place of the Ethiopian one. Stored values do not change.
 - Crop maps take any place on Earth (latitude -90..90, longitude -180..180) instead of Ethiopia only.
 - Submissions open in List view for everyone (a view chosen earlier on the old setting is reset once).
 - Map location: Latitude and Longitude are read-only and filled only by Use my location, which sits beside them; clicking or dragging the map no longer moves the pin; the device's coordinates are kept whole instead of rounded to 7 places; a refused, timed-out or unavailable location says how to try again.
