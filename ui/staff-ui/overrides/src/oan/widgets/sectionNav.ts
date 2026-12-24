@@ -13,7 +13,9 @@
 export const STYLE_ID = 'oan-section-nav';
 const LABEL_VAR = '--oan-previous-label';
 
-const AVAILABLE = '.intake-form-edit-controls > .intake-form-prev-btn:not(:disabled), .intake-form-edit-controls > .intake-form-save-btn:not(:disabled)';
+// The library colours Previous with "!important" from a <style> in the body, after
+// this sheet, so these selectors must be more specific than its three classes.
+const AVAILABLE = '.intake-form-accordion-item .intake-form-edit-controls > .intake-form-prev-btn:not(:disabled), .intake-form-accordion-item .intake-form-edit-controls > .intake-form-save-btn:not(:disabled)';
 const MUTED = '.intake-form-edit-controls > .intake-form-prev-btn:disabled, .intake-form-edit-controls > .intake-form-save-btn:disabled';
 const NO_PREVIOUS = '.intake-form-edit-controls:not(:has(> .intake-form-prev-btn))::before';
 

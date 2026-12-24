@@ -39,6 +39,18 @@ test('an unavailable button is muted; the first section shows a Previous no one 
   assert.match(standIn, /color: var\(--owt-color-text-muted\);/);
 });
 
+// Classes, attributes and pseudo-classes of a selector; :not() counts as what it holds.
+const classWeight = (selector) => (selector.replace(/:not\(([^)]*)\)/g, '$1').match(/\.[\w-]+|\[[^\]]*\]|:[\w-]+/g) ?? []).length;
+
+test('an available Previous outranks the library rule that greys its label', () => {
+  // @openg2p/registry-widgets renders this in the body with "!important": at equal weight it wins.
+  const library = '.section-1.intake-form-accordion-item .intake-form-prev-btn';
+  const [, selectors] = SECTION_NAV_CSS.match(/^\s*([^{]+?) \{\s*background: var\(--owt-color-primary-dark\)/);
+  const available = selectors.split(', ');
+  assert.equal(available.length, 2);
+  for (const selector of available) assert.ok(classWeight(selector) > classWeight(library), selector);
+});
+
 test('the style sheet is added once', () => {
   const d = fakeDocument();
   assert.equal(installSectionNavStyle(d), true);
