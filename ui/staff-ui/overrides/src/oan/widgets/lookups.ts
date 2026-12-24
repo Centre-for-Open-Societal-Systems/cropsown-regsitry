@@ -85,6 +85,32 @@ export function otherId(kind: IdKind, details: FarmerDetails, current: unknown):
 // the look-up put in the other field. One per pair, so a later look-up the other way replaces it.
 export type Filled = { source: string; from: string; value: string };
 
+// What a look-up filled is kept for the page (the submission), in the browser's session
+// storage, so a corrected identifier still empties it after the page is reloaded.
+type StorageLike = { getItem(key: string): string | null; setItem(key: string, value: string): void; removeItem(key: string): void };
+const FILL_PREFIX = 'oan-lookup-fill:';
+export function fillKey(page: string, pair: string): string {
+    return `${FILL_PREFIX}${page}:${pair}`;
+}
+export function readFill(storage: StorageLike | undefined, key: string): Filled | undefined {
+    try {
+        const raw = storage?.getItem(key);
+        const found = raw ? JSON.parse(raw) : undefined;
+        return found && typeof found.source === 'string' && typeof found.from === 'string' && typeof found.value === 'string'
+            ? found : undefined;
+    } catch {
+        return undefined;
+    }
+}
+export function writeFill(storage: StorageLike | undefined, key: string, filled: Filled | undefined): void {
+    try {
+        if (filled) storage?.setItem(key, JSON.stringify(filled));
+        else storage?.removeItem(key);
+    } catch {
+        // a browser that refuses storage keeps the fill for this page view only
+    }
+}
+
 // The filled identifier no longer belongs once the one it came from changes. Only while the
 // field still holds what the look-up put there: a value typed over it is the user's.
 export function isStaleFill(filled: Filled | undefined, source: string, kind: IdKind, value: unknown, other: unknown): boolean {

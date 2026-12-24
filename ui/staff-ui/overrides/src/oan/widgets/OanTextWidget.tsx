@@ -22,6 +22,9 @@ import {
     PLAN_PICK,
     cellsToClear,
     farmerDetails,
+    fillKey,
+    readFill,
+    writeFill,
     isCompleteId,
     isStaleFill,
     isYes,
@@ -46,6 +49,15 @@ const DELAY_MS = 400;
 // Kept outside the fields, which are mounted again when a section or row dialog reopens:
 // what the last look-up of each Farmer ID and FAN pair filled, and the cells each row's last picked plan set.
 const lookupFills = new Map<string, Filled>();
+// The page (path and submission) the fills belong to, and the browser's session storage for them.
+const pageKey = () => (typeof window === 'undefined' ? '' : `${window.location.pathname}${window.location.search}`);
+const session = () => {
+    try {
+        return typeof window === 'undefined' ? undefined : window.sessionStorage;
+    } catch {
+        return undefined;
+    }
+};
 const pickedCells = new Map<string, Record<string, unknown>>();
 const say = (t: ReturnType<typeof useTranslations>, key: string, fallback: string) => (t.has(key) ? t(key) : fallback);
 
@@ -68,8 +80,14 @@ function FarmerLookupField({ config }: { config: Config }) {
     otherRef.current = other;
     useEffect(() => {
         // A corrected identifier empties what was filled from the old one, then looks up again.
+        const stored = fillKey(pageKey(), pair);
+        if (!lookupFills.has(pair)) {
+            const kept = readFill(session(), stored);
+            if (kept) lookupFills.set(pair, kept);
+        }
         if (isStaleFill(lookupFills.get(pair), widgetId, mark.kind, value, otherRef.current)) {
             lookupFills.delete(pair);
+            writeFill(session(), stored, undefined);
             otherRef.current = '';
             dispatch(setValues({ [mark.other]: '' } as never));
         }
@@ -89,7 +107,9 @@ function FarmerLookupField({ config }: { config: Config }) {
                     const details = farmerDetails(record);
                     const fill = otherId(mark.kind, details, otherRef.current);
                     if (fill) {
-                        lookupFills.set(pair, { source: widgetId, from: normalizeId(mark.kind, value), value: fill });
+                        const filled = { source: widgetId, from: normalizeId(mark.kind, value), value: fill };
+                        lookupFills.set(pair, filled);
+                        writeFill(session(), fillKey(pageKey(), pair), filled);
                         dispatch(setValues({ [mark.other]: fill } as never));
                     }
                     setState({ status: 'found', details });

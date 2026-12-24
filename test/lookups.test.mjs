@@ -155,7 +155,7 @@ test('a corrected Farmer ID or FAN drops what was filled from the old one', () =
   assert.equal(stale({ ...filled, source: 'fayda_fan_id' }, '', '9000000000000001'), false);
   const component = read('ui/staff-ui/overrides/src/oan/widgets/OanTextWidget.tsx');
   assert.match(component, /if \(isStaleFill\(lookupFills\.get\(pair\)[\s\S]*?dispatch\(setValues\(\{ \[mark\.other\]: '' \}/);
-  assert.match(component, /lookupFills\.set\(pair, \{ source: widgetId, from: normalizeId\(mark\.kind, value\), value: fill \}\);/);
+  assert.match(component, /const filled = \{ source: widgetId, from: normalizeId\(mark\.kind, value\), value: fill \};\s*lookupFills\.set\(pair, filled\);/);
 });
 
 test('picking another plan empties what only the previous one filled, not what the user changed', () => {
@@ -190,4 +190,25 @@ test('the marks: Farmer ID and FAN on the farmer look-up section, the plan pick 
   assert.ok(['land_id', 'commodity', 'season', 'start_gc', 'end_gc', 'crop_category', 'local_name', 'scientific_name', 'cropping_system', 'latitude', 'longitude'].every((c) => mark.fill.includes(c)));
   const register = read('ui/staff-ui/overrides/src/oan/widgets/register.ts');
   assert.match(register, /widgetRegistry\.register\(\{ widget: 'text', component: OanTextWidget as never \}\);/);
+});
+
+test('what the look-up filled is kept for the page, so a reload still lets a corrected ID empty it', async () => {
+  const { fillKey, readFill, writeFill, isStaleFill } = await import('../ui/staff-ui/overrides/src/oan/widgets/lookups.ts');
+  const data = {};
+  const storage = { getItem: (k) => (k in data ? data[k] : null), setItem: (k, v) => { data[k] = v; }, removeItem: (k) => { delete data[k]; } };
+  const key = fillKey('/en/intake-form/cropsown/new/f1?sid=s1', 'farmer_id|fayda_fan_id');
+  assert.equal(key, 'oan-lookup-fill:/en/intake-form/cropsown/new/f1?sid=s1:farmer_id|fayda_fan_id');
+  const filled = { source: 'farmer_id', from: 'FR-9000000002', value: '9000000000000002' };
+  writeFill(storage, key, filled);
+  // After a reload the memory is empty, the session storage is not.
+  const kept = readFill(storage, key);
+  assert.deepEqual(kept, filled);
+  assert.equal(isStaleFill(kept, 'farmer_id', 'farmer_id', 'FR-9000000001', '9000000000000002'), true);
+  writeFill(storage, key, undefined);
+  assert.equal(readFill(storage, key), undefined);
+  assert.equal(readFill({ getItem: () => '{bad' }, key), undefined);
+  assert.equal(readFill(undefined, key), undefined);
+  const widget = read('ui/staff-ui/overrides/src/oan/widgets/OanTextWidget.tsx');
+  assert.match(widget, /const kept = readFill\(session\(\), stored\);/);
+  assert.match(widget, /writeFill\(session\(\), fillKey\(pageKey\(\), pair\), filled\);/);
 });
