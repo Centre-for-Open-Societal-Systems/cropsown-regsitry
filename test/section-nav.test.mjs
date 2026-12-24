@@ -68,9 +68,9 @@ test('the stand-in reads the translated Previous, safely quoted', () => {
   assert.equal(d.props['--oan-previous-label'], '"ቀዳሚ"');
 });
 
-test('the style is installed with the widgets and the label set by the provider', () => {
+test('the style is installed with the widgets and the label comes with the provider\'s translator', () => {
   assert.match(read('ui/staff-ui/overrides/src/oan/widgets/register.ts'), /installSectionNavStyle\(\);/);
-  const provider = read('ui/staff-ui/overrides/src/shared/widgets/RegistryWidgetProvider.tsx');
-  assert.match(provider, /translations\.has\('common\.previous'\) \? translations\('common\.previous'\) : 'Previous'/);
-  assert.match(provider, /useEffect\(\(\) => setPreviousLabel\(previousLabel\), \[previousLabel\]\);/);
+  const messages = read('ui/staff-ui/overrides/src/oan/validationMessages.ts');
+  assert.match(messages, /setPreviousLabel\(lookup\('common\.previous'\) \?\? 'Previous'\);/);
+  assert.match(read('ui/staff-ui/overrides/src/shared/widgets/RegistryWidgetProvider.tsx'), /nextIntlLookup\(translations\)/);
 });

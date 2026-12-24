@@ -8,7 +8,8 @@
 // mouse, touch and keyboard cannot reach it. A button the library disables gets
 // the same muted look. The library's buttons, their clicks and the section saving
 // are untouched. The stand-in's label is the screen's own translation of
-// "common.previous" (setPreviousLabel), as the library's Previous button uses.
+// "common.previous" (setPreviousLabel, called by validationMessages.ts), as the
+// library's Previous button uses.
 
 export const STYLE_ID = 'oan-section-nav';
 const LABEL_VAR = '--oan-previous-label';

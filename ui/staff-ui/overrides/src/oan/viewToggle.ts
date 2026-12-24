@@ -2,16 +2,14 @@
 //
 // OpenG2P's EntityListPage keeps the chosen view in its own state, read once from
 // localStorage under its viewStorageKey, and offers it only in the three-dot menu.
-// Crop's Submissions page shows a visible two-option switch beside pagination
-// instead: it stores the view under the same key and gives the list a new key, so
-// the list opens again in that view. Search, sort and page live in the page, so
-// they are kept. Only this page hides the three-dot menu (VIEW_TOGGLE_CSS); every
-// other list, and the user menu, are unchanged.
+// SwitchedListPage shows a visible two-option switch beside pagination instead: it
+// stores the view under the same key and gives the list a new key, so the list
+// opens again in that view. Search, sort and page live in the page, so they are
+// kept. Only pages that use SwitchedListPage hide the three-dot menu
+// (VIEW_TOGGLE_CSS); every other list, and the user menu, are unchanged.
 
 export type ListView = 'list' | 'card';
 
-export const SUBMISSIONS_VIEW_KEY = 'intakeFormListView';
-export const DEFAULT_VIEW: ListView = 'list';
 export const TOGGLE_ATTR = 'data-oan-view-toggle';
 
 type StorageLike = { getItem(key: string): string | null; setItem(key: string, value: string): void };
@@ -24,16 +22,16 @@ const browserStorage = (): StorageLike | undefined => {
     }
 };
 
-export function readView(storage: StorageLike | undefined = browserStorage(), key = SUBMISSIONS_VIEW_KEY): ListView {
+export function readView(key: string, fallback: ListView, storage: StorageLike | undefined = browserStorage()): ListView {
     try {
         const saved = storage?.getItem(key);
-        return saved === 'card' || saved === 'list' ? saved : DEFAULT_VIEW;
+        return saved === 'card' || saved === 'list' ? saved : fallback;
     } catch {
-        return DEFAULT_VIEW;
+        return fallback;
     }
 }
 
-export function storeView(view: ListView, storage: StorageLike | undefined = browserStorage(), key = SUBMISSIONS_VIEW_KEY): void {
+export function storeView(view: ListView, key: string, storage: StorageLike | undefined = browserStorage()): void {
     try {
         storage?.setItem(key, view);
     } catch {

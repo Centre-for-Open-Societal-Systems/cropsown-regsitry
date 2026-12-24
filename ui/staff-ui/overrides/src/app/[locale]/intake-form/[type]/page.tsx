@@ -6,7 +6,9 @@ import { useParams, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useRouter } from '@/i18n/navigation';
 
-import { EntityListPage, StackedCardSkeleton } from '@/components/shared';
+// OAN: the platform's list with a visible List/Card switch beside pagination (G2R-918).
+import EntityListPage from '@/oan/SwitchedListPage';
+import { StackedCardSkeleton } from '@/components/shared';
 import { ColumnDef } from '@/components/shared/entity-list/types';
 import { IntakeFormSubmissionCard } from '@/features/intake-form/components/SubmissionCard';
 import { IntakeFormSubmission } from '@/features/intake-form/types/intake-form';
@@ -16,9 +18,6 @@ import { useIntakeSubmissions } from '@/features/intake-form/hooks/useIntakeSubm
 import { INTAKE_FORM_ACTIONS } from '@/features/shared/permissions';
 import Can from '@/components/shared/Can';
 import AddNewDropdown from '@/components/ui/AddNewDropdown';
-// OAN: a visible List/Card switch beside pagination instead of the three-dot menu (G2R-918).
-import ListCardToggle from '@/oan/ListCardToggle';
-import { readView, storeView, SUBMISSIONS_VIEW_KEY, type ListView } from '@/oan/viewToggle';
 
 const statusClassMap: Record<string, string> = {
     REJECTED: 'text-toast-failed',
@@ -38,11 +37,6 @@ export default function IntakeFormPage() {
     const [sortBy, setSortBy] = useState<string | null>(searchParams.get('sort') || null);
     const [currentPage, setCurrentPage] = useState(1);
     const pageSize = usePageSize();
-    const [view, setView] = useState<ListView>(() => readView());
-    const changeView = (next: ListView) => {
-        storeView(next);
-        setView(next);
-    };
 
     useEffect(() => {
         setCurrentPage(1);
@@ -141,7 +135,6 @@ export default function IntakeFormPage() {
 
     return (
         <EntityListPage<IntakeFormSubmission>
-            key={view}
             breadcrumb={[
                 {
                     label: t('register_form_submissions', {
@@ -155,8 +148,8 @@ export default function IntakeFormPage() {
             total={pagination.total}
             onPrev={() => setCurrentPage((p) => Math.max(p - 1, 1))}
             onNext={() => setCurrentPage((p) => p + 1)}
-            defaultView={view}
-            viewStorageKey={SUBMISSIONS_VIEW_KEY}
+            defaultView="list"
+            viewStorageKey="intakeFormListView"
             showSearch
             searchValue={searchQuery}
             searchPlaceholder={t('search')}
@@ -171,12 +164,9 @@ export default function IntakeFormPage() {
                 </div>
             }
             actions={
-                <>
-                    <Can action={INTAKE_FORM_ACTIONS.edit}>
-                        <AddNewDropdown mechanisms={mechanisms} />
-                    </Can>
-                    <ListCardToggle view={view} onChange={changeView} />
-                </>
+                <Can action={INTAKE_FORM_ACTIONS.edit}>
+                    <AddNewDropdown mechanisms={mechanisms} />
+                </Can>
             }
             renderCard={(submission) => (
                 <IntakeFormSubmissionCard

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, type ComponentProps } from 'react';
+import { useMemo, useRef, type ComponentProps } from 'react';
 import { WidgetProvider, createWidgetStore } from '@openg2p/registry-widgets';
 import { useTranslations } from 'next-intl';
 import { useRuntimeConfig } from '@/context/RuntimeConfigContext';
@@ -11,8 +11,6 @@ import { brandingToWidgetTheme } from './brandingToWidgetTheme';
 import '@/oan/widgets/register';
 // OAN: validation messages show their translated text, not their key.
 import { nextIntlLookup, translatingStore } from '@/oan/validationMessages';
-// OAN: the muted Previous on a form's first section reads in the screen's language.
-import { setPreviousLabel } from '@/oan/widgets/sectionNav';
 
 type RegistryWidgetProviderProps = ComponentProps<typeof WidgetProvider>;
 
@@ -39,9 +37,6 @@ export function RegistryWidgetProvider({
     () => translatingStore(store ?? createWidgetStore(), (key) => lookup.current(key)),
     [store],
   );
-
-  const previousLabel = translations.has('common.previous') ? translations('common.previous') : 'Previous';
-  useEffect(() => setPreviousLabel(previousLabel), [previousLabel]);
 
   return (
     <WidgetProvider

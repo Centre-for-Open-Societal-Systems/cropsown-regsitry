@@ -5,7 +5,7 @@ import { LayoutGrid, List } from 'lucide-react';
 import { TOGGLE_ATTR, VIEW_TOGGLE_CSS, type ListView } from './viewToggle';
 
 // A visible two-option List/Card switch (G2R-918): the active view is highlighted,
-// the other is one click (or Enter/Space) away. See viewToggle.ts.
+// the other is one click (or Enter/Space) away. Used by SwitchedListPage.
 export default function ListCardToggle({ view, onChange }: { view: ListView; onChange: (view: ListView) => void }) {
     const t = useTranslations();
     const options: { value: ListView; label: string; icon: typeof List }[] = [

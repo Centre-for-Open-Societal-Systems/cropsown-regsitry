@@ -77,10 +77,7 @@ def test_the_map_fills_the_coordinates_from_the_device_only_and_keeps_them_whole
 
 def test_submissions_open_in_list_view():
     page = (ROOT / "ui/staff-ui/overrides/src/app/[locale]/intake-form/[type]/page.tsx").read_text(encoding="utf-8")
-    # The List/Card switch (G2R-918) gives the list its view; List unless Card was chosen.
-    toggle = (ROOT / "ui/staff-ui/overrides/src/oan/viewToggle.ts").read_text(encoding="utf-8")
-    assert "defaultView={view}" in page and "useState<ListView>(() => readView())" in page
-    assert "export const DEFAULT_VIEW: ListView = 'list';" in toggle and 'defaultView="card"' not in page
+    assert 'defaultView="list"' in page and 'defaultView="card"' not in page
 
 
 def test_every_map_takes_any_place_on_earth():

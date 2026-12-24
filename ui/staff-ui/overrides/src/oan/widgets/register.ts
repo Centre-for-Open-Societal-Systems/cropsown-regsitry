@@ -5,6 +5,10 @@ import { installCalendarPopupPlacement } from './calendarPopup';
 // Native defaults remain registered; add only the domain map widget.
 widgetRegistry.register({ widget: 'oan-geo-point', component: GeoPointWidget as never });
 
+// Intake form Previous/Next: an available button is highlighted, an unavailable one muted (G2R-919).
+import { installSectionNavStyle } from './sectionNav';
+installSectionNavStyle();
+
 
 // Replaces the native select with a pass-through that adds row-level cascading
 // (Region -> Zone -> Woreda -> Kebele) only to table columns marked
@@ -26,7 +30,3 @@ widgetRegistry.register({ widget: 'parent-lookup', component: RecordLinkWidget a
 // The Ethiopian-calendar date popup is lifted out of clipping ancestors (the dialog
 // body, table scrollers), so it opens fully visible; one fix covers every date entry.
 installCalendarPopupPlacement();
-
-// Intake form Previous/Next: an available button is highlighted, an unavailable one muted (G2R-919).
-import { installSectionNavStyle } from './sectionNav';
-installSectionNavStyle();
