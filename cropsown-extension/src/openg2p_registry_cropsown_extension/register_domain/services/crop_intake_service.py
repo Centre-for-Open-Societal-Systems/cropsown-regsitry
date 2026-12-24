@@ -152,10 +152,8 @@ async def farmer_gate(session, farmer_id: str, fan: str | None = None, *, ask: b
 async def registry_identity_problem(farmer_id: str, fayda_fan_id: str | None = None) -> str | None:
     """The sentence that stops Submit when the Farmer Registry says the Farmer is inactive or the FAN is not theirs.
 
-    Asked only for a Farmer this registry does not hold yet, and only when a FAN was entered. A Farmer the
+    Asked only for a Farmer this registry does not hold yet, with or without a FAN. A Farmer the
     Farmer Registry does not have yet, or cannot be reached about, is left to the approval check."""
-    if not _digits(fayda_fan_id):
-        return None
     try:
         await asyncio.to_thread(G2PFarmerRegistryEnricherService().search, farmer_id, fayda_fan_id)
     except FarmerReferenceError as error:
@@ -164,7 +162,7 @@ async def registry_identity_problem(farmer_id: str, fayda_fan_id: str | None = N
             return explain(code, {"farmer_id": farmer_id})
         if code == "FARMER_REFERENCE_IDENTITY_MISMATCH":
             return explain(code, {"farmer_id": farmer_id, "fayda_fan_id": fayda_fan_id})
-        _logger.info("FAN not checked at Submit: %s", error)
+        _logger.info("Farmer not refused at Submit: %s", error)
     return None
 
 

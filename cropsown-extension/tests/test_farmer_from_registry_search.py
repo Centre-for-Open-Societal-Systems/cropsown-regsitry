@@ -202,6 +202,7 @@ def test_a_farmer_the_registry_has_not_got_or_cannot_answer_for_is_left_to_the_a
     assert _identity_problem(monkeypatch, FarmerReferenceError(code), "1234567890123456") is None
 
 
-def test_a_matching_fan_passes_and_no_fan_asks_nothing(monkeypatch):
+def test_a_matching_farmer_passes_and_one_without_a_fan_is_asked_too(monkeypatch):
     assert _identity_problem(monkeypatch, {}, "1234567890123456") is None
-    assert _identity_problem(monkeypatch, AssertionError("asked without a FAN"), None) is None
+    inactive = FarmerReferenceError("FARMER_REFERENCE_SOURCE_INACTIVE")
+    assert "inactive" in _identity_problem(monkeypatch, inactive, None)
