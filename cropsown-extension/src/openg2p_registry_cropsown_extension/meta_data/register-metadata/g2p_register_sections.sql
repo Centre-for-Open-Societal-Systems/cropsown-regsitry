@@ -5563,7 +5563,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget": "display",
        "widget-id": "farmer_record_status_reason",
        "widget-type": "display",
-       "widget-label": "Status Reason",
+       "widget-label": "Status reason",
        "widget-readonly": true,
        "widget-required": false,
        "widget-data-path": "fa120001-0000-4000-8000-000000000001.record_status_reason"
