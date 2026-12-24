@@ -20,13 +20,21 @@ SECTIONS = {
 }
 
 
+# Every field a section can require, for a row of any section.
+FILLED = {"land_id": "P1", "crop_year": "2026", "production_season": "SEASON_MEHER", "season": "SEASON_MEHER",
+          "commodity": "teff"}
+INDEPENDENT = {**FILLED, "cluster_status": "INDEPENDENT", "area_sown": 1, "sowing_date": "2026-07-08",
+               "harvest_date": "2026-11-22", "qty_harvested": 2}
+CLUSTERED = {"cluster_status": ["approved"], "cluster_land_id": "C1", "cluster_season": "Meher"}
+
+
 def render(payload, undefined=ChainableUndefined):
     source = (ROOT / "templates/ifarm_to_crop_intake.j2").read_text(encoding="utf-8")
     return json.loads(Environment(undefined=undefined).from_string(source).render(expanded=payload))
 
 
 def activity(share_id, farmer=None):
-    record = {name: [{"land_id": "P1", "note": 'a "quoted"\nline'}] for name in SECTIONS.get(share_id, [])}
+    record = {name: [{**FILLED, "note": 'a "quoted"\nline'}] for name in SECTIONS.get(share_id, [])}
     record["crop_farmer_lookup"] = [farmer or {"farmer_id": "FR-0000000001", "fayda_id": "1234567890123456"}]
     return {"schema": SCHEMA, "share_id": share_id, "record": record}
 
@@ -110,7 +118,7 @@ def test_values_are_translated_case_insensitively_item_by_item_and_only_once():
     sent = {"schema": SCHEMA, "share_id": "harvesting", "record": {
         "crop_farmer_lookup": [{"farmer_id": "FR-0000000001"}],
         "cs_common_intake_season": [{"crop_year": "2026"}],
-        "cs_harvest_details": [{"commodity": " TEF ", "season": "Meher", "fertilizer_type": ["DAP", "Urea"],
+        "cs_harvest_details": [{"land_id": "P1", "commodity": " TEF ", "season": "Meher", "fertilizer_type": ["DAP", "Urea"],
                                 "cluster_status": "Unknown status", "qty_harvested": 4.5}]}}
     before = json.dumps(sent)
     once = render(sent)
@@ -129,7 +137,8 @@ def test_values_are_translated_case_insensitively_item_by_item_and_only_once():
 def test_a_given_production_season_is_kept():
     sent = {"schema": SCHEMA, "share_id": "planning", "record": {
         "crop_farmer_lookup": [{"farmer_id": "FR-0000000001"}],
-        "cs_intake_season": [{"production_season": "SEASON_BELG"}], "cs_planning_details": [{"season": "Meher"}]}}
+        "cs_intake_season": [{"crop_year": "2026", "production_season": "SEASON_BELG"}],
+        "cs_planning_details": [{"land_id": "P1", "season": "Meher", "commodity": "Tef"}]}}
     assert render(sent)["cs_intake_season"][0]["production_season"] == "SEASON_BELG"
 
 
@@ -139,12 +148,86 @@ def test_the_template_holds_the_lists_ifarm_datashare_uses():
         "crop_farmer_lookup": [{"farmer_id": "FR-0000000001"}],
         "cs_cultivation_details": [{field: value for field, value in (
             ("commodity", "Tef"), ("primary_commodity", "Maize"), ("secondary_commodity", "Wheat"),
-            ("actual_fertilizer_type", "Urea"), ("water_source", "rainfed"), ("ownership_type", "rented"))}],
-        "cs_cultivation_cluster_details": [{"cluster_name": "FPC", "cluster_season": "Belg", "cluster_status": "approved"}]}}
+            ("actual_fertilizer_type", "Urea"), ("water_source", "rainfed"), ("ownership_type", "rented"),
+            ("land_id", "P1"), ("season", "Meher"))}],
+        "cs_cultivation_cluster_details": [
+            {"land_id": "P1", "cluster_name": "FPC", "cluster_season": "Belg", "cluster_status": "approved"}]}}
     made = render(sent)
     assert made["cs_cultivation_details"][0] == {
         "commodity": "teff", "primary_commodity": "maize", "secondary_commodity": "wheat",
-        "actual_fertilizer_type": "FERT_UREA", "water_source": "rainfall", "ownership_type": "tenant"}
+        "actual_fertilizer_type": "FERT_UREA", "water_source": "rainfall", "ownership_type": "tenant",
+        "land_id": "P1", "season": "SEASON_MEHER"}
     assert made["cs_cultivation_cluster_details"][0]["cluster_season"] == "SEASON_BELG"
     assert made["cs_cultivation_cluster_details"][0]["cluster_status"] == "CLUSTERED"
     assert source.count('"tef": "teff"') == 1
+
+
+# The rows of one section, and the words of the refusal when each listed field is left empty.
+REQUIRED = [
+    ("planning", "cs_intake_season", FILLED, {"crop_year": "Crop year"}),
+    ("sowing", "cs_common_intake_season", FILLED, {"crop_year": "Crop year"}),
+    ("planning", "cs_planning_details", FILLED,
+     {"land_id": "Land ID", "season": "Season", "commodity": "Crop"}),
+    ("planning", "cs_cluster_details", FILLED, {"land_id": "Land ID"}),
+    ("cultivation", "cs_cultivation_details", FILLED,
+     {"land_id": "Land ID", "season": "Season", "commodity": "Crop"}),
+    ("cultivation", "cs_cultivation_cluster_details", FILLED, {"land_id": "Land ID"}),
+    ("sowing", "cs_infestation_details", FILLED, {"land_id": "Land ID"}),
+    ("sowing", "cs_sowing_details", INDEPENDENT,
+     {"land_id": "Land ID", "season": "Season", "commodity": "Crop", "area_sown": "Area sown",
+      "sowing_date": "Sowing date"}),
+    ("sowing", "cs_sowing_details", CLUSTERED,
+     {"cluster_land_id": "Land ID \\(cluster\\)", "cluster_season": "Season \\(cluster\\)"}),
+    ("harvesting", "cs_harvest_details", INDEPENDENT,
+     {"land_id": "Land ID", "commodity": "Crop", "harvest_date": "Harvest date",
+      "qty_harvested": "Quantity harvested"}),
+    ("harvesting", "cs_harvest_details", CLUSTERED, {"cluster_land_id": "Land ID \\(cluster\\)"}),
+]
+
+
+@pytest.mark.parametrize("undefined", [Undefined, ChainableUndefined])
+@pytest.mark.parametrize(("share_id", "section", "row", "fields"), REQUIRED,
+                         ids=[f"{case[1]}-{next(iter(case[3]))}" for case in REQUIRED])
+def test_an_empty_required_field_is_refused(share_id, section, row, fields, undefined):
+    sent = activity(share_id)
+    sent["record"][section] = [row]
+    assert render(sent, undefined)[section]
+    for field, words in fields.items():
+        sent["record"][section] = [{key: value for key, value in row.items() if key != field}]
+        with pytest.raises(UndefinedError, match=f"{words}.* is required"):
+            render(sent, undefined)
+
+
+@pytest.mark.parametrize(("share_id", "section", "words"), [
+    ("planning", "cs_planning_details", "Planning"), ("cultivation", "cs_cultivation_details", "Cultivation"),
+    ("sowing", "cs_sowing_details", "Sowing"), ("harvesting", "cs_harvest_details", "Harvest")])
+def test_an_activity_without_its_main_rows_is_refused(share_id, section, words):
+    for rows in (None, []):
+        sent = activity(share_id)
+        sent["record"][section] = rows
+        with pytest.raises(UndefinedError, match=f"{words}: add at least one row"):
+            render(sent)
+
+
+def test_an_activity_that_names_no_season_is_refused():
+    sent = activity("planning")
+    sent["record"]["cs_intake_season"] = [{"crop_year": "2026"}]
+    sent["record"]["cs_planning_details"] = [{"land_id": "P1", "commodity": "teff"}]
+    sent["record"]["cs_cluster_details"] = []
+    with pytest.raises(UndefinedError, match="Production season is required"):
+        render(sent)
+
+
+@pytest.mark.parametrize(("share_id", "section", "words"), [
+    ("sowing", "cs_sowing_details", "Sowing"), ("harvesting", "cs_harvest_details", "Harvest")])
+def test_a_row_without_a_cluster_status_still_names_its_land(share_id, section, words):
+    sent = activity(share_id)
+    sent["record"][section] = [{"area_sown": 1}]
+    with pytest.raises(UndefinedError, match=f"Land ID is required in {words}"):
+        render(sent)
+
+
+def test_a_planned_cultivation_row_needs_no_season_or_crop():
+    sent = activity("cultivation")
+    sent["record"]["cs_cultivation_details"] = [{"land_id": "P1", "is_planning_record_created": True}]
+    assert render(sent)["cs_cultivation_details"]

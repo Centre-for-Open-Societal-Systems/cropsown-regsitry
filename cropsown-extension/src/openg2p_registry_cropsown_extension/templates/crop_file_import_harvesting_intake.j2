@@ -77,8 +77,14 @@
 {%- if raw | length > 50 -%}{{ stop(name_of(field) ~ ': enter at most 50 characters') }}{%- endif -%}
 {%- elif text -%}
 {%- if field in ['da_name', 'supervisor_name'] -%}
-{%- set letters = text.replace(' ', '').replace("'", '').replace('-', '').replace('’', '') -%}
-{%- if text | length > 100 or not letters.isalpha() -%}{{ stop(name_of(field) ~ ': use 1 to 100 letters, spaces, hyphens or apostrophes. Do not use digits or other symbols') }}{%- endif -%}
+{%- set found = namespace(letters=0, others=0) -%}
+{#- Combining marks are part of a letter: accents typed as separate characters, and the Ethiopic marks. -#}
+{%- for c in text -%}
+{%- if c.isalpha() -%}{%- set found.letters = found.letters + 1 -%}
+{%- elif not (c in " '-’" or '\u0300' <= c <= '\u036f' or '\u135d' <= c <= '\u135f') -%}{%- set found.others = found.others + 1 -%}
+{%- endif -%}
+{%- endfor -%}
+{%- if text | length > 100 or found.others or not found.letters -%}{{ stop(name_of(field) ~ ': use 1 to 100 letters, spaces, hyphens or apostrophes. Do not use digits or other symbols') }}{%- endif -%}
 {%- elif field in ['da_mobile_number', 'supervisor_mobile_number'] -%}
 {%- set rest = text[4:] if text[:4] == '+251' else (text[1:] if text[:1] == '0' else '') -%}
 {%- if not (rest | length == 9 and rest.isascii() and rest.isdigit() and rest[:1] in ['7', '9']) -%}{{ stop(name_of(field) ~ ': enter a valid Ethiopian mobile number (e.g. +251911234567 or 0911234567)') }}{%- endif -%}

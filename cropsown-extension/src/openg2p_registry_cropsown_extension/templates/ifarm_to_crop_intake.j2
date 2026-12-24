@@ -73,8 +73,14 @@
 {%- if raw | length > 50 -%}{{ stop(name_of(field) ~ ': enter at most 50 characters') }}{%- endif -%}
 {%- elif text -%}
 {%- if field in ['da_name', 'supervisor_name'] -%}
-{%- set letters = text.replace(' ', '').replace("'", '').replace('-', '').replace('’', '') -%}
-{%- if text | length > 100 or not letters.isalpha() -%}{{ stop(name_of(field) ~ ': use 1 to 100 letters, spaces, hyphens or apostrophes. Do not use digits or other symbols') }}{%- endif -%}
+{%- set found = namespace(letters=0, others=0) -%}
+{#- Combining marks are part of a letter: accents typed as separate characters, and the Ethiopic marks. -#}
+{%- for c in text -%}
+{%- if c.isalpha() -%}{%- set found.letters = found.letters + 1 -%}
+{%- elif not (c in " '-’" or '\u0300' <= c <= '\u036f' or '\u135d' <= c <= '\u135f') -%}{%- set found.others = found.others + 1 -%}
+{%- endif -%}
+{%- endfor -%}
+{%- if text | length > 100 or found.others or not found.letters -%}{{ stop(name_of(field) ~ ': use 1 to 100 letters, spaces, hyphens or apostrophes. Do not use digits or other symbols') }}{%- endif -%}
 {%- elif field in ['da_mobile_number', 'supervisor_mobile_number'] -%}
 {%- set rest = text[4:] if text[:4] == '+251' else (text[1:] if text[:1] == '0' else '') -%}
 {%- if not (rest | length == 9 and rest.isascii() and rest.isdigit() and rest[:1] in ['7', '9']) -%}{{ stop(name_of(field) ~ ': enter a valid Ethiopian mobile number (e.g. +251911234567 or 0911234567)') }}{%- endif -%}
@@ -395,7 +401,41 @@
 }) %}
 {% set sections = {'crop_farmer_lookup': [lookup]} %}
 {% for name in form.sections %}{% if record.get(name) %}{% set _ = sections.update({name: record[name]}) %}{% endif %}{% endfor %}
-{% for name, rows in sections.items() %}{% for item in rows if item is mapping %}{{ check_row(item) }}{% endfor %}{% endfor %}
+{#- The web form's required fields and tables (the section metadata): this intake is submitted without that form.
+    A sowing or harvest row asks what its cluster status shows: Independent, Clustered or both. -#}
+{% set tables = {'cs_planning_details': 'Planning', 'cs_cultivation_details': 'Cultivation',
+  'cs_sowing_details': 'Sowing', 'cs_harvest_details': 'Harvest'} %}
+{% for name in form.sections if name in tables and not sections.get(name) %}{{ refuse(tables[name] ~ ': add at least one row') }}{% endfor %}
+{% set required_fields = {
+  'cs_intake_season': ['crop_year', 'production_season'],
+  'cs_common_intake_season': ['crop_year', 'production_season'],
+  'cs_planning_details': ['land_id', 'season', 'commodity'],
+  'cs_cluster_details': ['land_id'],
+  'cs_cultivation_details': ['land_id'],
+  'cs_cultivation_cluster_details': ['land_id'],
+  'cs_infestation_details': ['land_id']
+} %}
+{% set independent_fields = {
+  'cs_sowing_details': ['land_id', 'season', 'commodity', 'area_sown', 'sowing_date'],
+  'cs_harvest_details': ['land_id', 'commodity', 'harvest_date', 'qty_harvested']
+} %}
+{% set clustered_fields = {
+  'cs_sowing_details': ['cluster_land_id', 'cluster_season'],
+  'cs_harvest_details': ['cluster_land_id']
+} %}
+{% for name, rows in sections.items() %}
+  {% for item in rows if item is mapping %}
+    {% set needed = required_fields.get(name, []) %}
+    {% if name == 'cs_cultivation_details' and item.get('is_planning_record_created') | string | lower not in ['true', 'yes', '1'] %}
+      {% set needed = needed + ['season', 'commodity'] %}
+    {% endif %}
+    {% set cluster = item.get('cluster_status') or '' %}
+    {% if 'INDEPENDENT' in cluster %}{% set needed = needed + independent_fields.get(name, []) %}{% endif %}
+    {% if 'CLUSTERED' in cluster %}{% set needed = needed + clustered_fields.get(name, []) %}
+    {% elif name in independent_fields %}{% set needed = ['land_id'] + needed %}{% endif %}
+    {{ check_row(item, ' in ' ~ tables[name] if name in tables else '', needed) }}
+  {% endfor %}
+{% endfor %}
 {{ check_land_totals(sections.get('cs_planning_details', []), 'planned_area') }}
 {{ check_land_totals(sections.get('cs_cultivation_details', []), 'actual_crop_area') }}
 {{ sections | tojson }}

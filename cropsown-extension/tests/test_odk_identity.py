@@ -83,10 +83,12 @@ def test_odk_infestation_types_use_the_pack_codes():
     assert {'INFT_PEST','INFT_WEED','INFT_DISEASE'} <= set(json.dumps(result).replace('"',' ').replace('[',' ').replace(']',' ').replace(',',' ').split())
 
 
+# A partner record must name a crop.
+DCI_CROP = {'farm_details': {'farm_identifier': 'L1'}, 'crop_production_details': [{'season': 'meher', 'crop_type': 'CROP_TEFF'}]}
 INBOUND = {
     'odk_to_crop_intake.j2': lambda farmer_id: {'farmer_identity': {'farmer_id': farmer_id, 'fayda_id': '0000123456789012'}, 'planning': [ROW],
                                              'production_season_info': {'crop_year': '2026', 'production_season': 'SEASON_MEHER'}},
-    'dci_to_openg2p_cropsown.json.j2': lambda farmer_id: {'crop_sown_details': {'production_year': '2026', 'farmer_info': {'farmer_id': farmer_id, 'demographic_info': {'identifier': {'identifier_value': '0000123456789012'}}}}},
+    'dci_to_openg2p_cropsown.json.j2': lambda farmer_id: {**DCI_CROP, 'crop_sown_details': {'production_year': '2026', 'farmer_info': {'farmer_id': farmer_id, 'demographic_info': {'identifier': {'identifier_value': '0000123456789012'}}}}},
 }
 READABLE = 'Farmer ID must be FR- plus 10 digits'
 
@@ -145,7 +147,7 @@ def test_odk_a_12_digit_number_or_no_id_is_refused_in_plain_words(identity,messa
 def test_dci_record_name_is_the_farmer_id_or_the_fan_never_the_name():
     source = (ROOT / 'templates' / 'dci_to_openg2p_cropsown.json.j2').read_text(encoding='utf-8')
     def name(farmer_info):
-        expanded = {'crop_sown_details': {'production_year': '2026', 'farmer_info': farmer_info}}
+        expanded = {**DCI_CROP, 'crop_sown_details': {'production_year': '2026', 'farmer_info': farmer_info}}
         return json.loads(Environment(undefined=Undefined).from_string(source).render(expanded=expanded))['cs_cropsown_record'][0]['record_name']
     person = {'demographic_info': {'name': {'given_name': 'Abebe', 'surname': 'Kebede'},
                                    'identifier': {'identifier_value': '0000123456789012'}}}

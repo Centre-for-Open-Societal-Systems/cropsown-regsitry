@@ -46,7 +46,8 @@ RULES = [
     ("land_id", ["A" * 50, "RN/10/06 12", "ደህ/10"], ["   ", "A" * 51], "Land ID"),
     ("cluster_land_id", ["ADJ-0098"], [" \t", "A" * 51], "Land ID (cluster)"),
     ("da_name", ["Abebe Kebede", "አበበ ከበደ", "O'Neil-Ann"], ["Abebe2", "---", "a" * 101], "Development agent name"),
-    ("supervisor_name", ["Sara"], ["S@ra"], "Supervisor name"),
+    # Combining marks, as the web form takes them: an Ethiopic mark (U+135F) and an accent typed apart (U+0301).
+    ("supervisor_name", ["Sara", "\u12a0\u1260\u135f", "Jose\u0301"], ["S@ra", "\u0301", "Sara\u00b2"], "Supervisor name"),
     ("da_mobile_number", ["0911234567", "+251711234567"], ["911234567", "0811234567", "09112345678"],
      "Development agent mobile number"),
     ("supervisor_mobile_number", ["0911234567"], ["phone"], "Supervisor mobile number"),
@@ -194,6 +195,8 @@ def partner(undefined=Undefined, stage="SOWING", farmer=None, crop=None, **extra
 def test_partner(undefined):
     assert partner(undefined)
     refused(lambda: partner(undefined, farmer={}), "Farmer ID or the Fayda Alias Number")
+    for none in ([], None):
+        refused(lambda: partner(undefined, crop_production_details=none), "Enter at least one crop")
     refused(lambda: partner(undefined, crop={"season": ""}), "Production season is required")
     refused(lambda: partner(undefined, crop={"crop_type": ""}), "Crop is required")
     refused(lambda: partner(undefined, crop={"sowing_date": ""}), "Sowing date is required")
