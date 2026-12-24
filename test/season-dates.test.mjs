@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { attributeValues, seasonDateCells, seasonWindow } from '../ui/staff-ui/overrides/src/oan/widgets/seasonDates.ts';
+import { attributeValues, seasonDateCells, seasonDates, seasonWindow } from '../ui/staff-ui/overrides/src/oan/widgets/seasonDates.ts';
 
 const root = new URL('../', import.meta.url);
 const sections = readFileSync(
@@ -61,13 +61,44 @@ test('the values list is found however the answer is wrapped', () => {
   assert.deepEqual(attributeValues(null), []);
 });
 
-test('every Season column that sits with Start and End dates fills them, and they are read-only', () => {
+const IRRIGATION = { start_month: 10, start_day: 1, end_month: 1, end_day: 31 };
+const meher = (year) => ({ start: `${year}-06-01`, end: `${year}-09-30` });
+const row = (given) => seasonDates({ changed: false, attributes: MEHER, cropYear: '2026', start: '', end: '', ...given });
+
+test('a changed season sets its dates, and empties the old ones when it has none', () => {
+  assert.deepEqual(row({ changed: true, previous: IRRIGATION, start: '2026-10-01', end: '2027-01-31' }), meher(2026));
+  // The new season has no dates, or the Season was cleared: the previous season's dates go.
+  for (const attributes of [undefined, {}]) {
+    assert.deepEqual(row({ changed: true, attributes, previous: IRRIGATION, start: '2026-10-01', end: '2027-01-31' }),
+      { start: null, end: null });
+  }
+  // A date typed over one of them stays.
+  assert.deepEqual(row({ changed: true, attributes: undefined, previous: MEHER, start: '2026-06-01', end: '2026-10-15' }),
+    { start: null });
+  assert.equal(row({ changed: true, attributes: undefined, previous: undefined, start: '2026-06-05', end: '2026-10-15' }), null);
+});
+
+test('a changed crop year moves the season\'s own dates, and never a typed one', () => {
+  assert.deepEqual(row({ cropYear: '2027', ...meher(2026) }), meher(2027));
+  assert.equal(row({ ...meher(2026) }), null);
+  assert.equal(row({ cropYear: '2027', start: '2026-06-05', end: '2026-09-30' }), null);
+  assert.equal(row({ cropYear: '2027', start: '2026-06-01', end: '2026-10-15' }), null);
+  assert.equal(row({ start: '2026-06-05', end: '' }), null);
+});
+
+test('an unchanged season fills empty dates, and without Master Data dates touches nothing', () => {
+  assert.deepEqual(row({}), meher(2026));
+  assert.equal(row({ attributes: undefined, start: '2026-06-05', end: '2026-09-01' }), null);
+  assert.equal(row({ attributes: undefined }), null);
+});
+
+test('every Season column that sits with Start and End dates fills them, and they can still be typed', () => {
   const marks = sections.match(/"oan-season-dates": \{"start": "start_gc", "end": "end_gc", "year": "[^"]+"\}/g) ?? [];
   assert.equal(marks.length, 4);
   for (const key of ['start_gc', 'end_gc']) {
     const columns = sections.match(new RegExp(`"widget-readonly": (true|false),\\s*"widget-data-path": "${key}"`, 'g')) ?? [];
     assert.equal(columns.length, 4);
-    assert.ok(columns.every((column) => column.includes('true')), key);
+    assert.ok(columns.every((column) => column.includes('false')), key);
   }
 });
 

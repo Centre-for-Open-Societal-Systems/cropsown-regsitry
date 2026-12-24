@@ -16,8 +16,10 @@ the git log and the pull requests.
 
 - Season fills Start date and End date on the screen (G2R-923): picking the Season in Add crop planning, Add
   cultivation and both cluster tables sets Start and End from the season's start and end month and day in Master Data
-  (CROP_SEASON) and the crop year; a season that runs past the year end ends in the next year. Start and End are
-  read-only. Crop's own field part; no core change.
+  (CROP_SEASON) and the crop year; a season that runs past the year end ends in the next year. Start and End can still be
+  typed: a season without dates in Master Data fills nothing. A changed Season with no dates empties the ones the
+  previous season gave, a row opened after the crop year changed moves the season's dates to it, and typed dates of
+  an unchanged season are kept. Crop's own field part; no core change.
 - Staff pick dates in the Gregorian calendar, in place of the Ethiopian one. Stored values do not change.
 - Crop maps take any place on Earth (latitude -90..90, longitude -180..180) instead of Ethiopia only.
 - Submissions open in List view for everyone (a view chosen earlier on the old setting is reset once).

@@ -51,6 +51,47 @@ export function seasonWindow(attributes: unknown, cropYear: unknown): { start: s
     return { start: date(year, sm, sd), end: date(endYear, em, ed) };
 }
 
+const day = (value: unknown) => String(value ?? '').trim().slice(0, 10);
+
+/** Whether a date is the season's Start (or End) date of some year, rather than another date. */
+function isSeasonDay(attributes: unknown, value: string, which: 'start' | 'end'): boolean {
+    const year = Number(value.slice(0, 4));
+    // A season that runs past the year end has its End in the year after its Start.
+    return [year, year - 1].some((y) => seasonWindow(attributes, y)?.[which] === value);
+}
+
+/**
+ * The Start and End cells to write, or null to leave the row alone. Start and End can be typed, so:
+ *
+ * - a changed season sets its dates; where none can be worked out, a date the previous season gave
+ *   is emptied and any other date stays;
+ * - an unchanged season fills empty dates, and moves its own pair of dates to the record's crop year
+ *   when the crop year has changed. A date a person typed is never replaced.
+ */
+export function seasonDates(row: {
+    changed: boolean;
+    previous?: unknown;
+    attributes: unknown;
+    cropYear: unknown;
+    start: unknown;
+    end: unknown;
+}): { start?: string | null; end?: string | null } | null {
+    const start = day(row.start);
+    const end = day(row.end);
+    const window = seasonWindow(row.attributes, row.cropYear);
+    if (window) {
+        if (window.start === start && window.end === end) return null;
+        const own = seasonWindow(row.attributes, start.slice(0, 4));
+        const isOwnPair = !!own && own.start === start && own.end === end;
+        return row.changed || (!start && !end) || isOwnPair ? window : null;
+    }
+    if (!row.changed) return null;
+    const cleared: { start?: null; end?: null } = {};
+    if (start && isSeasonDay(row.previous, start, 'start')) cleared.start = null;
+    if (end && isSeasonDay(row.previous, end, 'end')) cleared.end = null;
+    return Object.keys(cleared).length ? cleared : null;
+}
+
 /** The values list of a Master Data answer, however the host wraps it. */
 export function attributeValues(response: unknown): Record<string, any>[] {
     const body = response as any;

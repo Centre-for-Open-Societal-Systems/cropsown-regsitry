@@ -172,7 +172,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-key": "start_gc",
          "widget-type": "input",
          "widget-label": "Start date",
-         "widget-readonly": true,
+         "widget-readonly": false,
          "widget-data-path": "start_gc",
          "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_start_gc_min"}
@@ -182,7 +182,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-key": "end_gc",
          "widget-type": "input",
          "widget-label": "End date",
-         "widget-readonly": true,
+         "widget-readonly": false,
          "widget-data-path": "end_gc",
          "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_end_gc_min"}
@@ -951,7 +951,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-key": "start_gc",
          "widget-type": "input",
          "widget-label": "Start date",
-         "widget-readonly": true,
+         "widget-readonly": false,
          "widget-data-path": "start_gc",
          "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_start_gc_min"}
@@ -961,7 +961,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-key": "end_gc",
          "widget-type": "input",
          "widget-label": "End date",
-         "widget-readonly": true,
+         "widget-readonly": false,
          "widget-data-path": "end_gc",
          "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_end_gc_min"}
@@ -1681,7 +1681,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-key": "start_gc",
          "widget-type": "input",
          "widget-label": "Start date",
-         "widget-readonly": true,
+         "widget-readonly": false,
          "widget-data-path": "start_gc",
          "widget-data-format": {"calendar": "gregory"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_start_gc_min"}
@@ -1691,7 +1691,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-key": "end_gc",
          "widget-type": "input",
          "widget-label": "End date",
-         "widget-readonly": true,
+         "widget-readonly": false,
          "widget-data-path": "end_gc",
          "widget-data-format": {"calendar": "gregory"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_end_gc_min"}
@@ -3796,7 +3796,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-key": "start_gc",
          "widget-type": "input",
          "widget-label": "Start date",
-         "widget-readonly": true,
+         "widget-readonly": false,
          "widget-data-path": "start_gc",
          "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_start_gc_min"}
@@ -3806,7 +3806,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-key": "end_gc",
          "widget-type": "input",
          "widget-label": "End date",
-         "widget-readonly": true,
+         "widget-readonly": false,
          "widget-data-path": "end_gc",
          "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_end_gc_min"}
