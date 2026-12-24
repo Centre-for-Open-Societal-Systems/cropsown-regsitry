@@ -36,7 +36,7 @@ the git log and the pull requests.
 
 ### Fixed
 
-- A Farmer's coded details (gender, marital status, education level, language, disability, sources of income,
+- A Farmer's coded details (marital status, education level, language, disability, sources of income,
   farming type) show the words of their Master Data lists, as in the Farmer Registry, instead of the stored codes.
 - Submissions ID column (G2R-913): a Planning file import row with only the FAN, and a DCI submission, now show the
   Farmer ID, or the FAN when there is no Farmer ID. They showed a blank ID and the farmer's name with the year.

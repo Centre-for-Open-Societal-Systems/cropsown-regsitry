@@ -5566,13 +5566,12 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-required": false,
        "widget-data-path": "fa120001-0000-4000-8000-000000000001.gender",
        "widget-data-source": {
-        "type": "api",
-        "method": "POST",
-        "params": {"page_size": 500, "attribute_id": "GENDER"},
-        "service": "attributes",
-        "endpoint": "values",
-        "labelKey": "value_display",
-        "valueKey": "value_code"
+        "type": "static",
+        "options": [
+         {"label": "Male", "value": "Male"},
+         {"label": "Female", "value": "Female"},
+         {"label": "Other", "value": "OTHER"}
+        ]
        }
       },
       {

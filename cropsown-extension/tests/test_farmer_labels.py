@@ -6,8 +6,7 @@ from seed_rows import rows
 
 # field -> (widget, Master Data list), as the Farmer Registry's own form names them.
 FARMER_LISTS = {
-    "cropsown_farmer_identity_section_01": {"gender": ("select", "GENDER"),
-                                           "marital_status": ("select", "MARITAL_STATUS")},
+    "cropsown_farmer_identity_section_01": {"marital_status": ("select", "MARITAL_STATUS")},
     "cropsown_farmer_personal_section_01": {"language_spoken": ("select", "LANGUAGE"),
                                            "marital_status": ("select", "MARITAL_STATUS"),
                                            "education_level": ("select", "EDUCATION_LEVEL")},
