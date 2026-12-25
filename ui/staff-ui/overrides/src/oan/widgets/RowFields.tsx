@@ -8,7 +8,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useSelector } from 'react-redux';
 import { formatValue, owtFieldInputClass, useBaseWidget, useWidgetContext, type WidgetRootState } from '@openg2p/registry-widgets';
 import { listLabels, rowPrefix, type Handler } from './lookups';
-import { cropLabel, earlierLands, landLabel, recordsOn, wordOf, type Words } from './rowRules';
+import { canPick, cropLabel, earlierLands, landLabel, recordsOn, wordOf, type Words } from './rowRules';
 import { useSay, type LandsState, type PartView } from './RowFill';
 
 type Config = Record<string, any>;
@@ -98,7 +98,13 @@ function useWords(cell: string, missing?: string): Words {
     };
 }
 
-type Choice = { value: string; label: string };
+type Choice = { value: string; label: string; disabled?: boolean };
+// The row window's Save leaves its message for an empty required cell; it goes once something is chosen.
+function SaveError({ config, value }: { config: Config; value: string }) {
+    const errors = useSelector((state: WidgetRootState) => state.widget.errors[String(config['widget-id'])]);
+    return !value && errors?.length ? <Note alert>{errors[0]}</Note> : null;
+}
+
 function Choices({ config, value, choices, prompt, onPick }: { config: Config; value: string; choices: Choice[]; prompt: string; onPick: (value: string) => void }) {
     return (
         <select
@@ -112,7 +118,7 @@ function Choices({ config, value, choices, prompt, onPick }: { config: Config; v
         >
             <option value="">{prompt}</option>
             {choices.map((choice) => (
-                <option key={choice.value} value={choice.value}>{choice.label}</option>
+                <option key={choice.value} value={choice.value} disabled={choice.disabled}>{choice.label}</option>
             ))}
         </select>
     );
@@ -150,14 +156,21 @@ export function LandPicker({ config, part }: { config: Config; part: PartView })
             </Field>
         );
     }
+    // No land, no intake: without a Land ID a land is shown, with the reason, but cannot be picked.
+    const addFirst = say('oan_land_none', 'Add the land in the Farmer Registry first.');
+    const choice = (value: string, land: Record<string, any>): Choice =>
+        canPick(land) ? { value, label: landLabel(land, words) } : { value, label: `${landLabel(land, words)} (${addFirst})`, disabled: true };
     const choices = part.yes
-        ? earlierLands(part.records).map((item) => ({ value: item.landKey, label: landLabel(item.row, words) }))
-        : part.landList.map((item) => ({ value: item.key, label: landLabel(item.land, words) }));
+        ? earlierLands(part.records).map((item) => choice(item.landKey, item.row))
+        : part.landList.map((item) => choice(item.key, item.land));
+    // A registry that did not answer is another matter: see LAND_NOTES.
+    const read = part.yes ? part.earlier === 'ready' && choices.length > 0 : part.no && part.lands === 'ready';
+    const none = read && choices.every((item) => item.disabled);
     // A saved land whose record is no longer found stays shown.
     if (part.yes && part.land && !choices.some((choice) => choice.value === part.land)) choices.push({ value: part.land, label: heldLabel });
     const note = part.no ? LAND_NOTES[part.lands] : undefined;
     return (
-        <Field config={config} required={!!config['widget-required'] && choices.length > 0}>
+        <Field config={config} required={!!config['widget-required']}>
             <Choices
                 config={config}
                 value={part.land}
@@ -166,9 +179,7 @@ export function LandPicker({ config, part }: { config: Config; part: PartView })
                 onPick={part.pickLand}
             />
             {note && <Note alert={!['loading', 'NO_FARMER'].includes(part.lands)}>{say(...note)}</Note>}
-            {part.no && part.lands === 'ready' && !part.landList.length && (
-                <Note>{say('oan_land_none', 'This farmer has no land in the Farmer Registry. You can go on without land.')}</Note>
-            )}
+            {none ? <Note alert>{addFirst}</Note> : !note && <SaveError config={config} value={part.land} />}
             {part.no && part.lands === 'SIGN_IN' && <NoteButton onClick={signIn}>{say('oan_sign_in', 'Sign in')}</NoteButton>}
             {part.no && CAN_RETRY.includes(part.lands) && again}
         </Field>
@@ -220,6 +231,7 @@ export function EarlierCrop({ config, part }: { config: Config; part: PartView }
     return (
         <Field config={config} required={!!config['widget-required']}>
             <Choices config={config} value={chosen} choices={choices} prompt={say('oan_crop_pick', 'Choose a crop')} onPick={(key) => key !== 'saved' && part.pickRecord(key)} />
+            <SaveError config={config} value={chosen} />
             {!part.land && part.records.length > 0 && <Note>{say('oan_crop_land_first', 'Choose the land first.')}</Note>}
         </Field>
     );

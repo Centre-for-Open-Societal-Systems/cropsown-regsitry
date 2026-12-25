@@ -16,6 +16,7 @@ the git log and the pull requests.
 
 - Crop rows fill themselves on the screen: Land ID is picked from the farmer's lands in the Farmer Registry or, with Yes
   to the question about an earlier record, from the approved rows of the earlier stages; what comes from there is grey.
+  A land without a Land ID is listed but cannot be picked: add it in the Farmer Registry first.
   Varieties are listed for the chosen crop only, the season comes from the top of the form, and changing the farmer,
   crop year or season asks before it empties the rows.
 - Crop by category (G2R-921): in Add crop planning and Add cultivation the Crop list shows only the crops of the

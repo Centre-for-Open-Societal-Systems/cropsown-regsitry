@@ -146,12 +146,8 @@ export function landCells(land: Land, part: Part): Cells {
     return cells;
 }
 
-// The cells of a row without land.
-export function noLandCells(part: Part): Cells {
-    const cells: Cells = Object.fromEntries([part.landId, ...part.land].map((column) => [column, null]));
-    if (part.registered) cells[part.registered] = true;
-    return cells;
-}
+// No land, no intake: a land without a Land ID is listed but cannot be picked, also from an earlier record.
+export const canPick = (land: Land | undefined) => filled(land?.land_id);
 
 // --- the earlier record -------------------------------------------------------------------
 

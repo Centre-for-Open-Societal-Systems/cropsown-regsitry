@@ -20,6 +20,7 @@ import { isCompleteId, isYes, normalizeId, type Handler } from './lookups';
 import {
     FILL,
     answerCells,
+    canPick,
     changeFill,
     earlierCells,
     earlierLandCells,
@@ -35,7 +36,6 @@ import {
     landKey,
     landOfRow,
     matchedFill,
-    noLandCells,
     openPrefix,
     overlooked,
     readFills,
@@ -292,10 +292,10 @@ function usePart(part: Part | undefined, env: Env): (PartView & { fill: RowFill 
             if (!part) return;
             if (!yes) {
                 const land = landList.find((item) => item.key === key)?.land;
-                if (land) setFill('land', key, landCells(land, part));
+                if (canPick(land)) setFill('land', key, landCells(land!, part));
                 return;
             }
-            const here = recordsOn(records, key);
+            const here = recordsOn(records, key).filter((item) => canPick(item.row));
             // One crop, or a clustered land, which has no crop: its record is the newest.
             if (here.length === 1 || (here.length && !part.crop)) pickRecord(here[0].key);
             else if (here.length) setFill('earlier', `on:${key}`, earlierLandCells(here[0].row, part));
@@ -308,7 +308,7 @@ function usePart(part: Part | undefined, env: Env): (PartView & { fill: RowFill 
     useEffect(() => {
         if (!part?.question || !active || !opened.current.isNew || answeredFor.current === prefix) return;
         if (String(answer ?? '') !== '') answeredFor.current = prefix;
-        else if (earlier === 'ready' && records.length) {
+        else if (earlier === 'ready' && records.some((item) => canPick(item.row))) {
             answeredFor.current = prefix;
             write({ [part.question]: true });
         }
@@ -333,17 +333,9 @@ function usePart(part: Part | undefined, env: Env): (PartView & { fill: RowFill 
     // The only land, and the only crop on it, are chosen by themselves.
     useEffect(() => {
         if (!yes || earlier !== 'ready' || !opened.current.auto || stateRef.current.fill) return;
-        const choices = earlierLands(records);
+        const choices = earlierLands(records).filter((item) => canPick(item.row));
         if (choices.length === 1) pickLand(choices[0].landKey);
     }, [earlier, pickLand, records, state.fill, yes]);
-
-    // A farmer without land goes on with no land.
-    useEffect(() => {
-        if (!part || !no || lands !== 'ready' || landList.length || !opened.current.auto) return;
-        const cells = changeFill(stateRef.current.fill?.cells ?? {}, noLandCells(part), rowRef.current);
-        if (Object.entries(cells).some(([key, value]) => (rowRef.current[key] ?? null) !== value)) write(cells);
-        if (stateRef.current.fill) update({ fill: null });
-    }, [landList, lands, no, part, update, write]);
 
     // A row opened again where its pick is not remembered: the earlier record it matches.
     useEffect(() => {

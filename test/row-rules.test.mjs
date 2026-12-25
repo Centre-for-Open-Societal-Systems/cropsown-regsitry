@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   answerCells,
   asksFirst,
+  canPick,
   changeFill,
   cropLabel,
   earlierCells,
@@ -21,7 +22,6 @@ import {
   landOfRow,
   matchedFill,
   mayFill,
-  noLandCells,
   openPrefix,
   overlooked,
   readFills,
@@ -166,10 +166,22 @@ test('lands are listed with Land ID, size and ownership; those without Land ID c
   assert.equal(landKey({}), '');
 });
 
-test('a farmer without land goes on without: empty land, not registered', () => {
-  const cells = noLandCells(part);
-  assert.equal(cells.is_plot_not_registered, true);
-  assert.ok(Object.entries(cells).every(([key, value]) => key === 'is_plot_not_registered' || value === null));
+test('no land, no intake: a land without a Land ID is listed but cannot be picked', () => {
+  const pickable = (lands) => lands.filter(canPick).map((land) => land.land_id);
+  assert.deepEqual(pickable([]), [], 'a farmer without land');
+  assert.deepEqual(pickable([{ ...LAND, land_id: null }, { ...LAND, land_id: ' ' }]), [], 'no land has a Land ID');
+  assert.deepEqual(pickable([{ ...LAND, land_id: null }, LAND]), ['LAND-1'], 'one of each');
+});
+
+test('an older record without a Land ID is found but cannot be taken over', () => {
+  const found = records(plan('p1', { land_id: null }));
+  assert.equal(found.length, 1);
+  assert.equal(canPick(found[0].row), false);
+  assert.equal(canPick(records(plan('p2'))[0].row), true);
+});
+
+test('empty area, soil and location do not stop a land from being picked', () => {
+  assert.ok(canPick({ land_id: 'LAND-1', land_area: null, soil_fertility_type: null, region: null, kebele: null }));
 });
 
 test('only approved, active rows; the newest on top', () => {
