@@ -65,8 +65,8 @@ the git log and the pull requests.
 
 ### Added
 
-- Enumeration tab on the crop record, read-only: for each stage and cluster table who entered it and when, who
-  approved it and when, and who collected it. An ODK form's sender becomes the surveyor when none was typed and the
+- Enumeration tab on the crop record, read-only: for each row of each stage and cluster table its land and
+  crop, who entered it and when, who approved it and when, and who collected it. An ODK form's sender becomes the surveyor when none was typed and the
   account name is a name (letters only).
 - Staff portal route `POST /api/farmer-registry/lands`: the active lands of a farmer, read from the Farmer Registry with
   the user's own sign-in; land fields only, nothing personal. Its address is `FARMER_STAFF_API_URL` in the chart.

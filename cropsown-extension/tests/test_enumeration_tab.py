@@ -1,4 +1,4 @@
-"""The crop record's Enumeration tab: who entered and approved each stage's rows, read-only."""
+"""The crop record's Enumeration tab: who entered and approved each row of each stage, read-only."""
 
 import json
 from pathlib import Path
@@ -11,6 +11,16 @@ TAB = "cropsown_enumeration_tab"
 DOMAIN = Path(__file__).resolve().parents[2] / "translation" / "domain.json"
 # The registers with a surveyor (da_name), in crop stage order; Sowing and Harvest keep their cluster on the row.
 STAGES = ["Planning", "Cluster", "Cultivation", "CultivationCluster", "Sowing", "Harvest"]
+# What tells the rows apart: a clustered Sowing or Harvest row has its land in cluster_land_id, a cluster table its
+# crop in primary_commodity.
+ROW = {
+    "Planning": {"land_id": "Land ID", "commodity": "Crop"},
+    "Cluster": {"land_id": "Land ID", "primary_commodity": "Crop"},
+    "Cultivation": {"land_id": "Land ID", "commodity": "Crop"},
+    "CultivationCluster": {"land_id": "Land ID", "primary_commodity": "Crop"},
+    "Sowing": {"land_id": "Land ID", "cluster_land_id": "Land ID (cluster)", "commodity": "Crop"},
+    "Harvest": {"land_id": "Land ID", "cluster_land_id": "Land ID (cluster)", "commodity": "Crop"},
+}
 COLUMNS = {"created_by": "Entered by", "created_at": "Entered on", "last_approved_by": "Approved by",
            "last_approved_at": "Approved on", "da_name": "Collected by"}
 
@@ -44,10 +54,19 @@ def test_every_stage_and_cluster_register_has_one_section_in_stage_order():
 
 
 def test_the_columns_and_their_labels():
+    for stage, section in zip(STAGES, bound(TAB), strict=True):
+        shown = [(c["column-key"], c["widget-label"]) for c in table(section)["widget-data-columns"]]
+        assert shown == [*ROW[stage].items(), *COLUMNS.items()], stage
+
+
+def test_the_crop_is_shown_by_its_name_from_the_list_of_the_stage_tab():
+    stages = {r["section_register_id"]: r for r in rows("g2p_register_sections") if r["section_mnemonic"].endswith("_details")}
     for section in bound(TAB):
-        columns = table(section)["widget-data-columns"]
-        assert {c["column-key"]: c["widget-label"] for c in columns} == COLUMNS
-        assert [c["column-key"] for c in columns] == list(COLUMNS)
+        [crop] = [c for c in table(section)["widget-data-columns"] if c["widget-label"] == "Crop"]
+        [entered] = [c for c in table(stages[section["section_register_id"]])["widget-data-columns"]
+                     if c["column-key"] == crop["column-key"]]
+        assert crop["widget"] == entered["widget"] == "select"  # the only read-only cell that shows a list's words
+        assert crop["widget-data-source"] == entered["widget-data-source"]
 
 
 def test_nothing_in_the_tab_can_be_edited():
