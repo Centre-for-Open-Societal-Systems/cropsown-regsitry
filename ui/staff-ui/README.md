@@ -79,6 +79,13 @@ The five overrides below compensate for gaps in the pinned OpenG2P platform staf
    - **Change vs. `29d2a23`:** Registers `parent-lookup` as a pass-through: a marked column shows a link to the one row with that record number, every other column renders the platform's lookup.
    - **Upstream change to delete it:** A link setting on table columns.
 
+## Lands from the Farmer Registry
+
+`overrides/src/app/api/farmer-registry/lands/route.ts` adds `POST /api/farmer-registry/lands` with
+`{"farmer_id": "<10 digits>"}`. It asks the Farmer Registry's staff API (`FARMER_STAFF_API_URL`, set in the chart's
+`staffUi.envVars`) with the signed-in user's own token, so the user needs `register:view` there. The answer holds the
+active lands and only the fields the crop forms use. Test: `test/farmer-lands-route.test.mjs`.
+
 ## Docker
 
 The image has no `.app/`, so `npm install` clones once. `npm run build` then skips the clone and applies `overrides/` before the Next build.
