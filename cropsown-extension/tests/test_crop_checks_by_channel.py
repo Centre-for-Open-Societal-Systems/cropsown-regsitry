@@ -173,6 +173,25 @@ class CropChecksByChannelTests(CropFormsCase):
                              if key != "is_plot_not_registered" and value is not None} for row in rows]
                 self.assertEqual(await self.problems(await self.save(stage, rows)), [])
 
+    async def test_a_harvest_reads_the_area_of_its_own_land_in_a_sowing_row_with_two(self):
+        """The Sowing row holds plot Y with 3 hectares and, as its clustered land, plot X, planned with 5."""
+        await self.approved("planning", self.row("planning", "X", {}))
+        both = {"cluster_status": ["INDEPENDENT", "CLUSTERED"], "cluster_land_id": "X", "cluster_name": "FPC",
+                "cluster_season": "SEASON_MEHER", "cluster_area_hectare": 5, "cluster_area_sown": 1,
+                "cluster_sowing_date": "2026-07-01", "is_cluster_land_recorded": False}
+        await self.approved("sowing", self.row("sowing", "Y", {**NO, "land_area": 3, "area_sown": 1, **both}))
+        own = self.row("harvest", "X", {**NO, "area_harvested": 3})
+        with self.subTest("an ODK row with its own total area"):
+            self.assertEqual(await self.problems(await self.sent("harvest", [own])), [])
+        with self.subTest("an ODK row with the total area of the other plot"):
+            await self.assert_refused("(5 hectares) in Planning", self.sent("harvest", [{**own, "land_area": 3}]))
+        read = self.row("harvest", "X", {**YES, **NO_AREA, "area_harvested": 4})
+        with self.subTest("a form row that takes the total area of the earlier record"):
+            self.assertEqual(await self.problems(await self.save("harvest", [read])), [])
+        with self.subTest("a form row with more than that area"):
+            await self.assert_refused("in Planning for Land ID 'X'",
+                                      self.save("harvest", [{**read, "area_harvested": 5.5}]))
+
     async def live(self, stage, land_id, prefix="G2PRegister"):
         async with self.sessions() as session:
             (row,) = await self.rows(session, prefix, stage, land_id=land_id)

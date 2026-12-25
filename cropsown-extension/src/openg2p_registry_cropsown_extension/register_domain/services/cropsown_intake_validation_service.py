@@ -564,9 +564,9 @@ async def _earlier_land(session, tables, total_column, prefix, where, params, ne
              + f", {total_column} DESC")
     first_with_land = None
     for table in tables:
-        land = ":land IN (TRIM(land_id), TRIM(cluster_land_id))" if table == "sowings" else "TRIM(land_id) = :land"
+        land = "cluster_land_id" if (table, total_column) == ("sowings", "cluster_area_hectare") else "land_id"
         row = (await session.execute(
-            text(f"SELECT {total_column} FROM {prefix}{table} WHERE {where} AND {land} "
+            text(f"SELECT {total_column} FROM {prefix}{table} WHERE {where} AND TRIM({land}) = :land "
                  f"ORDER BY {order} LIMIT 1"),
             params)).first()
         if not row:
