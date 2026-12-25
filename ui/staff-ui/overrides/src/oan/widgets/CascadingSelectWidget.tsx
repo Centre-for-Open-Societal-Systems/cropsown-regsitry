@@ -20,6 +20,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { SelectWidget, setValues, type WidgetRootState } from '@openg2p/registry-widgets';
 import { EarlierCrop, EarlierNote, Field, GreyField, Note, OverlookedNote } from './RowFields';
 import { useRow, useSay } from './RowFill';
+import { LEVEL_VALUES } from './farmRows';
 import { useCropFilter } from './useCropFilter';
 import { useRowsGuard } from './useRowsGuard';
 import { useSeasonDates } from './useSeasonDates';
@@ -43,10 +44,7 @@ export function parentCellId(config: Config): string | null {
 
 export function CascadingSelectWidget({ config: given }: { config: Config }) {
     // A Crop column marked "oan-crop-filter" lists the crops of the row's category (G2R-921).
-    const cropConfig = useCropFilter(given);
-    // A Variety column marked "oan-variety-of" lists the varieties of the row's crop.
-    const variety = useVarietyFilter(cropConfig);
-    const config = variety.config;
+    const config = useCropFilter(given);
     const say = useSay();
     const row = useRow(config);
     const grey = !!row?.isGrey(config);
@@ -80,15 +78,19 @@ export function CascadingSelectWidget({ config: given }: { config: Config }) {
     // Farmer registry's location. The platform skips loading when the parent is empty but
     // keeps a list it already had, so an empty list is given explicitly here.
     const parentChosen = parentValue !== undefined && parentValue !== null && String(parentValue).trim() !== '';
-    const effective = useMemo(() => {
+    const located = useMemo(() => {
         if (!parentId) {
             const { dependsOn, ...source } = config['widget-data-source'] ?? {};
             return dependsOn === PARENT_PLACEHOLDER ? { ...config, 'widget-data-source': source } : config;
         }
         if (!parentChosen) return { ...config, 'widget-data-source': { type: 'static', options: [] } };
         const source = config['widget-data-source'] ?? {};
-        return { ...config, 'widget-data-source': { ...source, dependsOn: parentId } };
+        // The route gives 20 values unless asked for more; many woredas have more kebeles.
+        const params = { page_size: LEVEL_VALUES, ...source.params };
+        return { ...config, 'widget-data-source': { ...source, params, dependsOn: parentId } };
     }, [config, parentId, parentChosen]);
+    // A Variety column marked "oan-variety-of" lists the varieties of the row's crop.
+    const { config: effective, none: noVariety } = useVarietyFilter(located);
 
     const select = <SelectWidget config={effective as never} />;
     if (row) {
@@ -103,7 +105,7 @@ export function CascadingSelectWidget({ config: given }: { config: Config }) {
         if (missed) return <>{select}<OverlookedNote part={missed} /></>;
     }
     // A crop without varieties: nothing to choose, and nothing required.
-    if (variety.none) {
+    if (noVariety) {
         return <Field config={config}><Note>{say('oan_variety_none', 'No variety is listed for this crop; you can go on without one.')}</Note></Field>;
     }
     return <>{select}{guard.question}</>;

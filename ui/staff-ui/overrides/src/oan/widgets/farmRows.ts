@@ -108,14 +108,36 @@ export async function isOtherFarmer(given: Handler, farmerId: unknown, fan: unkn
     return differs(await findFarmer(request, 'fayda_fan_id', fan), 'farmer_id', farmerId);
 }
 
-// Whether the identifier look-up filled one from the other (its fills are kept in the session
-// storage as {source, from, value}): then they are of one farmer, and nothing is asked again.
-export function filledTogether(fills: unknown[], farmerId: unknown, fan: unknown): boolean {
-    const pair = [normalizeId('farmer_id', farmerId), normalizeId('fayda_fan_id', fan)];
-    return fills.some((fill) => {
-        const { from, value } = (fill ?? {}) as Row;
-        return pair.includes(text(from)) && pair.includes(text(value)) && from !== value;
-    });
+// --- the names of a place ------------------------------------------------------------------
+
+const LEVELS = [['region', 'l1'], ['zone', 'l2'], ['woreda', 'l3'], ['kebele', 'l4']] as const;
+// The values asked for at once: more than any level has under one parent.
+export const LEVEL_VALUES = 500;
+
+const levelNames = new Map<string, Promise<Record<string, string>>>();
+function namesUnder(request: Handler, level: string, parent: string): Promise<Record<string, string>> {
+    const key = `${level}|${parent}`;
+    let names = levelNames.get(key);
+    if (!names) {
+        names = strict(request)('master-data', 'geo-level-values', 'POST', {
+            level_id: level, page_size: LEVEL_VALUES, parent_level_value_id: parent,
+        }).then((answer) => Object.fromEntries(rowsOf(answer).map((value) => [text(value.level_value_id), text(value.level_value_mnemonic)])));
+        names.catch(() => levelNames.delete(key));
+        levelNames.set(key, names);
+    }
+    return names;
+}
+
+// "Region, Zone, Woreda, Kebele" of a land, by name. A value no list names (a name typed in the
+// Farmer Registry) is shown as it is; a level whose list could not be read is left out, not its code.
+export async function placeOf(request: Handler, land: Row): Promise<string> {
+    const words = await Promise.all(LEVELS.map(async ([column, level], index) => {
+        const code = text(land[column]);
+        const parent = index ? text(land[LEVELS[index - 1][0]]) : '';
+        if (!code || (index && !parent)) return code;
+        return namesUnder(request, level, parent).then((names) => names[code] || code, () => '');
+    }));
+    return words.filter(Boolean).join(', ');
 }
 
 // --- the farmer's lands in the Farmer Registry ------------------------------------------------

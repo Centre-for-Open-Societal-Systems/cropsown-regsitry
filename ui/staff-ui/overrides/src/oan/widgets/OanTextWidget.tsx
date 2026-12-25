@@ -29,8 +29,8 @@ import {
     isCompleteId,
     isYes,
     lastId,
+    lateOtherId,
     onIdChange,
-    otherId,
     planCells,
     planChoices,
     rowPrefix,
@@ -88,6 +88,7 @@ function FarmerLookupField({ config }: { config: Config }) {
             return;
         }
         let current = true;
+        const before = shownValue(now(), path, mark.other);
         const timer = setTimeout(() => {
             setState({ status: 'looking' });
             findFarmer(request, mark.kind, value)
@@ -95,7 +96,7 @@ function FarmerLookupField({ config }: { config: Config }) {
                     if (!current) return;
                     if (!record) return setState({ status: 'missing' });
                     const details = farmerDetails(record);
-                    const fill = otherId(mark.kind, details, shownValue(now(), path, mark.other));
+                    const fill = lateOtherId(mark.kind, details, before, shownValue(now(), path, mark.other));
                     if (fill) writeOther(fill);
                     setState({ status: 'found', details });
                 })
@@ -243,8 +244,8 @@ function PlanPickField({ config }: { config: Config }) {
 }
 
 /**
- * Farmer ID or FAN with its look-up. Rows were added for another farmer: nothing is looked up or
- * emptied before the user has answered. Two of different farmers: one message, under the Farmer ID.
+ * Farmer ID or FAN with its look-up, which goes on as without rows. Rows were added for another
+ * farmer: one question for the pair. Two of different farmers: one message, under the Farmer ID.
  */
 function IdentifierField({ config }: { config: Config }) {
     const say = useSay();
@@ -259,7 +260,7 @@ function IdentifierField({ config }: { config: Config }) {
     );
     return (
         <>
-            {guard.asking ? <TextInputWidget config={config as never} /> : <FarmerLookupField config={config} />}
+            <FarmerLookupField config={config} />
             {otherFarmer && (
                 <Note alert>{say('oan_farmer_mismatch', 'The Farmer ID and the FAN belong to different farmers, so no lands are shown.')}</Note>
             )}

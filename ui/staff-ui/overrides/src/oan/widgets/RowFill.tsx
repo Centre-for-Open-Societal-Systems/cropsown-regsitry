@@ -15,7 +15,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useTranslations } from 'next-intl';
 import { DialogTableWidget, setValues, shouldShowWidget, useWidgetContext, type WidgetRootState } from '@openg2p/registry-widgets';
 import { withCsrfHeaders } from '@/shared/utils/csrf';
-import { farmerLands, farmerStages, filledTogether, isOtherFarmer, topValue, type LandsCode, type Post } from './farmRows';
+import { farmerLands, farmerStages, isOtherFarmer, topValue, type LandsCode, type Post } from './farmRows';
 import { isCompleteId, isYes, normalizeId, type Handler } from './lookups';
 import {
     FILL,
@@ -131,16 +131,6 @@ function once<T>(cache: Map<string, Promise<T>>, key: string, ask: () => Promise
 }
 const pairOf = (farmerId: unknown, fan: unknown) => `${normalizeId('farmer_id', farmerId)}|${normalizeId('fayda_fan_id', fan)}`;
 
-// What the identifier look-up filled (OanTextWidget.tsx keeps it in the session storage).
-function lookupFills(): unknown[] {
-    try {
-        const kept = storage();
-        return Object.keys(kept ?? {}).filter((key) => key.startsWith('oan-lookup-fill:')).map((key) => JSON.parse(kept?.getItem(key) ?? 'null'));
-    } catch {
-        return [];
-    }
-}
-
 // What each open row got from an earlier record, by cell. Read at once, before the next render.
 const broughtCells = new Map<string, Cells>();
 
@@ -152,7 +142,7 @@ export function useOtherFarmer(request: Handler | undefined, farmerId: unknown, 
     useEffect(() => {
         if (!pair || !request) return;
         let current = true;
-        once(farmerChecks, pair, async () => !filledTogether(lookupFills(), farmerId, fan) && isOtherFarmer(request, farmerId, fan))
+        once(farmerChecks, pair, () => isOtherFarmer(request, farmerId, fan))
             .catch(() => false) // the look-up failed: the server still checks the pair
             .then((other) => current && setAnswer({ pair, other }));
         return () => {

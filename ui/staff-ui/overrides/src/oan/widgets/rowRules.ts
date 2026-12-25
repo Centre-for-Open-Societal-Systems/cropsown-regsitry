@@ -127,12 +127,13 @@ export function landOfRow(row: Row, part: Part): Row {
 
 export type Words = { landId: string; noLandId: string; unit: string; name: (code: string) => string };
 
-// "Land ID LAND-1 · 1.5 ha · Owned"
-export function landLabel(land: Row, words: Words): string {
+// "Land ID LAND-1 · 1.5 hectares · Owned · Region One, Zone One"; place: its names (farmRows.ts)
+export function landLabel(land: Row, words: Words, place = ''): string {
     return [
         filled(land.land_id) ? `${words.landId} ${text(land.land_id)}` : words.noLandId,
         filled(land.land_area) ? `${text(land.land_area)} ${words.unit}` : '',
         filled(land.ownership_type) ? words.name(text(land.ownership_type)) : '',
+        place,
     ].filter(Boolean).join(' · ');
 }
 
@@ -330,6 +331,17 @@ export function emptyRows(values: Cells): Cells {
 // Whether a change of this field asks first: it had another value, and rows were made with it.
 export const asksFirst = (kept: unknown, value: unknown, values: Cells) =>
     filled(kept) && !same(kept, value) && tablesWithRows(values).length > 0;
+
+// Farmer ID and FAN are one farmer: the look-up changes the second after the user changed the first.
+// Which of the two asks (own: this field), or null. asked: the answer before, kept while the question
+// is open, so that the second one does not ask again.
+export type Pair = { own: unknown; other?: unknown };
+export function whoAsks(kept: Pair, now: Pair, values: Cells, first: boolean, asked: 'own' | 'other' | null): 'own' | 'other' | null {
+    const own = asksFirst(kept.own, now.own, values);
+    const other = asksFirst(kept.other, now.other, values);
+    if (!own && !other) return null;
+    return asked ?? (own && (!other || first) ? 'own' : 'other');
+}
 
 // --- the season of the crop record --------------------------------------------------------
 

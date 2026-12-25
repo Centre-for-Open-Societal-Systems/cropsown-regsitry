@@ -7,6 +7,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useSelector } from 'react-redux';
 import { formatValue, owtFieldInputClass, useBaseWidget, useWidgetContext, type WidgetRootState } from '@openg2p/registry-widgets';
+import { placeOf } from './farmRows';
 import { listLabels, rowPrefix, type Handler } from './lookups';
 import { canPick, cropLabel, earlierLands, landLabel, recordsOn, wordOf, type Words } from './rowRules';
 import { useSay, type LandsState, type PartView } from './RowFill';
@@ -98,6 +99,26 @@ function useWords(cell: string, missing?: string): Words {
     };
 }
 
+// The names of the places of the lands listed, once they are read; codes are not shown meanwhile.
+const placeKey = (land: Record<string, any>) => JSON.stringify([land.region, land.zone, land.woreda, land.kebele]);
+function usePlaces(lands: Record<string, any>[]): (land: Record<string, any>) => string {
+    const { dataSourceRequestHandler: request } = useWidgetContext() as { dataSourceRequestHandler?: Handler };
+    const [places, setPlaces] = useState<Record<string, string>>({});
+    const wanted = JSON.stringify([...new Set(lands.map(placeKey))]);
+    useEffect(() => {
+        if (!request) return;
+        let current = true;
+        for (const key of JSON.parse(wanted) as string[]) {
+            const [region, zone, woreda, kebele] = JSON.parse(key);
+            void placeOf(request, { region, zone, woreda, kebele }).then((place) => current && setPlaces((known) => ({ ...known, [key]: place })));
+        }
+        return () => {
+            current = false;
+        };
+    }, [request, wanted]);
+    return (land) => places[placeKey(land)] ?? '';
+}
+
 type Choice = { value: string; label: string; disabled?: boolean };
 // The row window's Save leaves its message for an empty required cell; it goes once something is chosen.
 function SaveError({ config, value }: { config: Config; value: string }) {
@@ -144,8 +165,10 @@ export function LandPicker({ config, part }: { config: Config; part: PartView })
     const say = useSay();
     const ownership = `${part.part.prefix}ownership_type`;
     const words = useWords(`${rowPrefix(config)}${ownership}`, part.part.land.includes(ownership) ? undefined : 'LAND_OWNERSHIP_TYPE');
+    const listed = part.yes ? earlierLands(part.records).map((item) => item.row) : part.landList.map((item) => item.land);
+    const placeName = usePlaces([part.held, ...listed]);
     const heldLabel = part.land || Object.values(part.held).some((value) => value !== null && value !== undefined && value !== '')
-        ? landLabel(part.held, words) : '';
+        ? landLabel(part.held, words, placeName(part.held)) : '';
     const again = <NoteButton onClick={part.retry}>{say('oan_try_again', 'Try again')}</NoteButton>;
 
     if (part.saved) {
@@ -159,7 +182,9 @@ export function LandPicker({ config, part }: { config: Config; part: PartView })
     // No land, no intake: without a Land ID a land is shown, with the reason, but cannot be picked.
     const addFirst = say('oan_land_none', 'Add the land in the Farmer Registry first.');
     const choice = (value: string, land: Record<string, any>): Choice =>
-        canPick(land) ? { value, label: landLabel(land, words) } : { value, label: `${landLabel(land, words)} (${addFirst})`, disabled: true };
+        canPick(land)
+            ? { value, label: landLabel(land, words, placeName(land)) }
+            : { value, label: `${landLabel(land, words, placeName(land))} (${addFirst})`, disabled: true };
     const choices = part.yes
         ? earlierLands(part.records).map((item) => choice(item.landKey, item.row))
         : part.landList.map((item) => choice(item.key, item.land));

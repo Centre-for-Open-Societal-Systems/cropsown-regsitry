@@ -30,8 +30,10 @@ import {
   rowParts,
   rowsWithSeason,
   tablesWithRows,
+  whoAsks,
   wordOf,
 } from '../ui/staff-ui/overrides/src/oan/widgets/rowRules.ts';
+import { fieldWrite, onIdChange } from '../ui/staff-ui/overrides/src/oan/widgets/lookups.ts';
 import { overLimitMessage } from '../ui/staff-ui/overrides/src/oan/widgets/rowLimit.ts';
 
 const col = (key, more = {}) => ({ 'column-key': key, ...more });
@@ -355,6 +357,69 @@ test('a code is shown by its word, however it is written, and stored as it came;
   assert.equal(landCells({ ...LAND, ownership_type: 'crop_share' }, part).ownership_type, 'crop_share');
   assert.match(landLabel({ ...LAND, ownership_type: 'NEW_KIND' }, words), /NEW_KIND$/);
   assert.ok(!landLabel(LAND, words).includes('CROPLAND'), 'the land use is not shown');
+});
+
+test('a copied land keeps the values the Farmer Registry has, codes or words', () => {
+  const copied = {
+    record_id: 'made-up', land_id: 'LAND-70', land_area: 0.5, ownership_type: 'family_gift', soil_fertility_type: 'Medium',
+    region: 'ET07', zone: 'ET0701', woreda: 'ET070112', kebele: '100104888028',
+  };
+  const cells = landCells(copied, part);
+  for (const key of ['ownership_type', 'soil_fertility_type', 'region', 'zone', 'woreda', 'kebele']) {
+    if (part.land.includes(key)) assert.equal(cells[key], copied[key], key);
+  }
+  assert.equal(cells.soil_fertility_type, 'Medium');
+  const soils = [{ value: 'SF_MEDIUM', label: 'Medium' }, { value: 'SF_LOW', label: 'Low' }];
+  assert.equal(wordOf(soils, 'Medium'), undefined, 'not in the list: the field shows it as it is');
+  assert.equal(landLabel(copied, words, 'Region Seven, Zone Seven'), 'Land ID LAND-70 · 0.5 ha · family_gift · Region Seven, Zone Seven');
+});
+
+// The Farmer ID and FAN with rows in the form, as useRowsGuard.tsx and OanTextWidget.tsx run them.
+const CROP = '6b06a95a-9a6c-5a33-a33d-c1625716c59c';
+const A = { farmer_id: 'FR-9000000001', fayda_fan_id: '9000000000000001' };
+const B = { farmer_id: 'FR-9000000002', fayda_fan_id: '9000000000000002' };
+const FORM = () => ({ [CROP]: { ...A }, ...A, reg: { records: [{ land_id: 'L', edit_action: 'ADD' }] } });
+
+test('a reopened form with rows: a changed Farmer ID asks once, though the look-up changes the FAN too', () => {
+  let values = FORM();
+  const kept = { id: { own: A.farmer_id, other: A.fayda_fan_id }, fan: { own: A.fayda_fan_id, other: A.farmer_id } };
+  let asked = { id: null, fan: null };
+  const look = () => {
+    const { farmer_id: id, fayda_fan_id: fan } = values[CROP];
+    asked = {
+      id: whoAsks(kept.id, { own: id, other: fan }, values, true, asked.id),
+      fan: whoAsks(kept.fan, { own: fan, other: id }, values, false, asked.fan),
+    };
+    return asked;
+  };
+  assert.deepEqual(look(), { id: null, fan: null });
+  values = { ...values, ...fieldWrite(values, `${CROP}.farmer_id`, 'farmer_id', B.farmer_id) };
+  assert.deepEqual(look(), { id: 'own', fan: 'other' });
+  assert.deepEqual(onIdChange('farmer_id', A.farmer_id, B.farmer_id, A.fayda_fan_id, true), { empty: true, lookUp: true });
+  for (const fan of ['', B.fayda_fan_id]) {
+    values = { ...values, ...fieldWrite(values, `${CROP}.farmer_id`, 'fayda_fan_id', fan) };
+    assert.deepEqual(look(), { id: 'own', fan: 'other' }, 'the filled FAN does not ask a second time');
+  }
+  // "Change and empty": the rows go, and Next saves the new pair from the section.
+  values = { ...values, ...emptyRows(values) };
+  assert.deepEqual(look(), { id: null, fan: null });
+  assert.deepEqual(values[CROP], B);
+  assert.deepEqual(values.reg.records, []);
+});
+
+test('the FAN asks when it was the one changed, and both changed at once ask once', () => {
+  const now = { own: B.fayda_fan_id, other: A.farmer_id };
+  assert.equal(whoAsks({ own: A.fayda_fan_id, other: A.farmer_id }, now, FORM(), false, null), 'own');
+  const both = [[A.farmer_id, A.fayda_fan_id, B.farmer_id, B.fayda_fan_id, true], [A.fayda_fan_id, A.farmer_id, B.fayda_fan_id, B.farmer_id, false]];
+  assert.deepEqual(both.map(([own, other, a, b, first]) => whoAsks({ own, other }, { own: a, other: b }, FORM(), first, null)), ['own', 'other']);
+});
+
+test('a FAN filled in for the first time does not ask, and is what Next saves', () => {
+  let values = { ...FORM(), fayda_fan_id: '', [CROP]: { farmer_id: A.farmer_id, fayda_fan_id: '' } };
+  values = { ...values, ...fieldWrite(values, `${CROP}.farmer_id`, 'fayda_fan_id', A.fayda_fan_id) };
+  assert.equal(whoAsks({ own: '', other: A.farmer_id }, { own: A.fayda_fan_id, other: A.farmer_id }, values, false, null), null);
+  assert.deepEqual(values[CROP], A);
+  assert.equal(values.reg.records.length, 1);
 });
 
 test('a land without area and soil: empty cells, and no limit from the area', () => {

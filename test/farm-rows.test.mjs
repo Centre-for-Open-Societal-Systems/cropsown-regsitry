@@ -9,8 +9,8 @@ const {
   STAGE_REGISTERS,
   farmerLands,
   farmerStages,
-  filledTogether,
   isOtherFarmer,
+  placeOf,
   searchAll,
   topValue,
   topWrite,
@@ -96,11 +96,31 @@ test('a Farmer ID and FAN of two farmers are noticed', async () => {
   assert.equal(await isOtherFarmer(request, FARMER, ''), false);
 });
 
-test('a pair the look-up filled is not asked again', () => {
-  const kept = { source: 'farmer_id', from: FARMER, value: FAN };
-  assert.ok(filledTogether([null, kept], FARMER, FAN));
-  assert.ok(!filledTogether([kept], 'FR-0000000002', FAN));
-  assert.ok(!filledTogether([], FARMER, FAN));
+// Codes as the Farmer Registry has them; the names are made up.
+const PLACES = {
+  'l1|': [['ET07', 'Region Seven']], 'l2|ET07': [['ET0701', 'Zone Seven']], 'l3|ET0701': [['ET070112', 'Woreda Seven']],
+  'l4|ET070112': Array.from({ length: 30 }, (_, i) => [String(100104888000 + i), `Kebele ${i}`]),
+};
+const places = (calls = []) => async (service, endpoint, method, params) => {
+  calls.push(params);
+  // The staff portal's route gives 20 values unless asked for more.
+  return (PLACES[`${params.level_id}|${params.parent_level_value_id}`] ?? []).slice(0, params.page_size ?? 20)
+    .map(([level_value_id, level_value_mnemonic]) => ({ level_value_id, level_value_mnemonic }));
+};
+const PLACE = { region: 'ET07', zone: 'ET0701', woreda: 'ET070112', kebele: '100104888028' };
+
+test('the place of a land is shown by its names, also the 29th kebele of a woreda', async () => {
+  const calls = [];
+  assert.equal(await placeOf(places(calls), PLACE), 'Region Seven, Zone Seven, Woreda Seven, Kebele 28');
+  assert.equal(await placeOf(places(calls), PLACE), 'Region Seven, Zone Seven, Woreda Seven, Kebele 28');
+  assert.equal(calls.length, 4, 'each list is read once');
+});
+
+test('a place no list names is shown as it is; an unread list shows no code', async () => {
+  assert.equal(await placeOf(places(), { kebele: 'Made-up kebele' }), 'Made-up kebele');
+  assert.equal(await placeOf(places(), { ...PLACE, kebele: 'Other kebele' }), 'Region Seven, Zone Seven, Woreda Seven, Other kebele');
+  assert.equal(await placeOf(async () => null, { region: 'Other region', zone: 'ET9901' }), 'Other region');
+  assert.equal(await placeOf(places(), {}), '');
 });
 
 const answer = (status, body) => ({ status, json: async () => body });
