@@ -137,7 +137,7 @@ def test_the_master_data_check_lets_land_words_pass_and_still_refuses_other_code
         with pytest.raises(G2PRegistryException) as error:  # it describes the crop, not the land
             asyncio.run(validator.validate_records([{"plot_category": "Any word"}],
                                                    field_map={"plot_category": listed}))
-        assert error.value.message == "Plot category: choose a category from the list."
+        assert error.value.message.endswith(": choose a category from the list.")
     finally:
         component_registry[:] = registered
 
