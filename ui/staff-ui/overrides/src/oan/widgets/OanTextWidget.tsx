@@ -208,7 +208,7 @@ function PlanPickField({ config }: { config: Config }) {
     }, [request, wanted, kind, String(id ?? ''), String(cropYear ?? ''), String(season ?? '')]);
 
     const landWord = say(t, 'Land ID', 'Land');
-    const unit = say(t, 'oan_unit_hectare', 'ha');
+    const unit = say(t, 'oan_unit_hectare', 'hectares');
     const choices = useMemo(() => {
         const names = Object.fromEntries(Object.entries(labels).map(([code, name]) => [code, say(t, name, name)]));
         return planChoices(plans ?? [], names, landWord, unit);

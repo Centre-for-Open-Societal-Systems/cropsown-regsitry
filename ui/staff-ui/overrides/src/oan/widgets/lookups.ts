@@ -142,8 +142,8 @@ export function sameSeason(record: Row, cropYear: unknown, season: unknown): boo
 
 export type Labels = Record<string, string>;
 
-// "Land LAND-1 · Meher · Maize · 1.5 ha": what tells one plan of the farmer from another.
-export function planLabel(plan: Row, labels: Labels = {}, landWord = 'Land', unit = 'ha'): string {
+// "Land LAND-1 · Meher · Maize · 1.5 hectares": what tells one plan of the farmer from another.
+export function planLabel(plan: Row, labels: Labels = {}, landWord = 'Land', unit = 'hectares'): string {
     const named = (code: string) => (code ? labels[code] || code : '');
     const area = field(plan, 'planned_area') || field(plan, 'land_area');
     return [

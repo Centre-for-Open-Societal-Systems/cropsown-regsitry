@@ -15362,6 +15362,6 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
  "oan_plan_pick": "The farmer''s plans",
  "oan_plan_pick_choose": "Choose a plan (plot, season and crop)",
  "oan_plan_pick_none": "No plan of this farmer for this crop year and season is in Crop yet; enter the Land ID of the plan.",
- "oan_unit_hectare": "ha"
+ "oan_unit_hectare": "hectares"
 }')
 ON CONFLICT ("language_id") DO UPDATE SET "language_code" = EXCLUDED."language_code", "language_label" = EXCLUDED."language_label", "language_flag_base64" = EXCLUDED."language_flag_base64", "is_default" = EXCLUDED."is_default", "core_translation" = EXCLUDED."core_translation", "domain_translation" = EXCLUDED."domain_translation";

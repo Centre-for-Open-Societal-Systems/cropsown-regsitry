@@ -107,10 +107,10 @@ test("the farmer's plans are those of the intake's crop year and season (G2R-924
 
 test('several plans: the user picks one by plot, season and crop; inactive plans are not offered', () => {
   const labels = { SEASON_MEHER: 'Meher', CROP_MAIZE: 'Maize', CROP_TEFF: 'Teff' };
-  assert.equal(planLabel(plans[0], labels), 'Land DEMO-LAND-0002 · Meher · Maize · 2 ha');
+  assert.equal(planLabel(plans[0], labels), 'Land DEMO-LAND-0002 · Meher · Maize · 2 hectares');
   assert.deepEqual(planChoices(plans, labels).map((c) => c.label), [
-    'Land DEMO-LAND-0002 · Meher · Maize · 2 ha',
-    'Land DEMO-LAND-0003 · Meher · Teff · 0.75 ha',
+    'Land DEMO-LAND-0002 · Meher · Maize · 2 hectares',
+    'Land DEMO-LAND-0003 · Meher · Teff · 0.75 hectares',
   ]);
 });
 
@@ -252,7 +252,7 @@ test('after a row is reopened, the plan it holds is the one its cells match, not
 });
 
 test('the plan names and the gender are in the words of the screen', () => {
-  assert.equal(planLabel(plans[0], {}, 'የመሬት መለያ'), 'የመሬት መለያ DEMO-LAND-0002 · SEASON_MEHER · CROP_MAIZE · 2 ha');
+  assert.equal(planLabel(plans[0], {}, 'የመሬት መለያ'), 'የመሬት መለያ DEMO-LAND-0002 · SEASON_MEHER · CROP_MAIZE · 2 hectares');
   const widget = read('ui/staff-ui/overrides/src/oan/widgets/OanTextWidget.tsx');
   assert.match(widget, /details\.gender && say\(t, details\.gender, details\.gender\)/);
   assert.match(widget, /say\(t, 'Land ID', 'Land'\)/);
@@ -287,9 +287,9 @@ test('a filled or cleared identifier is written where the field is shown and sav
 test('the hectare unit and the season and crop names of a plan are in the words of the screen', () => {
   assert.equal(planLabel(plans[0], { SEASON_MEHER: 'መኸር' }, 'Land', 'ሄክታር'), 'Land DEMO-LAND-0002 · መኸር · CROP_MAIZE · 2 ሄክታር');
   const widget = read('ui/staff-ui/overrides/src/oan/widgets/OanTextWidget.tsx');
-  assert.match(widget, /say\(t, 'oan_unit_hectare', 'ha'\)/);
+  assert.match(widget, /say\(t, 'oan_unit_hectare', 'hectares'\)/);
   assert.match(widget, /\[code, say\(t, name, name\)\]/);
   const sql = read('cropsown-extension/src/openg2p_registry_cropsown_extension/meta_data/registry-configurations/registry_languages.sql');
   assert.equal(sql.match(/"oan_unit_hectare":/g).length, 4);
-  assert.equal(JSON.parse(read('translation/domain.json')).oan_unit_hectare, 'ha');
+  assert.equal(JSON.parse(read('translation/domain.json')).oan_unit_hectare, 'hectares');
 });
