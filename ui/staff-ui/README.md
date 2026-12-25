@@ -47,7 +47,7 @@ read-only.
 
 ## Staff UI overrides kept as debt
 
-The five overrides below compensate for gaps in the pinned OpenG2P platform staff UI (`deps.json`: `29d2a23`, `@openg2p/registry-widgets` `1.1.9-dev.17`). Each is kept as technical debt until OpenG2P ships the upstream fix.
+The six overrides below compensate for gaps in the pinned OpenG2P platform staff UI (`deps.json`: `29d2a23`, `@openg2p/registry-widgets` `1.1.9-dev.17`). Each is kept as technical debt until OpenG2P ships the upstream fix.
 
 1. **Intake form Cancel returns to the registry (#332, G2R-259)**
    - **Why it exists:** Cancelling a new Planning, Cultivation, Sowing, or Harvesting intake form navigated to the submissions list (`/intake-form/<type>`) and ran `window.location.reload()`, leaving staff on the form instead of returning to `/<locale>/register/<type>`.
@@ -78,6 +78,12 @@ The five overrides below compensate for gaps in the pinned OpenG2P platform staf
    - **Files:** `ui/staff-ui/overrides/src/oan/widgets/RecordLinkWidget.tsx`, `recordLink.ts`, `register.ts` (column settings `oan-record-register` and `oan-record-rows`; tests: `test/record-link.test.mjs`, `ci/widgets/check-record-link.sh`, which no pipeline runs: run it by hand whenever the pinned widget library changes).
    - **Change vs. `29d2a23`:** Registers `parent-lookup` as a pass-through: a marked column shows a link to the one row with that record number, every other column renders the platform's lookup.
    - **Upstream change to delete it:** A link setting on table columns.
+
+6. **Crop rows that fill themselves**
+   - **Why it exists:** `DialogTableWidget` drops enable and disable conditions inside its row window and gives a widget no way to fill or lock the other cells of the row.
+   - **Files:** `ui/staff-ui/overrides/src/oan/widgets/`: `rowRules.ts` (the rules and the column marks), `farmRows.ts` (what is read), `RowFill.tsx`, `RowFields.tsx`, `useRowsGuard.tsx`, `varietyFilter.ts`, `useVarietyFilter.ts`, `useOptions.ts`, `OanDateWidget.tsx`, `useRecordContext.ts`; `overrides/src/shared/widgets/RegistryWidgetProvider.tsx` hands the rows the season of their crop record (tests: `test/row-rules.test.mjs`, `test/farm-rows.test.mjs`, `test/variety-filter.test.mjs`).
+   - **Change vs. `29d2a23`:** Registers `dialog-table` and `date` as pass-throughs. In a table whose columns carry `oan-fill` marks, the row window reads the farmer's lands and earlier records, writes what is picked into the row and shows it grey. The window's Save checks static settings only, so these rules inform; the server decides.
+   - **Upstream change to delete it:** Enable and disable conditions, and filling from a picked record, inside `DialogTableWidget`.
 
 ## Lands from the Farmer Registry
 

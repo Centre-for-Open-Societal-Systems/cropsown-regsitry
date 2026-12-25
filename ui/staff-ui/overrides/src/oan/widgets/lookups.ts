@@ -81,6 +81,13 @@ export function otherId(kind: IdKind, details: FarmerDetails, current: unknown):
     return value && normalizeId(otherKind, current) !== normalizeId(otherKind, value) ? value : null;
 }
 
+// The same for an answer that took a while: nothing when the user changed the other field after the
+// request started (before: what it held then). What was typed last stays.
+export function lateOtherId(kind: IdKind, details: FarmerDetails, before: unknown, current: unknown): string | null {
+    const otherKind: IdKind = kind === 'farmer_id' ? 'fayda_fan_id' : 'farmer_id';
+    return normalizeId(otherKind, before) === normalizeId(otherKind, current) ? otherId(kind, details, current) : null;
+}
+
 // Farmer ID and FAN are kept a pair from what the form holds, not from what the page remembers,
 // so it works on a reopened draft too. Each field keeps `last`: its complete identifier that
 // stood beside the other value. `typed`: the user is in the field; otherwise its value was

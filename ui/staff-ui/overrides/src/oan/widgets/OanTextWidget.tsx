@@ -11,7 +11,8 @@
  *   the row's plan fields at once (Land ID, crop, land, season, dates, crop details, location).
  *   The actual date, growth duration and crop area are left to the user.
  *
- * Every text field without a mark renders exactly as before.
+ * In a crop row that fills itself (RowFill.tsx) the Land ID marked "oan-land-picker" is picked from a
+ * list, and the filled cells are grey. Every text field without a mark renders exactly as before.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector, useStore } from 'react-redux';
@@ -28,8 +29,8 @@ import {
     isCompleteId,
     isYes,
     lastId,
+    lateOtherId,
     onIdChange,
-    otherId,
     planCells,
     planChoices,
     rowPrefix,
@@ -42,6 +43,10 @@ import {
     type IdKind,
     type Labels,
 } from './lookups';
+import { GreyField, LandPicker, Note } from './RowFields';
+import { useOtherFarmer, useRow, useSay } from './RowFill';
+import { LAND_PICKER } from './rowRules';
+import { useRowsGuard } from './useRowsGuard';
 
 type Config = Record<string, any>;
 
@@ -83,6 +88,7 @@ function FarmerLookupField({ config }: { config: Config }) {
             return;
         }
         let current = true;
+        const before = shownValue(now(), path, mark.other);
         const timer = setTimeout(() => {
             setState({ status: 'looking' });
             findFarmer(request, mark.kind, value)
@@ -90,7 +96,7 @@ function FarmerLookupField({ config }: { config: Config }) {
                     if (!current) return;
                     if (!record) return setState({ status: 'missing' });
                     const details = farmerDetails(record);
-                    const fill = otherId(mark.kind, details, shownValue(now(), path, mark.other));
+                    const fill = lateOtherId(mark.kind, details, before, shownValue(now(), path, mark.other));
                     if (fill) writeOther(fill);
                     setState({ status: 'found', details });
                 })
@@ -237,8 +243,38 @@ function PlanPickField({ config }: { config: Config }) {
     );
 }
 
+/**
+ * Farmer ID or FAN with its look-up, which goes on as without rows. Rows were added for another
+ * farmer: one question for the pair. Two of different farmers: one message, under the Farmer ID.
+ */
+function IdentifierField({ config }: { config: Config }) {
+    const say = useSay();
+    const request = useHandler();
+    const mark = config[FARMER_LOOKUP] as { kind: IdKind; other: string };
+    const values = useSelector((state: WidgetRootState) => state.widget.values as Record<string, unknown>);
+    const guard = useRowsGuard(config);
+    const otherFarmer = useOtherFarmer(
+        mark.kind === 'farmer_id' && !guard.asking ? request : undefined,
+        values[String(config['widget-id'] ?? '')],
+        values[mark.other],
+    );
+    return (
+        <>
+            <FarmerLookupField config={config} />
+            {otherFarmer && (
+                <Note alert>{say('oan_farmer_mismatch', 'The Farmer ID and the FAN belong to different farmers, so no lands are shown.')}</Note>
+            )}
+            {guard.question}
+        </>
+    );
+}
+
 export function OanTextWidget({ config }: { config: Config }) {
-    if (config?.[FARMER_LOOKUP]) return <FarmerLookupField config={config} />;
+    const row = useRow(config);
+    if (config?.[FARMER_LOOKUP]) return <IdentifierField config={config} />;
+    const land = config[LAND_PICKER] && row?.parts.find((part) => part.part.landId === config['column-key']);
+    if (land) return <LandPicker config={config} part={land} />;
+    if (row?.isGrey(config)) return <GreyField config={config} />;
     if (config?.[PLAN_PICK] && rowPrefix(config)) return <PlanPickField config={config} />;
     return <TextInputWidget config={config as never} />;
 }
