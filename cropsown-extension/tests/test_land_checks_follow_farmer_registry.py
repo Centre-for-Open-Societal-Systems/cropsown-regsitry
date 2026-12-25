@@ -153,6 +153,17 @@ def test_harvest_accepts_a_land_and_crop_that_only_sowing_holds():
         HARVEST, [stage(None, **HARVEST_YES, area_harvested=6)], Session(**SOWN_ONLY))
 
 
+@pytest.mark.parametrize("name", ["cultivation", "sowing", "harvest"])
+def test_a_no_on_the_form_accepts_a_crop_that_has_no_plan_on_a_planned_land(name):
+    service, extra = STAGES[name]
+    earlier = Session(**{table: [stage(5)] for table in ("plannings", "cultivations", "sowings")})
+    record = {**extra, **FORM, "season": "SEASON_MEHER"}
+    save(service, [stage(5, "teff", **record)], earlier)
+    if name != "cultivation":
+        for other in ({"is_plot_not_registered": None}, {"is_land_recorded": True}):
+            assert "is not recorded for Land ID" in refused(service, [stage(5, "teff", **{**record, **other})], earlier)
+
+
 def test_sowing_is_not_an_earlier_record_of_itself():
     sowing = {**INDEPENDENT, "is_land_recorded": True, "area_sown": 1, "sowing_date": "2026-06-01"}
     assert "No planning or cultivation record found for Land ID '9657'" in refused(

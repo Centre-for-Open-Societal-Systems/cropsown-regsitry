@@ -1,6 +1,5 @@
-"""Harvest on a Land ID that earlier sections already hold (Sowing first, else Cultivation, else
-Planning, of the same farmer, crop year and season) may only harvest a crop recorded for that
-land there. A changed crop no longer slips past the Harvest date check either. A Land ID that
+"""Harvest on a Land ID that Sowing, Cultivation or Planning of the same farmer, crop year and season
+holds may only harvest a crop one of them recorded for that land. A changed crop no longer slips past the Harvest date check either. A Land ID that
 no earlier section holds is not refused: an earlier record is still not required."""
 import asyncio
 from types import SimpleNamespace
@@ -78,8 +77,9 @@ def test_a_crop_sown_on_the_land_is_accepted_and_its_date_still_checked():
 def test_without_sowing_the_crop_is_matched_against_cultivation_then_planning():
     rows = {"g2p_register_cultivations": SOWN["g2p_register_cultivations"],
             "g2p_register_plannings": [("L1", "CROP_BARLEY", "SEASON_MEHER", "2026-05-01")]}
-    assert "in Cultivation. Harvest a crop recorded for this land (Teff)" in refused(rows, "CROP_BARLEY")
+    assert "in Cultivation. Harvest a crop recorded for this land (Barley, Teff)" in refused(rows, "CROP_MAIZE")
     harvest(rows, "CROP_TEFF")
+    harvest(rows, "CROP_BARLEY")  # decided per land and crop: Barley from Planning
     plan_only = {"g2p_intake_form_plannings": [("L1", "CROP_BARLEY", "SEASON_MEHER", "2026-05-01")]}
     assert "in Planning" in refused(plan_only, "CROP_TEFF")
 

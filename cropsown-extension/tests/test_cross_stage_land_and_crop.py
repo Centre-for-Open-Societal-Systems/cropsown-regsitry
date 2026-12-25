@@ -164,7 +164,7 @@ def test_odk_harvest_with_a_changed_total_land_area_is_refused():
 @pytest.mark.parametrize("service, rows, earlier, what", [
     (CULTIVATION, odk_cultivation, PLANNED, "No planning record found"),
     (SOWING, odk_sowing, CULTIVATED, "No planning or cultivation record found"),
-    (HARVEST, odk_harvest, SOWN, "No planning or cultivation record found")])
+    (HARVEST, odk_harvest, SOWN, "No sowing, planning or cultivation record found")])
 def test_odk_rows_with_a_changed_land_id_are_refused(service, rows, earlier, what):
     assert f"{what} for Land ID" in refused(service, rows(land="1111"), Session(**earlier))
 

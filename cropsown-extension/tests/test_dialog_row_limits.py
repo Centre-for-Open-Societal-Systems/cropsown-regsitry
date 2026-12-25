@@ -123,6 +123,6 @@ def test_area_sown_cluster_needs_total_cultivated_area_on_a_clustered_row():
     source = (ROOT / "cropsown-extension/src/openg2p_registry_cropsown_extension/register_domain/services"
               / "g2p_register_domain_service_sowing.py").read_text(encoding="utf-8")
     body = source.split("async def validate_domain_attributes")[1].split("\n    def ")[0].split("\n    async def ")[0]
-    assert ('if clustered and not is_blank(record.get("cluster_area_sown")) and is_blank(record.get("cluster_area_hectare")):'
+    assert ('if clustered and not is_blank(record.get("cluster_area_sown")) and is_blank(record.get("cluster_area_hectare"))'
             in body)
     assert 'validation_error("Enter Total cultivated area first: Area sown, cluster needs Total cultivated area.")' in body

@@ -336,7 +336,7 @@ Import configuration: `file_import_to_crop_harvesting_intake`.
 | `crop_year` | Production Season (`cs_common_intake_season`) | Yes | Stored Gregorian year code on the Master Data list CROP_YEAR (2026 or 2027, shown as 2019 Ethiopian calendar (2026) or 2020 Ethiopian calendar (2027) in the UI; see Operating notes), for example 2026 |
 | `production_season` | Production Season (`cs_common_intake_season`) | Yes | Code from the CROP_SEASON list below. |
 | `land_id` | `cs_harvest_details` | Yes | Plain text, as on the land certificate; only spaces is refused. Required on an Independent row (`cluster_status` blank or with INDEPENDENT). |
-| `commodity` | `cs_harvest_details` | Yes | Code from the CROP_COMMODITY list below. When the farmer's Sowing, Cultivation or Planning of the same crop year and season already holds the `land_id`, one of the crops recorded for that land there, unless `is_land_recorded` is no. Required on an Independent row (`cluster_status` blank or with INDEPENDENT). |
+| `commodity` | `cs_harvest_details` | Yes | Code from the CROP_COMMODITY list below. When the farmer's Sowing, Cultivation or Planning of the same crop year and season already holds the `land_id`, one of the crops recorded for that land there, unless `is_land_recorded` is no and `is_plot_not_registered` is given. Required on an Independent row (`cluster_status` blank or with INDEPENDENT). |
 | `cluster_name` | `cs_harvest_details` | No | Text |
 | `da_name` | `cs_harvest_details` | No | Text |
 | `da_mobile_number` | `cs_harvest_details` | No | Text |

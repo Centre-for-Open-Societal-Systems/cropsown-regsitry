@@ -315,8 +315,8 @@ def _crop_name(code) -> str:
 async def validate_sown_crop_cultivated(record: dict, session) -> None:
     """The crop sown on a land is one Cultivation, or else Planning, recorded for it in this season (this intake's
     rows and the farmer's registered ones; Clustered: also the clusters' two crops). Not compared: a land with
-    no Cultivation row, and a No to "Is planning record created?" (a crop nobody planned)."""
-    from .domain_validation_utils import as_bool
+    no Cultivation row, and a form row with No to "Is planning record created?" (a crop nobody planned)."""
+    from .domain_validation_utils import as_bool, is_blank
 
     if session is None:
         return
@@ -337,8 +337,8 @@ async def validate_sown_crop_cultivated(record: dict, session) -> None:
                  for section, columns in sections.items()}
         planned = found.pop("plannings", []) + found.pop("clusters", [])
         crops = sum(found.values(), [])
-        if crops and as_bool(record.get(answer)) is not False and not any(
-                commodity_matches(crop, c) for c in crops + planned):
+        unplanned = as_bool(record.get(answer)) is False and not is_blank(record.get("is_plot_not_registered"))
+        if crops and not unplanned and not any(commodity_matches(crop, c) for c in crops + planned):
             recorded = ", ".join(sorted({_crop_name(c) for c in crops}))
             validation_error(
                 f"Crop '{_crop_name(crop)}' in Sowing is not recorded for {land_label} '{land_id}' in "
@@ -800,7 +800,7 @@ async def validate_harvest_against_sowing(session, section_payload: list[dict], 
     - For Cluster: Cross-check against Sowing using FPC Name (cluster_name) and Land ID.
     - Date validation: Harvest Date must be equal to or after Sowing Date.
     """
-    from .domain_validation_utils import as_bool
+    from .domain_validation_utils import as_bool, is_blank
     master_ids, fayda, crop_year, prod_season = await get_master_records_for_submission(session, submission_id)
 
     # Harvest may be submitted WITHOUT a prior record (parent / sowing). When a matching
@@ -901,9 +901,9 @@ async def validate_harvest_against_sowing(session, section_payload: list[dict], 
                         matched_sowing_date = s_date
                         break
 
-            # A Land ID that Sowing, Cultivation or Planning holds may only harvest a crop one of them recorded
-            # for it. Not refused: a land none of them holds, and a No (a crop nobody planned).
-            if commodity and not sowing_matched and as_bool(row.get("is_land_recorded")) is not False:
+            # The crop is one an earlier section recorded for the Land ID, if any did; not compared: a form row with No.
+            if commodity and not sowing_matched and (as_bool(row.get("is_land_recorded")) is not False
+                                                     or is_blank(row.get("is_plot_not_registered"))):
                 land_crops = [
                     ("Sowing", [s[1] for s in sowings if str(s[0] or "").strip() == land_id
                                 and season_matches(season, s[3] or s[4])]),
