@@ -27,7 +27,7 @@ FIELDS = {
     "cluster_season": ("Season (cluster)", "a season"),
     "crop_category": ("Crop category", "a category"),
     "seed_variety": ("Variety", "a variety"),
-    "plot_category": ("Plot category", "a category"),
+    "plot_category": ("Crop life cycle", "a category"),
     "ownership_type": ("Ownership type", "one"),
     "soil_fertility_type": ("Soil fertility", "one"),
     "planned_fertilizer_type": ("Planned fertilizer type", "a fertilizer type"),
