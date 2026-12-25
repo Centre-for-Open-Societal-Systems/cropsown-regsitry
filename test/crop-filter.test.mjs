@@ -127,6 +127,11 @@ test('the select override applies the crop filter before anything else', () => {
 
 test('a new category\'s crops reach the select, which loads its options only once', () => {
   const hook = read('ui/staff-ui/overrides/src/oan/widgets/useCropFilter.ts');
-  assert.match(hook, /dispatch\(setDataSource\(\{ widgetId, data: options \} as never\)\)/);
-  assert.match(hook, /\}, \[optionsKey, widgetId\]\);/);
+  assert.match(hook, /useOptions\(widgetId, options\);/);
+  // The platform's own load of the full list may answer last: the store is watched, not written once.
+  const options = read('ui/staff-ui/overrides/src/oan/widgets/useOptions.ts');
+  assert.match(options, /if \(options && !sameOptions\(current, options\)\) dispatch\(setDataSource\(/);
+  assert.match(options, /\}, \[current, dispatch, options, widgetId\]\);/);
+  // While the crops are being read there is no crop to choose either.
+  assert.match(hook, /cropOptions\(crops \?\? \[\], category, crop\)/);
 });

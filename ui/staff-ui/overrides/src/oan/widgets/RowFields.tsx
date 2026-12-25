@@ -1,0 +1,223 @@
+'use client';
+
+/*
+ * The cells of a crop row that is filled (RowFill.tsx): a grey field, the list of lands, the crops of
+ * the earlier record, and the short notes under them.
+ */
+import type { ReactNode } from 'react';
+import { useSelector } from 'react-redux';
+import { formatValue, owtFieldInputClass, useBaseWidget, type WidgetRootState } from '@openg2p/registry-widgets';
+import { rowPrefix } from './lookups';
+import { cropLabel, earlierLands, landLabel, recordsOn, type Words } from './rowRules';
+import { useSay, type LandsState, type PartView } from './RowFill';
+
+type Config = Record<string, any>;
+
+/** A field laid out as the platform's own. */
+export function Field({ config, required, children }: { config: Config; required?: boolean; children: ReactNode }) {
+    const say = useSay();
+    const label = say(String(config['widget-label'] ?? ''));
+    return (
+        <div className="mb-[10px]">
+            <div className="flex flex-col sm:flex-row sm:items-start">
+                <label
+                    htmlFor={String(config['widget-id'])}
+                    className="flex items-baseline min-w-0 max-w-full owt-field-label text-base font-medium md:min-w-[120px] sm:pr-4 sm:pt-1 mb-1 sm:mb-0"
+                    style={{ fontFamily: 'Roboto, sans-serif' }}
+                    title={label}
+                >
+                    <span className="min-w-0 truncate">{label}</span>
+                    {required && <span className="ml-1 shrink-0 owt-field-required" aria-hidden="true">*</span>}
+                </label>
+                <div className="flex-1 min-w-0">{children}</div>
+            </div>
+        </div>
+    );
+}
+
+const inputClass = (disabled: boolean) =>
+    owtFieldInputClass({ disabled, className: 'w-full sm:w-[180px] max-w-full h-[30px] px-3 owt-shadow-sm' });
+
+/** A value the user may not type: grey, and empty when there is none. A code without a name is shown as it is. */
+export function GreyField({ config }: { config: Config }) {
+    const say = useSay();
+    const { value, dataSourceOptions } = useBaseWidget({ config: config as never });
+    const code = value === null || value === undefined ? '' : String(value);
+    const option = dataSourceOptions.find((item: { value: unknown }) => String(item.value) === code);
+    const shown = option
+        ? say(String(option.label))
+        : config.widget === 'select'
+          ? say(code)
+          : String(formatValue(value, config['widget-data-format'], config.widget) ?? '');
+    return (
+        <Field config={config}>
+            <input id={String(config['widget-id'])} className={inputClass(true)} style={{ borderRadius: '10px' }} value={shown} title={shown} disabled readOnly data-oan-grey="" />
+        </Field>
+    );
+}
+
+export function Note({ children, alert }: { children: ReactNode; alert?: boolean }) {
+    return (
+        <p className={`mt-1 text-sm ${alert ? 'owt-field-error' : 'text-neutral-first/70'}`} role={alert ? 'alert' : 'status'}>
+            {children}
+        </p>
+    );
+}
+
+export function NoteButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+    return (
+        <button type="button" onClick={onClick} className="mt-1 mr-3 text-sm font-medium underline text-neutral-first">
+            {children}
+        </button>
+    );
+}
+
+// The words of a land or crop; its codes are named by the list of the given cell.
+function useWords(cell: string): Words {
+    const say = useSay();
+    const list = useSelector((state: WidgetRootState) => state.widget.dataSources[cell]) as { value: unknown; label: string }[] | undefined;
+    return {
+        landId: say('Land ID', 'Land'),
+        noLandId: say('oan_land_no_id', 'No Land ID'),
+        unit: say('oan_unit_hectare', 'ha'),
+        name: (code) => say(String(list?.find((option) => String(option.value) === code)?.label ?? code)),
+    };
+}
+
+type Choice = { value: string; label: string };
+function Choices({ config, value, choices, prompt, onPick }: { config: Config; value: string; choices: Choice[]; prompt: string; onPick: (value: string) => void }) {
+    return (
+        <select
+            id={String(config['widget-id'])}
+            className={inputClass(!choices.length)}
+            style={{ borderRadius: '10px' }}
+            value={value}
+            disabled={!choices.length}
+            title={choices.find((choice) => choice.value === value)?.label}
+            onChange={(event) => event.target.value && onPick(event.target.value)}
+        >
+            <option value="">{prompt}</option>
+            {choices.map((choice) => (
+                <option key={choice.value} value={choice.value}>{choice.label}</option>
+            ))}
+        </select>
+    );
+}
+
+const LAND_NOTES: Partial<Record<LandsState, [string, string]>> = {
+    loading: ['oan_land_loading', "Looking for the farmer's lands…"],
+    NO_FARMER: ['oan_land_no_farmer', "Enter the Farmer ID first. The farmer's lands are then listed here."],
+    BAD_FARMER_ID: ['oan_land_no_farmer', "Enter the Farmer ID first. The farmer's lands are then listed here."],
+    OTHER_FARMER: ['oan_farmer_mismatch', 'The Farmer ID and the FAN belong to different farmers. No lands are shown.'],
+    FARMER_NOT_FOUND: ['oan_land_farmer_not_found', 'The Farmer Registry shows you no active farmer with this Farmer ID. Check the Farmer ID, or ask your supervisor.'],
+    NO_ACCESS: ['oan_land_no_access', 'You have no access to the Farmer Registry.'],
+    SIGN_IN: ['oan_land_sign_in', 'You are signed out. Sign in again in a new tab, then try again. What you entered stays here.'],
+    UNAVAILABLE: ['oan_land_unavailable', 'The Farmer Registry does not answer.'],
+};
+const CAN_RETRY: LandsState[] = ['UNAVAILABLE', 'SIGN_IN', 'NO_ACCESS', 'FARMER_NOT_FOUND'];
+
+// In a new tab, so that what was entered here stays; "Try again" then goes on.
+const signIn = () => window.open(`/api/login?redirect_uri=${encodeURIComponent(window.location.origin)}`, '_blank', 'noopener');
+
+/** Land ID: picked from the farmer's lands, or with Yes from the lands of the earlier records. Never typed. */
+export function LandPicker({ config, part }: { config: Config; part: PartView }) {
+    const say = useSay();
+    const words = useWords(`${rowPrefix(config)}${part.part.prefix}ownership_type`);
+    const heldLabel = part.land || Object.values(part.held).some((value) => value !== null && value !== undefined && value !== '')
+        ? landLabel(part.held, words) : '';
+    const again = <NoteButton onClick={part.retry}>{say('oan_try_again', 'Try again')}</NoteButton>;
+
+    if (part.saved) {
+        return (
+            <Field config={config}>
+                <input id={String(config['widget-id'])} className={inputClass(true)} style={{ borderRadius: '10px' }} value={heldLabel} title={heldLabel} disabled readOnly data-oan-grey="" />
+                <NoteButton onClick={part.changeLand}>{say('oan_land_change', 'Change land')}</NoteButton>
+            </Field>
+        );
+    }
+    const choices = part.yes
+        ? earlierLands(part.records).map((item) => ({ value: item.landKey, label: landLabel(item.row, words) }))
+        : part.landList.map((item) => ({ value: item.key, label: landLabel(item.land, words) }));
+    // A saved land whose record is no longer found stays shown.
+    if (part.yes && part.land && !choices.some((choice) => choice.value === part.land)) choices.push({ value: part.land, label: heldLabel });
+    const note = part.no ? LAND_NOTES[part.lands] : undefined;
+    return (
+        <Field config={config} required={!!config['widget-required'] && choices.length > 0}>
+            <Choices
+                config={config}
+                value={part.land}
+                choices={choices}
+                prompt={say('oan_land_pick', 'Choose a land')}
+                onPick={part.pickLand}
+            />
+            {note && <Note alert={!['loading', 'NO_FARMER'].includes(part.lands)}>{say(...note)}</Note>}
+            {part.no && part.lands === 'ready' && !part.landList.length && (
+                <Note>{say('oan_land_none', 'This farmer has no land in the Farmer Registry. You can go on without land.')}</Note>
+            )}
+            {part.no && part.lands === 'SIGN_IN' && <NoteButton onClick={signIn}>{say('oan_sign_in', 'Sign in')}</NoteButton>}
+            {part.no && CAN_RETRY.includes(part.lands) && again}
+        </Field>
+    );
+}
+
+/** Under "Is there an earlier record?": what was found. */
+export function EarlierNote({ part }: { part: PartView }) {
+    const say = useSay();
+    switch (part.earlier) {
+        case 'loading':
+            return <Note>{say('oan_earlier_looking', 'Looking for earlier records…')}</Note>;
+        case 'need':
+            return <Note>{say('oan_earlier_need_season', 'Choose the farmer, crop year and season first.')}</Note>;
+        case 'OTHER_FARMER':
+            return <Note alert>{say('oan_farmer_mismatch', 'The Farmer ID and the FAN belong to different farmers. No lands are shown.')}</Note>;
+        case 'error':
+            return (
+                <>
+                    <Note alert>{say('oan_earlier_error', 'The earlier records could not be read.')}</Note>
+                    <NoteButton onClick={part.retry}>{say('oan_try_again', 'Try again')}</NoteButton>
+                </>
+            );
+        case 'ready':
+            if (part.records.length) return null;
+            return part.yes ? (
+                <Note alert>{say('oan_earlier_none_yes', 'There is no approved record for this crop year and season. Answer No to go on.')}</Note>
+            ) : (
+                <Note>{say('oan_earlier_none', 'There is no approved record for this crop year and season.')}</Note>
+            );
+        default:
+            return null;
+    }
+}
+
+/** The crops recorded on the land in the earlier record; one with the same land and crop twice shows area and date. */
+export function EarlierCrop({ config, part }: { config: Config; part: PartView }) {
+    const say = useSay();
+    const words = useWords(String(config['widget-id']));
+    const { value } = useBaseWidget({ config: config as never });
+    const here = recordsOn(part.records, part.land);
+    const choices = here.map((item) => ({ value: item.key, label: cropLabel(item, part.records, words) }));
+    let chosen = here.some((item) => item.key === part.record) ? part.record : '';
+    // A saved crop whose record is no longer found stays shown.
+    if (!chosen && value) {
+        chosen = 'saved';
+        choices.push({ value: 'saved', label: words.name(String(value)) });
+    }
+    return (
+        <Field config={config} required={!!config['widget-required']}>
+            <Choices config={config} value={chosen} choices={choices} prompt={say('oan_crop_pick', 'Choose a crop')} onPick={(key) => key !== 'saved' && part.pickRecord(key)} />
+            {!part.land && part.records.length > 0 && <Note>{say('oan_crop_land_first', 'Choose the land first.')}</Note>}
+        </Field>
+    );
+}
+
+/** No was answered for a land and crop that has an earlier record. */
+export function OverlookedNote({ part }: { part: PartView }) {
+    const say = useSay();
+    if (!part.overlooked) return null;
+    return (
+        <>
+            <Note alert>{say('oan_earlier_exists', 'An approved record exists for this land and crop. Answer Yes to use it.')}</Note>
+            <NoteButton onClick={part.takeEarlier}>{say('oan_earlier_use', 'Use the earlier record')}</NoteButton>
+        </>
+    );
+}

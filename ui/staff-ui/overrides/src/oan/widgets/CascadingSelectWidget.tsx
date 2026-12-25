@@ -11,12 +11,19 @@
  * the parent up by name, and in the row dialog each cell's value is kept under the
  * cell's own id (`<table>-dlg-<n>-<column>`). This wrapper points dependsOn at the
  * parent cell's id. Every other select, and the table grid, are unchanged.
+ *
+ * In a crop row that fills itself (RowFill.tsx) it also shows the filled cells grey, the crops of the
+ * earlier record, and the notes of the question, the crop and the variety.
  */
 import { useEffect, useMemo, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { SelectWidget, setValues, type WidgetRootState } from '@openg2p/registry-widgets';
+import { EarlierCrop, EarlierNote, Field, GreyField, Note, OverlookedNote } from './RowFields';
+import { useRow, useSay } from './RowFill';
 import { useCropFilter } from './useCropFilter';
+import { useRowsGuard } from './useRowsGuard';
 import { useSeasonDates } from './useSeasonDates';
+import { useVarietyFilter } from './useVarietyFilter';
 
 type Config = Record<string, any>;
 
@@ -37,6 +44,13 @@ export function parentCellId(config: Config): string | null {
 export function CascadingSelectWidget({ config: given }: { config: Config }) {
     // A Crop column marked "oan-crop-filter" lists the crops of the row's category (G2R-921).
     const config = useCropFilter(given);
+    // A Variety column marked "oan-variety-of" lists the varieties of the row's crop.
+    const variety = useVarietyFilter(config);
+    const say = useSay();
+    const row = useRow(config);
+    const grey = !!row?.isGrey(config);
+    // Crop year and Production season: changing them after rows were added asks first.
+    const guard = useRowsGuard(config);
     const dispatch = useDispatch();
     // A Season column marked "oan-season-dates" also fills the row's Start and End date (G2R-923).
     useSeasonDates(config);
@@ -55,11 +69,11 @@ export function CascadingSelectWidget({ config: given }: { config: Config }) {
     useEffect(() => {
         if (!parentId) return;
         const before = previous.current;
-        if (before.parent !== undefined && before.parent !== parentValue && before.own === ownValue) {
+        if (before.parent !== undefined && before.parent !== parentValue && before.own === ownValue && !grey) {
             dispatch(setValues({ [widgetId]: null } as never));
         }
         previous.current = { parent: parentValue, own: ownValue };
-    }, [dispatch, ownValue, parentId, parentValue, widgetId]);
+    }, [dispatch, grey, ownValue, parentId, parentValue, widgetId]);
 
     // Until the level above is chosen this level offers nothing ("Select" only), like the
     // Farmer registry's location. The platform skips loading when the parent is empty but
@@ -68,12 +82,28 @@ export function CascadingSelectWidget({ config: given }: { config: Config }) {
     const effective = useMemo(() => {
         if (!parentId) {
             const { dependsOn, ...source } = config['widget-data-source'] ?? {};
-            return dependsOn === PARENT_PLACEHOLDER ? { ...config, 'widget-data-source': source } : config;
+            return dependsOn === PARENT_PLACEHOLDER ? { ...config, 'widget-data-source': source } : variety.config;
         }
         if (!parentChosen) return { ...config, 'widget-data-source': { type: 'static', options: [] } };
         const source = config['widget-data-source'] ?? {};
         return { ...config, 'widget-data-source': { ...source, dependsOn: parentId } };
-    }, [config, parentId, parentChosen]);
+    }, [config, parentId, parentChosen, variety.config]);
 
-    return <SelectWidget config={effective as never} />;
+    const select = <SelectWidget config={effective as never} />;
+    if (row) {
+        const column = String(config['column-key'] ?? '');
+        const asked = row.parts.find((part) => part.part.question === column);
+        if (asked) return <>{select}<EarlierNote part={asked} /></>;
+        const cropParts = row.parts.filter((part) => part.part.crop === column);
+        const earlier = cropParts.find((part) => part.yes);
+        if (earlier) return <EarlierCrop config={effective} part={earlier} />;
+        if (grey) return <GreyField config={effective} />;
+        const missed = cropParts.find((part) => part.overlooked);
+        if (missed) return <>{select}<OverlookedNote part={missed} /></>;
+    }
+    // A crop without varieties: nothing to choose, and nothing required.
+    if (variety.none) {
+        return <Field config={config}><Note>{say('oan_variety_none', 'No variety is listed for this crop. You can go on without one.')}</Note></Field>;
+    }
+    return <>{select}{guard.question}</>;
 }

@@ -1,0 +1,156 @@
+// What the crop rows that fill themselves (rowRules.ts) are read from: the farmer's approved rows of
+// the earlier stages, through the staff portal's existing routes, and the farmer's lands in the
+// Farmer Registry (POST /api/farmer-registry/lands). Built on the look-ups of lookups.ts.
+import {
+    CROP_SOWN_REGISTER,
+    PLANNING_REGISTER,
+    field,
+    findFarmer,
+    isCompleteId,
+    normalizeId,
+    rowsOf,
+    sameSeason,
+    sectionRecords,
+    type Handler,
+    type IdKind,
+} from './lookups';
+
+type Row = Record<string, any>;
+
+export const HARVEST_REGISTER = 'c40d0a7c-9f31-5c89-9743-e83d6d6c7683';
+// The registers of each stage: the rows of single lands, and those of clustered land.
+export const STAGE_REGISTERS: Record<string, { rows: string; cluster?: string }> = {
+    planning: { rows: PLANNING_REGISTER, cluster: '62098187-a3f7-517a-be6d-b25da981153e' },
+    cultivation: { rows: 'c9ee1d48-93b5-52d5-a8fc-280266a39c10', cluster: '3392fa94-39fa-5eb7-891d-e593ab973e21' },
+    sowing: { rows: 'ee41a5f0-a5b6-5a9c-a853-f5c728e4d4b2' }, // clustered land is in the same rows
+};
+
+const text = (value: unknown) => (value === null || value === undefined ? '' : String(value).trim());
+
+// A field at the top of the form: from its section once that holds it, else from the field's own id.
+export function topValue(values: Row, name: string): unknown {
+    const own = values[CROP_SOWN_REGISTER]?.[name];
+    return text(own) ? own : values[name];
+}
+
+// The change that sets such a field, in both places.
+export const topWrite = (values: Row, name: string, value: unknown): Row => ({
+    [name]: value,
+    [CROP_SOWN_REGISTER]: { ...values[CROP_SOWN_REGISTER], [name]: value },
+});
+
+// The portal's handler answers null when a request fails; that is not an empty answer.
+const strict = (request: Handler): Handler => async (...call) => {
+    const answer = await request(...call);
+    if (answer === null || answer === undefined) throw new Error('look-up request failed');
+    return answer;
+};
+
+// A farmer has a Crop sown record for each crop year and season; all pages are read.
+const PAGE_SIZE = 50;
+const MAX_PAGES = 40;
+
+// search_in_a_register: all records whose search text has the identifier, page after page.
+export async function searchAll(request: Handler, registerId: string, searchText: string): Promise<Row[]> {
+    const found: Row[] = [];
+    for (let page = 1; page <= MAX_PAGES; page += 1) {
+        const rows = rowsOf(await strict(request)('register', 'records', 'POST', {
+            register_id: registerId,
+            search_text: searchText,
+            current_page: page,
+            page_size: PAGE_SIZE,
+        }));
+        found.push(...rows);
+        if (rows.length < PAGE_SIZE) return found;
+    }
+    // Part of the records would look like all of them.
+    throw new Error('too many records');
+}
+
+// The farmer's approved rows of the earlier stages for the crop year and season, in the order of
+// the stages. The register holds approved records only; an inactive crop record is left out.
+export async function farmerStages(
+    given: Handler,
+    kind: IdKind,
+    value: unknown,
+    cropYear: unknown,
+    season: unknown,
+    stages: string[],
+    clustered: boolean,
+): Promise<{ stage: string; rows: Row[] }[]> {
+    const request = strict(given);
+    const id = normalizeId(kind, value);
+    const recordIds: string[] = [];
+    for (const hit of await searchAll(request, CROP_SOWN_REGISTER, id)) {
+        const shown = field(hit, kind);
+        const recordId = field(hit, 'internal_record_id');
+        if (!recordId || (shown && normalizeId(kind, shown) !== id)) continue;
+        const [record] = await sectionRecords(request, CROP_SOWN_REGISTER, recordId, CROP_SOWN_REGISTER);
+        if (!record || normalizeId(kind, field(record, kind)) !== id || !sameSeason(record, cropYear, season)) continue;
+        if (['', 'ACTIVE'].includes(field(record, 'record_status').toUpperCase())) recordIds.push(recordId);
+    }
+    return Promise.all(stages.filter((stage) => STAGE_REGISTERS[stage]).map(async (stage) => {
+        const registers = STAGE_REGISTERS[stage];
+        const register = (clustered && registers.cluster) || registers.rows;
+        const rows = await Promise.all(recordIds.map((recordId) => sectionRecords(request, CROP_SOWN_REGISTER, recordId, register)));
+        return { stage, rows: rows.flat() };
+    }));
+}
+
+// Whether a typed Farmer ID and FAN are of two farmers, as far as Crop knows them.
+export async function isOtherFarmer(given: Handler, farmerId: unknown, fan: unknown): Promise<boolean> {
+    if (!isCompleteId('farmer_id', farmerId) || !isCompleteId('fayda_fan_id', fan)) return false;
+    const request = strict(given);
+    const differs = (record: Row | undefined, kind: IdKind, value: unknown) =>
+        !!record && !!field(record, kind) && normalizeId(kind, field(record, kind)) !== normalizeId(kind, value);
+    const byId = await findFarmer(request, 'farmer_id', farmerId);
+    if (byId && field(byId, 'fayda_fan_id')) return differs(byId, 'fayda_fan_id', fan);
+    return differs(await findFarmer(request, 'fayda_fan_id', fan), 'farmer_id', farmerId);
+}
+
+// Whether the identifier look-up filled one from the other (its fills are kept in the session
+// storage as {source, from, value}): then they are of one farmer, and nothing is asked again.
+export function filledTogether(fills: unknown[], farmerId: unknown, fan: unknown): boolean {
+    const pair = [normalizeId('farmer_id', farmerId), normalizeId('fayda_fan_id', fan)];
+    return fills.some((fill) => {
+        const { from, value } = (fill ?? {}) as Row;
+        return pair.includes(text(from)) && pair.includes(text(value)) && from !== value;
+    });
+}
+
+// --- the farmer's lands in the Farmer Registry ------------------------------------------------
+
+export type LandsCode = 'BAD_FARMER_ID' | 'SIGN_IN' | 'NO_ACCESS' | 'FARMER_NOT_FOUND' | 'UNAVAILABLE';
+export type LandsAnswer = { lands: Row[] } | { code: LandsCode };
+export type Post = (url: string, body: Record<string, unknown>) => Promise<{ status: number; json(): Promise<unknown> }>;
+
+const LANDS_CODES: Record<number, LandsCode> = { 400: 'BAD_FARMER_ID', 401: 'SIGN_IN', 403: 'NO_ACCESS', 404: 'FARMER_NOT_FOUND' };
+
+async function askLands(post: Post, farmerId: string): Promise<LandsAnswer> {
+    const response = await post('/api/farmer-registry/lands', { farmer_id: farmerId });
+    const body = (await response.json().catch(() => null)) as any;
+    if (response.status === 200 && Array.isArray(body?.lands)) return { lands: body.lands };
+    // A portal without the route also answers 404, without a code.
+    const code = LANDS_CODES[response.status];
+    return { code: code && (code !== 'FARMER_NOT_FOUND' || body?.code === code) ? code : 'UNAVAILABLE' };
+}
+
+const landsOf = new Map<string, Promise<LandsAnswer>>();
+// Asked once per farmer for all rows; an answer without lands to show is asked again.
+export function farmerLands(post: Post, farmerId: unknown): Promise<LandsAnswer> {
+    const id = normalizeId('farmer_id', farmerId).replace(/^FR-/, '');
+    let answer = landsOf.get(id);
+    if (!answer) {
+        answer = askLands(post, id)
+            .then(async (first) => {
+                if (!('code' in first) || first.code !== 'SIGN_IN') return first;
+                // Any call to Crop itself renews an expired sign-in; then once more.
+                await post('/api/attributes/values', { attribute_id: 'CROP_SEASON', page_size: 1 });
+                return askLands(post, id);
+            })
+            .catch((): LandsAnswer => ({ code: 'UNAVAILABLE' }));
+        landsOf.set(id, answer);
+        answer.then((found) => 'code' in found && landsOf.delete(id));
+    }
+    return answer;
+}

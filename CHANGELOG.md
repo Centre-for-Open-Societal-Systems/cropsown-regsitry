@@ -14,6 +14,10 @@ the git log and the pull requests.
 
 ### Changed
 
+- Crop rows fill themselves on the screen: Land ID is picked from the farmer's lands in the Farmer Registry or, with Yes
+  to the question about an earlier record, from the approved rows of the earlier stages; what comes from there is grey.
+  Varieties are listed for the chosen crop only, the season comes from the top of the form, and changing the farmer,
+  crop year or season asks before it empties the rows.
 - Crop by category (G2R-921): in Add crop planning and Add cultivation the Crop list shows only the crops of the
   chosen Crop category in Master Data. Choosing a crop fills Scientific name (and Local name and, in Planning, Growth
   duration once Master Data has them) and clears those Master Data has none for; Cropping system is filled only when
