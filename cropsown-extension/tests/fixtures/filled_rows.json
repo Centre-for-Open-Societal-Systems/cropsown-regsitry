@@ -222,8 +222,6 @@
           "cluster_area_sown": 4,
           "cluster_season": "SEASON_MEHER",
           "agro_ecological_zone": "WOINA_DEGA",
-          "commodity": "teff",
-          "sowing_date": "2026-06-20",
           "last_approved_at": "2026-06-25T00:00:00"
         }
       ]

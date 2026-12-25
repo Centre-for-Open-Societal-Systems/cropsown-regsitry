@@ -55,15 +55,19 @@ def filled(stage, crop=None, **more):
 
 
 def clustered(stage, yes, **more):
+    """A row of clustered land only: it has no crop, date or area of a single land."""
     part = FILLED["filled"][stage]["clustered"]
-    return {**TYPED[stage], **CLUSTER_TYPED[stage], "cluster_name": "Made-up cluster", "cluster_status": ["CLUSTERED"],
-            "commodity": "teff", **(part["earlier"]["ALL"] if yes else part["land"]),
-            "is_cluster_land_recorded": yes, **more}
+    return {**CLUSTER_TYPED[stage], "cluster_name": "Made-up cluster", "cluster_status": ["CLUSTERED"],
+            **(part["earlier"]["ALL"] if yes else part["land"]), "is_cluster_land_recorded": yes, **more}
 
 
 def accepted(stage, records, session):
     """The checks a saved row goes through: required fields, field formats, then the stage's own."""
-    assert required_fields.section_problems(SECTIONS[f"cs_{stage}_details"], True, records, {}) == []
+    schema = SECTIONS[f"cs_{stage}_details"]
+    columns = required_fields.table_of(schema)["widget-data-columns"]
+    for record in records:  # nothing the form would not show
+        assert set(record) <= {c["column-key"] for c in columns if required_fields.widget_state(c, record)[0]}
+    assert required_fields.section_problems(schema, True, records, {}) == []
     assert clean_records(records) == []
     save(STAGES[stage][0], records, session)
 
@@ -97,6 +101,12 @@ def test_two_crops_of_one_land_together_stay_within_its_area(stage, area):
 @pytest.mark.parametrize("yes", [True, False])
 def test_a_clustered_land_fills_a_row_the_server_accepts(stage, yes):
     accepted(stage, [clustered(stage, yes)], earlier() if yes else Session())
+
+
+@pytest.mark.parametrize("stage", CLUSTER_TYPED)
+def test_a_row_of_a_single_and_a_clustered_land_is_accepted(stage):
+    both = {**clustered(stage, True), **filled(stage, "TEFF"), "cluster_status": ["CLUSTERED", "INDEPENDENT"]}
+    accepted(stage, [both], earlier())
 
 
 @pytest.mark.parametrize("stage", CLUSTER_TYPED)
