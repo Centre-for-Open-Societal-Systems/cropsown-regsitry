@@ -75,7 +75,7 @@ def test_without_a_sender_the_surveyor_stays_empty(stage, section, system):
     'x' * 101, 'da.adama', 'DA 12', 'da_adama', 'da@example.org', '-', "'", 'Abebe\tKebede', 'Abebe "K"'])
 def test_a_filled_name_is_one_the_registry_accepts(name):
     """A sender's account name must never be the reason a form is refused."""
-    rules = pytest.importorskip(f'{PACKAGE}.register_domain.services.field_rules')
+    rules = importlib.import_module(f'{PACKAGE}.register_domain.services.field_rules')
     accepted = rules.name_issue(name, 'da_name') is None
     for stage, section in ROWS:
         assert render(stage, **sent_by(name))[section][0]['da_name'] == (name if accepted else '')
