@@ -15,7 +15,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useTranslations } from 'next-intl';
 import { DialogTableWidget, setValues, shouldShowWidget, useWidgetContext, type WidgetRootState } from '@openg2p/registry-widgets';
 import { withCsrfHeaders } from '@/shared/utils/csrf';
-import { farmerLands, farmerStages, isOtherFarmer, topValue, type LandsCode, type Post } from './farmRows';
+import { farmerLands, farmerStages, forgetLands, isOtherFarmer, shared, topValue, type Answers, type LandsCode, type Post } from './farmRows';
 import { isCompleteId, isYes, normalizeId, type Handler } from './lookups';
 import {
     FILL,
@@ -117,18 +117,8 @@ const storage = () => {
     }
 };
 
-// Asked once per page for each farmer, crop year and season; a failed request is asked again.
-const stageLists = new Map<string, Promise<Stage[]>>();
-const farmerChecks = new Map<string, Promise<boolean>>();
-function once<T>(cache: Map<string, Promise<T>>, key: string, ask: () => Promise<T>): Promise<T> {
-    let answer = cache.get(key);
-    if (!answer) {
-        answer = ask();
-        cache.set(key, answer);
-        answer.catch(() => cache.delete(key));
-    }
-    return answer;
-}
+const stageLists: Answers<Stage[]> = new Map();
+const farmerChecks: Answers<boolean> = new Map();
 const pairOf = (farmerId: unknown, fan: unknown) => `${normalizeId('farmer_id', farmerId)}|${normalizeId('fayda_fan_id', fan)}`;
 
 // What each open row got from an earlier record, by cell. Read at once, before the next render.
@@ -142,7 +132,7 @@ export function useOtherFarmer(request: Handler | undefined, farmerId: unknown, 
     useEffect(() => {
         if (!pair || !request) return;
         let current = true;
-        once(farmerChecks, pair, () => isOtherFarmer(request, farmerId, fan))
+        shared(farmerChecks, pair, () => isOtherFarmer(request, farmerId, fan), (other) => !other)
             .catch(() => false) // the look-up failed: the server still checks the pair
             .then((other) => current && setAnswer({ pair, other }));
         return () => {
@@ -209,7 +199,9 @@ function usePart(part: Part | undefined, env: Env): (PartView & { fill: RowFill 
     useEffect(() => {
         if (!stagesKey || !request || !part) return;
         let current = true;
-        once(stageLists, stagesKey, () => farmerStages(request, kind, id, cropYear, season, part.stages, part.prefix !== ''))
+        // An empty list is not kept: a record may be approved meanwhile.
+        const ask = () => farmerStages(request, kind, id, cropYear, season, part.stages, part.prefix !== '');
+        shared(stageLists, stagesKey, ask, (found) => earlierRecords(found, part).length > 0)
             .then((list) => current && setStages({ key: stagesKey, list }))
             .catch(() => current && setStages({ key: stagesKey, list: null }));
         return () => {
@@ -363,7 +355,9 @@ function usePart(part: Part | undefined, env: Env): (PartView & { fill: RowFill 
         },
         changeLand: () => update({ changing: true }),
         retry: () => {
-            setStages({ key: '', list: null });
+            if (no) forgetLands(farmerId);
+            else stageLists.delete(stagesKey);
+            if (!records.length) setStages({ key: '', list: null });
             setAnswered({ farmer: '', lands: [], code: 'idle' });
             update({ attempt: state.attempt + 1 });
         },

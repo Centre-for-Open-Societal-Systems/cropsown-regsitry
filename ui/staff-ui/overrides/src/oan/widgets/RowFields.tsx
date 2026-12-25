@@ -206,7 +206,7 @@ export function LandPicker({ config, part }: { config: Config; part: PartView })
             {note && <Note alert={!['loading', 'NO_FARMER'].includes(part.lands)}>{say(...note)}</Note>}
             {none ? <Note alert>{addFirst}</Note> : !note && <SaveError config={config} value={part.land} />}
             {part.no && part.lands === 'SIGN_IN' && <NoteButton onClick={signIn}>{say('oan_sign_in', 'Sign in')}</NoteButton>}
-            {part.no && CAN_RETRY.includes(part.lands) && again}
+            {part.no && (CAN_RETRY.includes(part.lands) || none || (!part.land && choices.some((item) => item.disabled))) && again}
         </Field>
     );
 }
@@ -231,7 +231,10 @@ export function EarlierNote({ part }: { part: PartView }) {
         case 'ready':
             if (part.records.length) return null;
             return part.yes ? (
-                <Note alert>{say('oan_earlier_none_yes', 'There is no approved record for this crop year and season; change the answer to go on.')}</Note>
+                <>
+                    <Note alert>{say('oan_earlier_none_yes', 'There is no approved record for this crop year and season; change the answer to go on.')}</Note>
+                    <NoteButton onClick={part.retry}>{say('oan_try_again', 'Try again')}</NoteButton>
+                </>
             ) : (
                 <Note>{say('oan_earlier_none', 'There is no approved record for this crop year and season.')}</Note>
             );

@@ -3,15 +3,17 @@ import { registerHooks } from 'node:module';
 import test from 'node:test';
 
 // The app's build adds the extension; Node does not.
-registerHooks({ resolve: (name, context, next) => next(name === './lookups' ? './lookups.ts' : name, context) });
+registerHooks({ resolve: (name, context, next) => next(['./lookups', './rowRules'].includes(name) ? `${name}.ts` : name, context) });
 const {
   HARVEST_REGISTER,
   STAGE_REGISTERS,
   farmerLands,
   farmerStages,
+  forgetLands,
   isOtherFarmer,
   placeOf,
   searchAll,
+  shared,
   topValue,
   topWrite,
 } = await import('../ui/staff-ui/overrides/src/oan/widgets/farmRows.ts');
@@ -186,4 +188,62 @@ test('a field at the top is read from its section, else from its own id, and wri
     crop_year: '2018',
     [CROP_SOWN_REGISTER]: { x: 1, crop_year: '2018' },
   });
+});
+
+// A Farmer Registry whose lands change while the page stays open, and a clock.
+function openPage(lands) {
+  const world = { lands, asked: 0, at: 0 };
+  const post = async () => { world.asked += 1; return answer(200, { lands: world.lands }); };
+  world.read = async (farmer) => (await farmerLands(post, farmer, () => world.at)).lands.map((land) => land.land_id);
+  return world;
+}
+
+test('an answer without a land to pick is asked again, so an added land is found', async () => {
+  for (const [farmer, before] of [['FR-0000000101', []], ['FR-0000000102', [{ record_id: 'a', land_id: null }]]]) {
+    const world = openPage(before);
+    assert.ok(!(await world.read(farmer)).some(Boolean));
+    world.lands = [LAND];
+    assert.deepEqual(await world.read(farmer), ['LAND-1']);
+    assert.equal(world.asked, 2);
+  }
+});
+
+test('an empty answer is given to all who wait for it, with one request', async () => {
+  const world = openPage([]);
+  assert.deepEqual(await Promise.all([1, 2, 3].map(() => world.read('FR-0000000103'))), [[], [], []]);
+  assert.equal(world.asked, 1);
+});
+
+test('an answer with lands is shared for a minute, then asked again', async () => {
+  const world = openPage([LAND]);
+  await world.read('FR-0000000104');
+  world.at = 59_000;
+  await world.read('FR-0000000104');
+  assert.equal(world.asked, 1);
+  world.lands = [LAND, { ...LAND, land_id: 'LAND-2' }];
+  world.at = 60_001;
+  assert.deepEqual(await world.read('FR-0000000104'), ['LAND-1', 'LAND-2']);
+  assert.equal(world.asked, 2);
+});
+
+test('"Try again" asks again, also while an answer with other lands is kept', async () => {
+  const world = openPage([LAND]);
+  await world.read('FR-0000000105');
+  world.lands = [LAND, { ...LAND, land_id: 'LAND-2' }];
+  assert.deepEqual(await world.read('FR-0000000105'), ['LAND-1']);
+  forgetLands('FR-0000000105');
+  assert.deepEqual(await world.read('FR-0000000105'), ['LAND-1', 'LAND-2']);
+  assert.equal(world.asked, 2);
+});
+
+test('earlier records: an empty list and a failure are asked again, a filled one is shared', async () => {
+  const answers = new Map();
+  const given = [[], new Error('down'), ['record'], ['not asked for']];
+  let asked = 0;
+  const read = () => shared(answers, 'key', async () => { const next = given[asked++]; if (next instanceof Error) throw next; return next; }, (list) => list.length > 0);
+  assert.deepEqual(await read(), []);
+  await assert.rejects(read());
+  assert.deepEqual(await read(), ['record']);
+  assert.deepEqual(await read(), ['record']);
+  assert.equal(asked, 3);
 });

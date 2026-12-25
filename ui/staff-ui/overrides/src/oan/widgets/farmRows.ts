@@ -14,6 +14,7 @@ import {
     type Handler,
     type IdKind,
 } from './lookups';
+import { canPick } from './rowRules';
 
 type Row = Record<string, any>;
 
@@ -38,6 +39,29 @@ export const topWrite = (values: Row, name: string, value: unknown): Row => ({
     [name]: value,
     [CROP_SOWN_REGISTER]: { ...values[CROP_SOWN_REGISTER], [name]: value },
 });
+
+// --- answers shared by the rows ---------------------------------------------------------------
+
+// The portal changes pages without a reload, so an answer is kept for a short time only.
+const KEEP_MS = 60_000;
+export type Answers<T> = Map<string, { until: number; answer: Promise<T> }>;
+
+// One request for all who ask the same at a time. An answer that is not worth keeping, or a failure,
+// is given to those who wait for it and asked again by the next.
+export function shared<T>(answers: Answers<T>, key: string, ask: () => Promise<T>, keep: (found: T) => boolean, now: () => number = Date.now): Promise<T> {
+    const held = answers.get(key);
+    if (held && now() < held.until) return held.answer;
+    const entry = { until: Infinity, answer: ask() };
+    answers.set(key, entry);
+    const drop = () => {
+        if (answers.get(key) === entry) answers.delete(key);
+    };
+    entry.answer.then((found) => {
+        if (keep(found)) entry.until = now() + KEEP_MS;
+        else drop();
+    }, drop);
+    return entry.answer;
+}
 
 // The portal's handler answers null when a request fails; that is not an empty answer.
 const strict = (request: Handler): Handler => async (...call) => {
@@ -157,22 +181,23 @@ async function askLands(post: Post, farmerId: string): Promise<LandsAnswer> {
     return { code: code && (code !== 'FARMER_NOT_FOUND' || body?.code === code) ? code : 'UNAVAILABLE' };
 }
 
-const landsOf = new Map<string, Promise<LandsAnswer>>();
-// Asked once per farmer for all rows; an answer without lands to show is asked again.
-export function farmerLands(post: Post, farmerId: unknown): Promise<LandsAnswer> {
-    const id = normalizeId('farmer_id', farmerId).replace(/^FR-/, '');
-    let answer = landsOf.get(id);
-    if (!answer) {
-        answer = askLands(post, id)
-            .then(async (first) => {
-                if (!('code' in first) || first.code !== 'SIGN_IN') return first;
-                // Any call to Crop itself renews an expired sign-in; then once more.
-                await post('/api/attributes/values', { attribute_id: 'CROP_SEASON', page_size: 1 });
-                return askLands(post, id);
-            })
-            .catch((): LandsAnswer => ({ code: 'UNAVAILABLE' }));
-        landsOf.set(id, answer);
-        answer.then((found) => 'code' in found && landsOf.delete(id));
-    }
-    return answer;
+const landsOf: Answers<LandsAnswer> = new Map();
+const landsKey = (farmerId: unknown) => normalizeId('farmer_id', farmerId).replace(/^FR-/, '');
+// Asked once per farmer for all rows. An answer without a land to pick is not kept: the user may add it.
+export function farmerLands(post: Post, farmerId: unknown, now?: () => number): Promise<LandsAnswer> {
+    const id = landsKey(farmerId);
+    const ask = async (): Promise<LandsAnswer> => {
+        try {
+            const first = await askLands(post, id);
+            if (!('code' in first) || first.code !== 'SIGN_IN') return first;
+            // Any call to Crop itself renews an expired sign-in; then once more.
+            await post('/api/attributes/values', { attribute_id: 'CROP_SEASON', page_size: 1 });
+            return await askLands(post, id);
+        } catch {
+            return { code: 'UNAVAILABLE' };
+        }
+    };
+    return shared(landsOf, id, ask, (found) => 'lands' in found && found.lands.some(canPick), now);
 }
+// "Try again": the next question goes to the Farmer Registry, whatever is kept.
+export const forgetLands = (farmerId: unknown) => landsOf.delete(landsKey(farmerId));
