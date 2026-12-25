@@ -133,7 +133,8 @@ class FarmerRegistryLandSavedTests(unittest.IsolatedAsyncioTestCase):
                 submission = await self.service.save_intake_form_submission_with_session(
                     submission_id, sections[name].section_id, [dict(payload)], sections[name].section_register_id,
                     form_id, CROP_SOWN, "test", session)
-                submission.application_reference = submission.application_reference or "land-" + uuid4().hex
+                # The platform's own is the second and one random digit: two in one second can be the same.
+                submission.application_reference = "land-" + uuid4().hex
                 submission_id = submission.submission_id
         async with self.sessions() as session:
             checked = await self.service.validate_submission_for_approval_with_session(submission_id, session)
