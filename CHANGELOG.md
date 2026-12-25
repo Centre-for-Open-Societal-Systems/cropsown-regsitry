@@ -31,7 +31,7 @@ the git log and the pull requests.
   stay the same in every language. Approval tasks raised before the change show the form's English name.
 - Farmer look-up on screen (G2R-922): a complete Farmer ID or FAN finds the farmer among the records already in Crop,
   fills the other identifier and shows the farmer's name, gender and place under the field. A farmer not in Crop yet
-  is still fetched from the Farmer Registry at Next.
+  is still fetched from the Farmer Registry after Submit.
 - Pick one of the farmer's plans (G2R-924): in Add cultivation, with "Is planning record created?" Yes, the farmer's
   plans for the intake's crop year and season are listed by plot, season and crop; picking one fills Land ID, crop,
   land, season, dates, crop details and location at once. The actual date, growth duration and crop area stay the

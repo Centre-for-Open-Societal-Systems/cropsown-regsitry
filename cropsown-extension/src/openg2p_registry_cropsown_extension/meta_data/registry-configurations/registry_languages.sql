@@ -3851,7 +3851,7 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
  "Record status": "የመዝገብ ሁኔታ",
  "Record number": "የመዝገብ ቁጥር",
  "oan_farmer_lookup_looking": "ገበሬውን በመፈለግ ላይ…",
- "oan_farmer_lookup_missing": "ይህ ገበሬ እስካሁን በ Crop ውስጥ የለም። ቀጣይ ሲጫኑ ዝርዝራቸው ከገበሬዎች መዝገብ ይመጣል።",
+ "oan_farmer_lookup_missing": "ይህ ገበሬ እስካሁን በ Crop ውስጥ የለም። ቅጹን ካስገቡ በኋላ ዝርዝራቸው ከገበሬዎች መዝገብ ይመጣል።",
  "oan_plan_pick": "የገበሬው ዕቅዶች",
  "oan_plan_pick_choose": "ዕቅድ ይምረጡ (ማሳ፣ ወቅት እና ሰብል)",
  "oan_plan_pick_none": "ለዚህ የሰብል ዓመት እና ወቅት የዚህ ገበሬ ዕቅድ እስካሁን በ Crop ውስጥ የለም። የዕቅዱን የመሬት መለያ ያስገቡ።"
@@ -7705,7 +7705,7 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
  "Record status": "Haala galmee",
  "Record number": "Lakkoofsa galmee",
  "oan_farmer_lookup_looking": "Qonnaan bulaa barbaadaa jira…",
- "oan_farmer_lookup_missing": "Qonnaan bulaan kun amma iyyuu Crop keessa hin jiru. Yeroo Itti aanu cuqaaftan odeeffannoon isaanii galmee qonnaan bultootaa irraa fidama.",
+ "oan_farmer_lookup_missing": "Qonnaan bulaan kun amma iyyuu Crop keessa hin jiru. Unka erga galchitanii booda odeeffannoon isaanii galmee qonnaan bultootaa irraa fidama.",
  "oan_plan_pick": "Karoorawwan qonnaan bulaa",
  "oan_plan_pick_choose": "Karoora filadhu (lafa, waqtii fi midhaan)",
  "oan_plan_pick_none": "Karoorri qonnaan bulaa kanaa kan bara midhaanii fi waqtii kanaa amma iyyuu Crop keessa hin jiru. Lakkoofsa lafaa karoorichaa galchaa."
@@ -11559,7 +11559,7 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
  "Record status": "ኩነት መዝገብ",
  "Record number": "ቁጽሪ መዝገብ",
  "oan_farmer_lookup_looking": "ሓረስታይ ይድለ ኣሎ…",
- "oan_farmer_lookup_missing": "እዚ ሓረስታይ ክሳብ ሕጂ ኣብ Crop የለን። ዝቕጽል ምስ ጠወቕኩም ዝርዝሮም ካብ መዝገብ ሓረስቶት ይመጽእ።",
+ "oan_farmer_lookup_missing": "እዚ ሓረስታይ ክሳብ ሕጂ ኣብ Crop የለን። ቅጥዒ ምስ ኣእተኹም ዝርዝሮም ካብ መዝገብ ሓረስቶት ይመጽእ።",
  "oan_plan_pick": "መደባት እቲ ሓረስታይ",
  "oan_plan_pick_choose": "መደብ ምረጹ (ግራት፣ ወቅቲን እኽሊን)",
  "oan_plan_pick_none": "ናይዚ ሓረስታይ ናይዚ ዓመተ እኽሊን ወቅትን መደብ ክሳብ ሕጂ ኣብ Crop የለን። ናይቲ መደብ መለለዪ መሬት ኣእትዉ።"
@@ -15355,7 +15355,7 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
  "Record status": "Record status",
  "Record number": "Record number",
  "oan_farmer_lookup_looking": "Looking for the farmer…",
- "oan_farmer_lookup_missing": "This farmer is not in Crop yet; the details are fetched from the Farmer Registry at the next step.",
+ "oan_farmer_lookup_missing": "This farmer is not in Crop yet; the details are fetched from the Farmer Registry after you submit the intake.",
  "oan_plan_pick": "The farmer''s plans",
  "oan_plan_pick_choose": "Choose a plan (plot, season and crop)",
  "oan_plan_pick_none": "No plan of this farmer for this crop year and season is in Crop yet; enter the Land ID of the plan."

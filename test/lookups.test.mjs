@@ -212,3 +212,57 @@ test('what the look-up filled is kept for the page, so a reload still lets a cor
   assert.match(widget, /const kept = readFill\(session\(\), stored\);/);
   assert.match(widget, /writeFill\(session\(\), fillKey\(pageKey\(\), pair\), filled\);/);
 });
+
+test('the fill is filed under the page path, which stays the same when the first Next adds ?sid=', async () => {
+  const { pageOf, fillKey } = await import('../ui/staff-ui/overrides/src/oan/widgets/lookups.ts');
+  const before = pageOf({ pathname: '/en/intake-form/cropsown/new/f1', search: '' });
+  const after = pageOf({ pathname: '/en/intake-form/cropsown/new/f1', search: '?sid=s1' });
+  assert.equal(fillKey(after, 'farmer_id|fayda_fan_id'), fillKey(before, 'farmer_id|fayda_fan_id'));
+  const widget = read('ui/staff-ui/overrides/src/oan/widgets/OanTextWidget.tsx');
+  assert.match(widget, /pageOf\(window\.location\)/);
+});
+
+test('a failed request is not read as "not in Crop" or "no plan"', async () => {
+  const { listLabels } = await import('../ui/staff-ui/overrides/src/oan/widgets/lookups.ts');
+  const failing = async () => null; // the staff portal's handler answers null on an error
+  await assert.rejects(findFarmer(failing, 'farmer_id', 'FR-9000000001'));
+  await assert.rejects(farmerPlans(failing, 'farmer_id', 'FR-9000000001', '2026', 'SEASON_MEHER'));
+  await assert.rejects(listLabels(failing, 'CROP_SEASON'));
+});
+
+test("every crop record of the farmer is searched for plans, not only the first five", async () => {
+  const old = Array.from({ length: 7 }, (_, i) => ({ ...cropSown, internal_record_id: `old-${i}`, crop_year: String(2019 + i) }));
+  const { request, calls } = fakeRoutes({ cropSowns: [...old, { ...cropSown, internal_record_id: 'now' }], plansOf: { now: plans } });
+  const paged = async (service, endpoint, method, params) => {
+    const answer = await request(service, endpoint, method, params);
+    return endpoint === 'records' ? { records: answer.records.slice(0, params.page_size) } : answer;
+  };
+  assert.equal((await farmerPlans(paged, 'farmer_id', 'FR-9000000002', '2026', 'SEASON_MEHER')).length, 3);
+  assert.ok(calls.length > 7);
+});
+
+test('after a row is reopened, the plan it holds is the one its cells match, not the first of the Land ID', async () => {
+  const { heldPlan } = await import('../ui/staff-ui/overrides/src/oan/widgets/lookups.ts');
+  const columns = planMark().fill;
+  const maize = { ...plans[0], seed_variety: 'BH-661' };
+  const teff = { ...plans[1], land_id: maize.land_id, seed_variety: 'QUNCHO' };
+  const row = planCells(teff, 'r-', columns);
+  assert.equal(heldPlan([maize, teff], row, 'r-', columns), teff);
+  assert.equal(heldPlan([maize, teff], { 'r-land_id': 'OTHER' }, 'r-', columns), undefined);
+});
+
+test('the plan names and the gender are in the words of the screen', () => {
+  assert.equal(planLabel(plans[0], {}, 'የመሬት መለያ'), 'የመሬት መለያ DEMO-LAND-0002 · SEASON_MEHER · CROP_MAIZE · 2 ha');
+  const widget = read('ui/staff-ui/overrides/src/oan/widgets/OanTextWidget.tsx');
+  assert.match(widget, /details\.gender && say\(t, details\.gender, details\.gender\)/);
+  assert.match(widget, /say\(t, 'Land ID', 'Land'\)/);
+});
+
+test('the not-found note says when the Farmer Registry is asked: at Submit, not at the next step', () => {
+  const files = [
+    'translation/domain.json',
+    'ui/staff-ui/overrides/src/oan/widgets/OanTextWidget.tsx',
+    'cropsown-extension/src/openg2p_registry_cropsown_extension/meta_data/registry-configurations/registry_languages.sql',
+  ];
+  for (const file of files) assert.doesNotMatch(read(file), /at the next step/, file);
+});

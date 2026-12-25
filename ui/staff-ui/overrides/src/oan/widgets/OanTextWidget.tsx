@@ -5,7 +5,7 @@
  *
  * - "oan-farmer-lookup" on Farmer ID and FAN (G2R-922): a complete Farmer ID or FAN finds the
  *   farmer, fills the other identifier when it is empty, and shows the farmer's name, gender and
- *   place under the field. A farmer not in Crop yet is fetched from the Farmer Registry at Next.
+ *   place under the field. A farmer not in Crop yet is fetched from the Farmer Registry after Submit.
  * - "oan-plan-pick" on a Cultivation row's Land ID (G2R-924): with "Is planning record created?"
  *   Yes, the farmer's plans for the intake's crop year and season are offered; picking one fills
  *   the row's plan fields at once (Land ID, crop, land, season, dates, crop details, location).
@@ -23,6 +23,9 @@ import {
     cellsToClear,
     farmerDetails,
     fillKey,
+    heldPlan,
+    pageOf,
+    pickedCells,
     readFill,
     writeFill,
     isCompleteId,
@@ -49,8 +52,8 @@ const DELAY_MS = 400;
 // Kept outside the fields, which are mounted again when a section or row dialog reopens:
 // what the last look-up of each Farmer ID and FAN pair filled, and the cells each row's last picked plan set.
 const lookupFills = new Map<string, Filled>();
-// The page (path and submission) the fills belong to, and the browser's session storage for them.
-const pageKey = () => (typeof window === 'undefined' ? '' : `${window.location.pathname}${window.location.search}`);
+// The page the fills belong to, and the browser's session storage for them.
+const pageKey = () => (typeof window === 'undefined' ? '' : pageOf(window.location));
 const session = () => {
     try {
         return typeof window === 'undefined' ? undefined : window.sessionStorage;
@@ -58,7 +61,6 @@ const session = () => {
         return undefined;
     }
 };
-const pickedCells = new Map<string, Record<string, unknown>>();
 const say = (t: ReturnType<typeof useTranslations>, key: string, fallback: string) => (t.has(key) ? t(key) : fallback);
 
 function useHandler(): Handler | undefined {
@@ -134,7 +136,8 @@ function FarmerLookupField({ config }: { config: Config }) {
                 <div className="mt-1 rounded-[8px] border border-primary-second/40 bg-secondary-first px-3 py-2 text-sm" role="status">
                     <p className="font-medium text-neutral-first">{details.name || details.farmer_id}</p>
                     <p className="text-neutral-first/80">
-                        {[details.farmer_id, details.fayda_fan_id && `FAN ${details.fayda_fan_id}`, details.gender, details.place]
+                        {[details.farmer_id, details.fayda_fan_id && `FAN ${details.fayda_fan_id}`,
+                            details.gender && say(t, details.gender, details.gender), details.place]
                             .filter(Boolean)
                             .join(' · ')}
                     </p>
@@ -145,7 +148,7 @@ function FarmerLookupField({ config }: { config: Config }) {
                     {say(
                         t,
                         'oan_farmer_lookup_missing',
-                        'This farmer is not in Crop yet; the details are fetched from the Farmer Registry at the next step.',
+                        'This farmer is not in Crop yet; the details are fetched from the Farmer Registry after you submit the intake.',
                     )}
                 </p>
             )}
@@ -191,14 +194,15 @@ function PlanPickField({ config }: { config: Config }) {
                 setLabels({ ...seasons, ...crops });
                 setPlans(found);
             })
-            .catch(() => current && setPlans([]));
+            .catch(() => current && setPlans(null)); // the portal has shown the error; Land ID is typed as before
         return () => {
             current = false;
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [request, wanted, kind, String(id ?? ''), String(cropYear ?? ''), String(season ?? '')]);
 
-    const choices = useMemo(() => planChoices(plans ?? [], labels), [plans, labels]);
+    const landWord = say(t, 'Land ID', 'Land');
+    const choices = useMemo(() => planChoices(plans ?? [], labels, landWord), [plans, labels, landWord]);
     const [chosen, setChosen] = useState('');
     const label = say(t, 'oan_plan_pick', "The farmer's plans");
 
@@ -217,8 +221,8 @@ function PlanPickField({ config }: { config: Config }) {
                                     setChosen(event.target.value);
                                     if (!choice || !prefix) return;
                                     const cells = planCells(choice.plan, prefix, mark.fill);
-                                    // A row filled before this screen was loaded: the plan of its Land ID.
-                                    const held = plans?.find((p) => String(p.land_id) === String(values[`${prefix}land_id`]));
+                                    // A row filled before this screen was loaded: the plan it holds.
+                                    const held = heldPlan(plans ?? [], values, prefix, mark.fill);
                                     const previous = pickedCells.get(prefix) ?? (held ? planCells(held, prefix, mark.fill) : {});
                                     pickedCells.set(prefix, cells);
                                     dispatch(setValues({ ...cellsToClear(previous, cells, values), ...cells } as never));

@@ -4,7 +4,7 @@
 // portal's existing routes: "register/records" (search_in_a_register) finds a record by its
 // search text, "register/section-data" (get_section_records) reads its whole row, or the rows
 // of a linked register (a Crop sown record's plans). No server code. A farmer who is not in
-// Crop yet is not found here; the Farmer Registry fetch at Next fills them, as before.
+// Crop yet is not found here; they are fetched from the Farmer Registry after Submit, as before.
 // OanTextWidget.tsx shows them; the requests are at the end of this file.
 
 export const FARMER_REGISTER = 'fa120001-0000-4000-8000-000000000001';
@@ -89,6 +89,8 @@ export type Filled = { source: string; from: string; value: string };
 // storage, so a corrected identifier still empties it after the page is reloaded.
 type StorageLike = { getItem(key: string): string | null; setItem(key: string, value: string): void; removeItem(key: string): void };
 const FILL_PREFIX = 'oan-lookup-fill:';
+// The page a fill belongs to: its path only, since the first Next adds ?sid= to a new intake's address.
+export const pageOf = (location: { pathname: string; search: string }) => location.pathname;
 export function fillKey(page: string, pair: string): string {
     return `${FILL_PREFIX}${page}:${pair}`;
 }
@@ -127,11 +129,11 @@ export function sameSeason(record: Row, cropYear: unknown, season: unknown): boo
 export type Labels = Record<string, string>;
 
 // "Land LAND-1 · Meher · Maize · 1.5 ha": what tells one plan of the farmer from another.
-export function planLabel(plan: Row, labels: Labels = {}): string {
+export function planLabel(plan: Row, labels: Labels = {}, landWord = 'Land'): string {
     const named = (code: string) => (code ? labels[code] || code : '');
     const area = field(plan, 'planned_area') || field(plan, 'land_area');
     return [
-        field(plan, 'land_id') ? `Land ${field(plan, 'land_id')}` : '',
+        field(plan, 'land_id') ? `${landWord} ${field(plan, 'land_id')}` : '',
         named(field(plan, 'season')),
         named(field(plan, 'commodity')),
         area ? `${area} ha` : '',
@@ -141,11 +143,11 @@ export function planLabel(plan: Row, labels: Labels = {}): string {
 }
 
 // The active plans, with a key each, in the order the register gives them.
-export function planChoices(plans: Row[], labels: Labels = {}): { key: string; label: string; plan: Row }[] {
+export function planChoices(plans: Row[], labels: Labels = {}, landWord?: string): { key: string; label: string; plan: Row }[] {
     return plans
         .filter((plan) => !field(plan, 'record_status') || field(plan, 'record_status') === 'ACTIVE')
         .filter((plan) => field(plan, 'land_id'))
-        .map((plan, index) => ({ key: field(plan, 'internal_record_id') || `plan-${index}`, label: planLabel(plan, labels), plan }));
+        .map((plan, index) => ({ key: field(plan, 'internal_record_id') || `plan-${index}`, label: planLabel(plan, labels, landWord), plan }));
 }
 
 // The row cells the chosen plan sets: each named column the plan has a value for. The actual
@@ -157,6 +159,19 @@ export function planCells(plan: Row, prefix: string, columns: string[]): Record<
         if (value !== undefined && value !== null && text(value) !== '') cells[`${prefix}${column}`] = value;
     }
     return cells;
+}
+
+// The cells each dialog row's last picked plan set, also read by the Crop column (useCropFilter.ts).
+export const pickedCells = new Map<string, Record<string, unknown>>();
+
+// The plan a row already holds (filled before this screen was loaded): of the plans of its Land ID,
+// the one most of the row's cells match.
+export function heldPlan(plans: Row[], row: Record<string, unknown>, prefix: string, columns: string[]): Row | undefined {
+    const matches = (plan: Row) =>
+        Object.entries(planCells(plan, prefix, columns)).filter(([key, value]) => text(row[key]) === text(value)).length;
+    return plans
+        .filter((plan) => text(plan.land_id) === text(row[`${prefix}land_id`]))
+        .sort((a, b) => matches(b) - matches(a))[0];
 }
 
 // The cells the previous pick set that the next one does not, emptied. A cell the user has
@@ -185,26 +200,33 @@ export const isYes = (value: unknown) => value === true || ['true', 'yes'].inclu
 
 export type Handler = (service: string, endpoint: string, method: string, params: Record<string, unknown>) => Promise<unknown>;
 
-const MAX_CANDIDATES = 5;
+// A farmer has a Crop sown record for each crop year and season; the plans are in the matching ones.
+const MAX_CANDIDATES = 50;
+
+// The staff portal's handler answers null when a request fails; that is not an empty answer.
+function answered(response: unknown): unknown {
+    if (response === null || response === undefined) throw new Error('look-up request failed');
+    return response;
+}
 
 // search_in_a_register: the records whose search text has the identifier.
 export async function searchRegister(request: Handler, registerId: string, searchText: string): Promise<Row[]> {
-    return rowsOf(await request('register', 'records', 'POST', {
+    return rowsOf(answered(await request('register', 'records', 'POST', {
         register_id: registerId,
         search_text: searchText,
         current_page: 1,
         page_size: MAX_CANDIDATES,
-    }));
+    })));
 }
 
 // get_section_records: the whole rows of sectionRegisterId linked to the record (the record itself
 // when both registers are the same).
 export async function sectionRecords(request: Handler, registerId: string, recordId: string, sectionRegisterId: string): Promise<Row[]> {
-    return rowsOf(await request('register', 'section-data', 'POST', {
+    return rowsOf(answered(await request('register', 'section-data', 'POST', {
         register_id: registerId,
         internal_record_id: recordId,
         section_register_id: sectionRegisterId,
-    }));
+    })));
 }
 
 // The farmer with exactly this Farmer ID or FAN, from Crop's Farmer register, else from the
@@ -256,7 +278,7 @@ export function listLabels(request: Handler, attributeId: string): Promise<Label
     let found = labelLists.get(attributeId);
     if (!found) {
         found = request('attributes', 'values', 'POST', { attribute_id: attributeId, page_size: 300 }).then((response) => {
-            const body = response as any;
+            const body = answered(response) as any;
             const list = [body, body?.attribute_values, body?.response_payload?.attribute_values].find(Array.isArray) ?? [];
             return Object.fromEntries((list as Row[]).map((v) => [String(v.value_code ?? ''), String(v.value_display ?? v.value_code ?? '')]));
         });
