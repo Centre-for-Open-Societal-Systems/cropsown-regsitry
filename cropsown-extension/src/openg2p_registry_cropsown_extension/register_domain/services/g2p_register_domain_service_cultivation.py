@@ -183,7 +183,7 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
         if planning_required:
             validation_error(
                 f"No planning record found for Land ID '{land_id}' for this farmer in this crop year and season. "
-                "Check the Land ID, or choose No for the question about an earlier record."
+                "Check the Land ID, or choose No for the question about an approved plan."
             )
 
     def _validate_no_duplicate_commodity_season(self, records: list[dict]) -> None:
