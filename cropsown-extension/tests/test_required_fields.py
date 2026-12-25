@@ -223,12 +223,9 @@ def test_the_land_sections_demand_a_row_and_its_required_columns():
         ui = sections()[section_id]
         assert rf.table_of(ui).get("widget-required") is True, section_id
         assert problems(ui, None, is_list=True, records=[], messages={}), section_id
-        # Cultivation asks for Season and Crop once there is no approved plan to take them from.
-        row = {"cluster_status": ["INDEPENDENT"], "is_planning_record_created": False}
+        row = {"cluster_status": ["INDEPENDENT"]}
         assert problems(ui, None, is_list=True, records=[row], messages={})[0].startswith(
             ui.get("section-title", "") + ", row 1: fill in ")
-        # A farmer without land has no Land ID to give.
-        assert "Land ID" not in problems(ui, None, is_list=True, records=[row], messages={})[0], section_id
 
 
 def test_the_land_row_sections_keep_their_required_columns():

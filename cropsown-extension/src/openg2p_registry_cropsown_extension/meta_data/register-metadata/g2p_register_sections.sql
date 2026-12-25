@@ -123,6 +123,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Land ID",
          "oan-land-picker": true,
          "widget-readonly": false,
+         "widget-required": true,
          "widget-data-path": "land_id",
          "widget-data-validation": {
           "equals": {
@@ -867,6 +868,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Land ID",
          "oan-land-picker": true,
          "widget-readonly": false,
+         "widget-required": true,
          "widget-data-path": "land_id",
          "widget-data-validation": {
           "equals": {
@@ -1345,6 +1347,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Land ID",
          "oan-land-picker": true,
          "widget-readonly": false,
+         "widget-required": true,
          "widget-data-path": "land_id",
          "widget-data-validation": {"pattern": "\\S", "patternMessage": "validation_land_id", "maxLength": 50}
         },
@@ -1605,11 +1608,11 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         },
         {
          "widget": "select",
-         "oan-fill": "land-use",
+         "oan-fill": "earlier",
          "column-key": "plot_category",
          "widget-type": "input",
          "column-group": "Crop details",
-         "widget-label": "Land use",
+         "widget-label": "Crop life cycle",
          "widget-readonly": false,
          "widget-data-path": "plot_category",
          "widget-data-source": {
@@ -2014,8 +2017,13 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "cluster_land_id",
          "widget-data-options": {
-          "action": "show",
-          "condition": {"field": "cluster_status", "value": "CLUSTERED", "operator": "contains"}
+          "actions": [
+           {"action": "show", "condition": {"field": "cluster_status", "value": "CLUSTERED", "operator": "contains"}},
+           {
+            "action": "require",
+            "condition": {"field": "cluster_status", "value": "CLUSTERED", "operator": "contains"}
+           }
+          ]
          },
          "widget-data-validation": {"pattern": "\\S", "patternMessage": "validation_land_id", "maxLength": 50}
         },
@@ -2303,8 +2311,13 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "land_id",
          "widget-data-options": {
-          "action": "show",
-          "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}
+          "actions": [
+           {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}},
+           {
+            "action": "require",
+            "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}
+           }
+          ]
          },
          "widget-data-validation": {"pattern": "\\S", "patternMessage": "validation_land_id", "maxLength": 50}
         },
@@ -2568,11 +2581,11 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         },
         {
          "widget": "select",
-         "oan-fill": "land-use",
+         "oan-fill": "earlier",
          "column-key": "plot_category",
          "widget-type": "input",
          "column-group": "Crop details",
-         "widget-label": "Land use",
+         "widget-label": "Crop life cycle",
          "widget-readonly": false,
          "widget-data-path": "plot_category",
          "widget-data-source": {
@@ -2804,6 +2817,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-type": "input",
          "widget-label": "Land ID",
          "widget-readonly": false,
+         "widget-required": true,
          "widget-data-path": "land_id",
          "widget-data-validation": {"pattern": "\\S", "patternMessage": "validation_land_id", "maxLength": 50}
         },
@@ -3522,6 +3536,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Land ID",
          "oan-land-picker": true,
          "widget-readonly": false,
+         "widget-required": true,
          "widget-data-path": "land_id",
          "widget-data-validation": {"pattern": "\\S", "patternMessage": "validation_land_id", "maxLength": 50}
         },
@@ -3781,11 +3796,11 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         },
         {
          "widget": "select",
-         "oan-fill": "land-use",
+         "oan-fill": "earlier",
          "column-key": "plot_category",
          "widget-type": "input",
          "column-group": "Crop details",
-         "widget-label": "Land use",
+         "widget-label": "Crop life cycle",
          "widget-readonly": false,
          "widget-data-path": "plot_category",
          "widget-data-source": {
@@ -4228,8 +4243,13 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "cluster_land_id",
          "widget-data-options": {
-          "action": "show",
-          "condition": {"field": "cluster_status", "value": "CLUSTERED", "operator": "contains"}
+          "actions": [
+           {"action": "show", "condition": {"field": "cluster_status", "value": "CLUSTERED", "operator": "contains"}},
+           {
+            "action": "require",
+            "condition": {"field": "cluster_status", "value": "CLUSTERED", "operator": "contains"}
+           }
+          ]
          },
          "widget-data-validation": {"pattern": "\\S", "patternMessage": "validation_land_id", "maxLength": 50}
         },
@@ -4498,8 +4518,13 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "land_id",
          "widget-data-options": {
-          "action": "show",
-          "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}
+          "actions": [
+           {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}},
+           {
+            "action": "require",
+            "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}
+           }
+          ]
          },
          "widget-data-validation": {"pattern": "\\S", "patternMessage": "validation_land_id", "maxLength": 50}
         },
@@ -4771,11 +4796,11 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         },
         {
          "widget": "select",
-         "oan-fill": "land-use",
+         "oan-fill": "earlier",
          "column-key": "plot_category",
          "widget-type": "input",
          "column-group": "Sowing Details",
-         "widget-label": "Land use",
+         "widget-label": "Crop life cycle",
          "widget-readonly": false,
          "widget-data-path": "plot_category",
          "widget-data-source": {

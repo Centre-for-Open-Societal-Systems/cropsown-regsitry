@@ -147,7 +147,7 @@ def test_paired_forms_ask_in_the_same_order():
     assert extra == ["is_planning_record_created", "land_prep_method"]
 
 
-def test_variety_and_land_use_sit_beside_the_crop():
+def test_variety_and_crop_life_cycle_sit_beside_the_crop():
     for name in ("planning", "cultivation"):
         keys = list(form_columns(name))
         at = keys.index("crop_category")
@@ -173,10 +173,18 @@ def test_the_forms_no_longer_ask_for_the_staff():
         assert STAFF <= columns(mnemonic), mnemonic  # old values, ODK and file import keep theirs
 
 
-def test_land_fields_and_variety_are_never_required():
+def test_only_the_land_id_of_the_land_is_required():
+    # No land, no intake; what the Farmer Registry does not know of a land never stops the form.
     for name in (*ROW_SECTIONS, "infestation"):
         found = form_columns(name)
-        for key in ("land_id", "cluster_land_id", "seed_variety", "plot_category", "is_plot_not_registered",
+        if name in ("sowing", "harvest"):
+            for key, status in (("land_id", "INDEPENDENT"), ("cluster_land_id", "CLUSTERED")):
+                condition = {"field": "cluster_status", "operator": "contains", "value": status}
+                assert found[key]["widget-data-options"] == {"actions": [
+                    {"action": a, "condition": condition} for a in ("show", "require")]}, (name, key)
+        else:
+            assert found["land_id"]["widget-required"] is True, name
+        for key in ("seed_variety", "plot_category", "is_plot_not_registered",
                     *LAND, *CLUSTER_LAND):
             if key in found:
                 assert not found[key].get("widget-required"), (name, key)
@@ -204,12 +212,15 @@ def test_land_fields_show_whatever_the_answer_is():
                 assert "_recorded" not in conditions and "is_planning_record_created" not in conditions, (name, key)
 
 
-def test_the_marks_of_season_land_use_and_registered():
+def test_the_marks_of_season_crop_life_cycle_and_registered():
     for name in FORMS:
         found = form_columns(name)
         assert found["season"]["oan-fill"] == "season", name
-        assert found["plot_category"]["oan-fill"] == "land-use", name
-        assert found["plot_category"]["widget-label"] == "Land use", name
+        assert found["plot_category"]["oan-fill"] == "earlier", name
+        assert found["plot_category"]["widget-label"] == "Crop life cycle", name
+        for key, code in (("plot_category", "PLOT_CATEGORY"), ("soil_fertility_type", "SOIL_FERTILITY"),
+                          ("ownership_type", "LAND_OWNERSHIP_TYPE")):
+            assert f"'attribute_id': '{code}'" in str(found[key]["widget-data-source"]), (name, key)
         registered = found["is_plot_not_registered"]
         assert (registered["oan-fill"], registered["widget-readonly"]) == ("registered", True), name
         # The column stores "not registered", so Yes is false.
@@ -257,8 +268,8 @@ def test_every_text_of_the_row_forms_is_translated():
             for text in filter(None, (column["widget-label"], column.get("column-group"))):
                 for code in ("am", "om", "ti"):  # English shows the text itself when it has no entry
                     assert words[code].get(text), (code, name, key, text)
-    for text in ("Is there an approved plan?", "Is there an earlier record?", "Land use"):
+    for text in ("Is there an approved plan?", "Is there an earlier record?", "Crop life cycle"):
         assert len({known[text] for known in words.values()}) == 4, text
     for known in words.values():
-        assert known["plot_category"] == known["Land use"]
-        assert not {"Plot Category", "Is planning record created?"} & set(known)
+        assert known["plot_category"] == known["Crop life cycle"]
+        assert not {"Plot Category", "Land use", "Is planning record created?"} & set(known)
