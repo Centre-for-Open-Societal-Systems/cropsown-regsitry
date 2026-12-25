@@ -152,16 +152,23 @@ class CropFormsCase(unittest.IsolatedAsyncioTestCase):
 
     async def approved(self, stage, land):
         """The stage's form filled with this land, saved, validated, submitted, approved and ingested."""
-        worker = importlib.import_module("openg2p_registry_celery_worker.tasks.intake_form_register_ingest_worker")
         submission_id = await self.save(stage, [form_row(stage, **land)])
         self.assertEqual(await self.problems(submission_id), [])
+        await self.submit(submission_id)
+        await self.approve(submission_id)
+        return submission_id
+
+    async def submit(self, submission_id):
         async with self.sessions.begin() as session:
             await self.service.finalize_submission_with_session(submission_id, session, bearer_token="test")
+
+    async def approve(self, submission_id):
+        """The approval, then the ingest task that writes the live rows."""
+        worker = importlib.import_module("openg2p_registry_celery_worker.tasks.intake_form_register_ingest_worker")
         async with self.sessions.begin() as session:
             await self.service.approve_submission_with_session(submission_id, session, "approver")
         with patch.object(worker, "_session_maker", self.sessions):
             await worker._process_submission_async(submission_id)
-        return submission_id
 
     async def rows(self, session, prefix, stage, **where):
         model = getattr(self.models, prefix + FORMS[stage][0])

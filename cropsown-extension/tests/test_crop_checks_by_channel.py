@@ -1,14 +1,13 @@
 """ODK and file rows keep every check of the land and crop, also when they answer "Is plot registered?"; rows a
 person enters or corrects in the portal take the land as the Farmer Registry holds it.
 
-The channel is the one the platform records: a portal intake is saved by a person, an ODK or file intake by the
-ingest worker. The ODK and file rows are what their templates make of an answer. Real PostgreSQL, see
-test_farmer_registry_land_saved.py."""
+The templates mark their rows in sync_id; a row without the mark is a form row. The ODK and file rows are what
+their templates make of an answer. Real PostgreSQL, see test_farmer_registry_land_saved.py."""
 import asyncio
+import importlib
 import json
 import os
 import unittest
-from contextlib import nullcontext
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
@@ -19,7 +18,7 @@ from jinja2 import Environment  # noqa: E402
 from sqlalchemy import select, update  # noqa: E402
 
 from test_farmer_registry_land_saved import (  # noqa: E402
-    ANSWER, CODES, CROP_SOWN, FAN, FARMER, NAME_ONLY, SEASON, SOURCE, CropFormsCase, form_row,
+    ANSWER, CODES, CROP_SOWN, FAN, FARMER, FORMS, NAME_ONLY, PACKAGE, SEASON, SOURCE, CropFormsCase, form_row,
 )
 
 LISTED = "ANNUAL_CROP"  # the only code the stand-in Master Data has on the land's lists
@@ -109,21 +108,33 @@ def file(stage, rows):
                     {"farmer_id": FARMER, "fayda_id": FAN, **SEASON, **cells})
 
 
-@pytest.mark.parametrize("source, accepted", [("STAFF_PORTAL", True), ("PARTNER", False)])
-def test_approving_a_correction_adds_up_to_the_largest_area_only_for_a_person(source, accepted):
+@pytest.mark.parametrize("schema", ["G2PIntakeFormSchemaPlanning", "G2PRegisterSchemaPlanning"])
+def test_an_area_of_zero_holds_no_plan_on_a_marked_row_only(schema):
+    schemas = importlib.import_module(PACKAGE + ".register_domain.schemas.planning")
+    check = getattr(schemas, schema).validate_planned_area
+    row = {"land_area": 0, "planned_area": 2}
+    assert check(row) == row
+    with pytest.raises(ValueError, match="cannot be greater than total land area"):
+        check({**row, "sync_id": "INGESTED"})
+
+
+def test_approving_a_correction_adds_up_to_the_largest_area_of_the_land():
     from openg2p_registry_core.errors import G2PRegistryException
 
     from openg2p_registry_cropsown_extension.register_domain.services.g2p_register_domain_service_crop_sown import (
         G2PRegisterDomainServiceCropSown,
     )
 
-    rows = [SimpleNamespace(land_id="L1", land_area=area, planned_area=used, actual_crop_area=None, area_sown=None)
-            for area, used in ((2, 1.5), (3, 1.4))]
-    found = SimpleNamespace(scalars=lambda: SimpleNamespace(all=lambda: rows))
-    request = SimpleNamespace(internal_record_id="rec-1", change_request_source=source)
-    with nullcontext() if accepted else pytest.raises(G2PRegistryException):
+    def approve(*plans):
+        rows = [SimpleNamespace(land_id="L1", land_area=area, planned_area=used, actual_crop_area=None, area_sown=None)
+                for area, used in plans]
+        found = SimpleNamespace(scalars=lambda: SimpleNamespace(all=lambda: rows))
         asyncio.run(G2PRegisterDomainServiceCropSown()._check_crop_area_within_plot(
-            request, SimpleNamespace(execute=AsyncMock(return_value=found))))
+            SimpleNamespace(internal_record_id="rec-1"), SimpleNamespace(execute=AsyncMock(return_value=found))))
+
+    approve((2, 1.5), (3, 1.4))
+    with pytest.raises(G2PRegistryException):
+        approve((2, 1.5), (3, 1.6))
 
 
 @unittest.skipUnless(os.environ.get("FARMER_TEST_DATABASE_URL"), "Requires disposable PostgreSQL")
@@ -172,21 +183,107 @@ class CropChecksByChannelTests(CropFormsCase):
                              if key != "is_plot_not_registered" and value is not None} for row in rows]
                 self.assertEqual(await self.problems(await self.save(stage, rows)), [])
 
-    async def test_a_land_with_an_area_of_zero_goes_through_approval_from_the_form(self):
-        await self.approved("planning", self.row("planning", "L1", {"land_area": 0}))
+    async def live(self, stage, land_id, prefix="G2PRegister"):
+        async with self.sessions() as session:
+            (row,) = await self.rows(session, prefix, stage, land_id=land_id)
+        return row
 
-    async def test_an_odk_intake_stays_one_when_a_person_opens_or_validates_it(self):
-        rows = [self.row("cultivation", "L1", NO)]
-        opened = await self.save("cultivation", odk("cultivation", rows), "PARTNER")
-        changed = [self.row("cultivation", "L1", {**NO, "land_area": 3})]
-        waiting = await self.save("cultivation", odk("cultivation", changed), "PARTNER")
+    async def sent(self, stage, rows, channel=odk):
+        return await self.save(stage, channel(stage, rows), "PARTNER")
+
+    async def test_a_land_with_an_area_of_zero_goes_through_approval(self):
+        await self.approved("planning", self.row("planning", "L1", {"land_area": 0}))
+        for land_id, channel in (("L2", odk), ("L3", file)):
+            with self.subTest(channel=channel.__name__):
+                waiting = await self.sent("planning", [self.row("planning", land_id, {"land_area": 0})], channel)
+                await self.submit(waiting)
+                await self.approve(waiting)
+                self.assertEqual((await self.live("planning", land_id)).land_area, 0)
+
+    async def test_the_live_row_keeps_the_mark_and_nobody_finds_it_by_it(self):
+        for number, stage in enumerate(FORMS):
+            for channel in (odk, file):
+                land_id = f"{channel.__name__}{number}"
+                with self.subTest(stage=stage, channel=channel.__name__):
+                    waiting = await self.sent(stage, [self.row(stage, land_id, NO if stage in ANSWER else {})], channel)
+                    self.assertEqual(await self.problems(waiting), [])
+                    await self.submit(waiting)
+                    await self.approve(waiting)
+                    for prefix in ("G2PRegister", "G2PRegisterHistory"):
+                        self.assertEqual((await self.live(stage, land_id, prefix)).sync_id, "INGESTED")
+                    row = await self.live(stage, land_id)
+                    self.assertNotIn("INGESTED", row.search_text + row.record_name)
+
+    async def test_an_intake_submitted_before_there_was_a_mark_is_approved(self):
+        await self.approved("planning", self.row("planning", "L0", {}))
+        for number, stage in enumerate(FORMS):
+            for channel in (odk, file):
+                for answer in ((YES, NO) if stage in ANSWER else ({},)):
+                    land_id = "L0" if answer is YES else f"{channel.__name__}{number}"
+                    with self.subTest(stage=stage, channel=channel.__name__, answer=answer):
+                        waiting = await self.sent(stage, [self.row(stage, land_id, answer)], channel)
+                        await self.submit(waiting)
+                        model = getattr(self.models, "G2PIntakeForm" + FORMS[stage][0])
+                        async with self.sessions.begin() as session:
+                            await session.execute(update(model).where(
+                                model.submission_id == waiting).values(sync_id=None))
+                        async with self.sessions() as session:
+                            (before,) = await self.rows(session, "G2PIntakeForm", stage, submission_id=waiting)
+                        self.assertEqual(await self.problems(waiting), [])
+                        await self.approve(waiting)
+                        async with self.sessions() as session:
+                            (row,) = await self.rows(session, "G2PRegister", stage,
+                                                     internal_record_id=before.internal_record_id)
+                        self.assertIsNone(row.sync_id)
+                        for field in ("land_id", "commodity", "land_area", "kebele", "soil_fertility_type"):
+                            self.assertEqual(getattr(row, field), getattr(before, field), field)
+
+    async def opened(self, stage, submission_id):
+        """The rows of the intake as the portal is given them."""
+        async with self.sessions() as session:
+            submission = await self.service._get_submission_or_error(submission_id, session)
+            sections = await self.service._build_section_payloads(submission, session)
+        section_id = self.sections[stage][1][f"cs_{stage}_details"].section_id
+        return next(section.records for section in sections if section.section_id == section_id)
+
+    async def save_again(self, stage, submission_id, rows):
+        """Save of the rows in the portal: it sends each row whole."""
+        form_id, sections = self.sections[stage]
+        section = sections[f"cs_{stage}_details"]
+        async with self.sessions.begin() as session:
+            await self.service.save_intake_form_submission_with_session(
+                submission_id, section.section_id, rows, section.section_register_id, form_id, CROP_SOWN, "staff",
+                session)
+
+    async def test_a_row_keeps_its_rules_when_a_person_saves_its_intake_again(self):
+        await self.approved("planning", self.row("planning", "L1", {}))
+        await self.approved("planning", self.row("planning", "L2", {}))
+        for channel in (odk, file):
+            intake = await self.sent("cultivation", [self.row("cultivation", "L1", NO)], channel)
+            (row,) = await self.opened("cultivation", intake)
+            row["edit_action"] = "UPDATE"
+            with self.subTest("saved as it is", channel=channel.__name__):
+                await self.save_again("cultivation", intake, [row])
+                self.assertEqual((await self.opened("cultivation", intake))[0]["sync_id"], "INGESTED")
+            with self.subTest("changed", channel=channel.__name__):
+                await self.assert_refused("is not the Total land area", self.save_again(
+                    "cultivation", intake, [{**row, "land_area": 3}]))
+            with self.subTest("a row the person adds", channel=channel.__name__):
+                added = self.row("cultivation", "L2", {**NO, "land_area": 3, "soil_fertility_type": "Medium"})
+                await self.save_again("cultivation", intake, [row, {**added, "edit_action": "CREATE"}])
+                self.assertEqual({kept["land_id"]: kept["sync_id"] for kept in await self.opened(
+                    "cultivation", intake)}, {"L1": "INGESTED", "L2": None})
+                self.assertEqual(await self.problems(intake), [])
+            with self.subTest("the mark left out", channel=channel.__name__):
+                await self.save_again("cultivation", intake, [
+                    {**{key: value for key, value in row.items() if key != "sync_id"}, "land_area": 3}])
+                self.assertIn("is not the Total land area", " ".join(await self.problems(intake)))
+
+    async def test_validate_checks_an_odk_intake_as_one(self):
+        waiting = await self.sent("cultivation", [self.row("cultivation", "L1", {**NO, "land_area": 3})])
         self.assertEqual(await self.problems(waiting), [])
         await self.approved("planning", self.row("planning", "L1", {}))
-        with self.subTest("saved again in the portal"):
-            await self.assert_refused("is not the Total land area",
-                                      self.save("cultivation", changed, submission_id=opened))
-        with self.subTest("Validate"):
-            self.assertIn("is not the Total land area", " ".join(await self.problems(waiting)))
+        self.assertIn("is not the Total land area", " ".join(await self.problems(waiting)))
 
     async def test_a_kebele_name_from_a_form_does_not_refuse_codes_later(self):
         await self.approved("planning", self.row("planning", "L1", NAME_ONLY))
@@ -224,22 +321,26 @@ class CropChecksByChannelTests(CropFormsCase):
                 return await worker.create_change_request(
                     request, session, source_partner_id="partner", created_by="system", change_request_source=source)
 
-    async def corrections(self, source):
-        """Each land's Cultivation row, sent by a file, with the land the correction gives it."""
-        for land_id, land, refusal in (("L1", {"soil_fertility_type": "Medium"}, "from the list"),
-                                       ("L2", NO_AREA, "Enter Total land area first")):
-            await self.approved("cultivation", self.row("cultivation", land_id, NO))
-            async with self.sessions() as session:
-                (live,) = await self.rows(session, "G2PRegister", "cultivation", land_id=land_id)
-            values = {**self.row("cultivation", land_id, {**NO, **land}), "actual_crop_area": 1.5}
-            yield land, refusal, self.correct(live, values, source)
-
     async def test_a_correction_by_a_person_in_the_portal_follows_the_rules_of_the_form(self):
-        async for land, _, request in self.corrections(None):
-            with self.subTest(land=land):
-                self.assertEqual((await request).change_request_source, "STAFF_PORTAL")
+        lands = [{"soil_fertility_type": "Medium"}, NO_AREA]
+        for number, land in enumerate(lands * 2):
+            with self.subTest(land=land, record="ODK" if number < 2 else "form"):
+                land_id = f"L{number}"
+                row = self.row("cultivation", land_id, NO)
+                if number < 2:
+                    waiting = await self.sent("cultivation", [row])
+                    await self.submit(waiting)
+                    await self.approve(waiting)
+                else:
+                    await self.approved("cultivation", row)
+                values = {**self.row("cultivation", land_id, {**NO, **land}), "actual_crop_area": 1.5}
+                request = await self.correct(await self.live("cultivation", land_id), values, None)
+                self.assertEqual(request.change_request_source, "STAFF_PORTAL")
 
-    async def test_a_correction_sent_by_a_partner_keeps_every_check(self):
-        async for land, refusal, request in self.corrections("PARTNER"):
-            with self.subTest(land=land):
-                await self.assert_refused(refusal, request)
+    async def test_a_correction_cannot_set_the_mark(self):
+        await self.approved("cultivation", self.row("cultivation", "L1", NO))
+        live = await self.live("cultivation", "L1")
+        for source in (None, "PARTNER"):
+            with self.subTest(source=source):
+                await self.assert_refused("not allowed by section", self.correct(
+                    live, {**self.row("cultivation", "L1", NO), "sync_id": "INGESTED"}, source))
