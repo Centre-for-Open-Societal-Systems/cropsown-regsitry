@@ -5,6 +5,7 @@ The crop record's Enumeration tab shows da_name as "Collected by".
 import importlib
 import json
 import os
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -24,12 +25,16 @@ STAGES = {
 ROWS = [(stage, section) for stage, found in STAGES.items() for section in found if section]
 
 
+@cache
+def template():
+    return Environment().from_string((ROOT / 'templates' / 'odk_to_crop_intake.j2').read_text(encoding='utf-8'))
+
+
 def render(stage, row=None, cluster=None, **data):
-    template = (ROOT / 'templates' / 'odk_to_crop_intake.j2').read_text(encoding='utf-8')
     answers = {**(row or {})}
     if STAGES[stage][1]:
         answers['cluster_information'] = [{'cluster_land_info_id': 'C1', **(cluster or {})}]
-    return json.loads(Environment().from_string(template).render(expanded={
+    return json.loads(template().render(expanded={
         'farmer_identity': {'farmer_id': 'FR-0000000001'},
         'production_season_info': {'crop_year': '2026', 'production_season': 'meher'},
         stage: [answers], **data}))
@@ -77,5 +82,7 @@ def test_a_filled_name_is_one_the_registry_accepts(name):
     """A sender's account name must never be the reason a form is refused."""
     rules = importlib.import_module(f'{PACKAGE}.register_domain.services.field_rules')
     accepted = rules.name_issue(name, 'da_name') is None
-    for stage, section in ROWS:
-        assert render(stage, **sent_by(name))[section][0]['da_name'] == (name if accepted else '')
+    for stage, found in STAGES.items():
+        sent = render(stage, **sent_by(name))
+        for section in filter(None, found):
+            assert sent[section][0]['da_name'] == (name if accepted else ''), section
