@@ -90,6 +90,31 @@ export function cropDetails(
     return details;
 }
 
+// Did this crop and category come with a picked plan (G2R-924)? picked: the cells the pick set.
+// The category the plan does not hold only counts in the update that brought the crop.
+export function fromPick(
+    picked: Record<string, unknown> | undefined,
+    cropCell: string,
+    categoryCell: string,
+    crop: unknown,
+    category: unknown,
+    cropChanged: boolean,
+): boolean {
+    if (!picked || text(picked[cropCell]) !== text(crop)) return false;
+    return cropChanged || text(picked[categoryCell]) === text(category);
+}
+
+// The crop details without the cells still holding what the picked plan put there.
+export function keepPicked(
+    details: Record<string, string | null>,
+    picked: Record<string, unknown>,
+    row: Record<string, unknown>,
+): Record<string, string | null> {
+    return Object.fromEntries(
+        Object.entries(details).filter(([cell]) => !(cell in picked) || text(row[cell]) !== text(picked[cell])),
+    );
+}
+
 // The list the attribute values endpoint answers (the same shapes as the season list).
 export function cropList(response: unknown): CropValue[] {
     const body = response as any;

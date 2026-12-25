@@ -50,6 +50,7 @@
       "land_id": {{ (ind.get('land_info_id') or (old if (has_ind or not has_cl) else '')) | trim | tojson }},
       "cluster_land_id": {{ (cl.get('cluster_land_info_id') or (old if has_cl else '')) | trim | tojson }},
       "is_land_recorded": {{ yes_no(ind.get('is_land_recorded')) }},
+      "sync_id": "INGESTED",
       "is_plot_not_registered": {{ ('false' if ind.get('is_plot_registered') == 'yes' else 'true') if ind.get('is_plot_registered') in ('yes', 'no') else 'null' }},
       "plot_category": {{ ((ind.get('land_category') or '') | trim) | trim | tojson }},
       "ownership_type": {{ ((ind.get('ownership_type') or '') | trim) | trim | tojson }},
@@ -320,6 +321,7 @@
     {% set raw_wfreq = (p.get('frequency') or p.get('water_source_frequency') or '') | lower %}
     {% set wfreq_val = p.get('frequency') or p.get('water_source_frequency') or '' %}
     {
+      "sync_id": "INGESTED",
       "is_plot_not_registered": {{ is_plot_unreg }},
       "land_id": {{ (p.get('land_info_id') or '') | trim | tojson }},
       "plot_category": {{ (p_cat) | trim | tojson }},
@@ -514,6 +516,7 @@
     {% set wfreq_val = p.get('frequency') or p.get('water_source_frequency') or '' %}
     {
       "is_planning_record_created": {{ planned_val }},
+      "sync_id": "INGESTED",
       "is_plot_not_registered": {{ is_plot_unreg }},
       "land_id": {{ (p.get('land_info_id') or '') | trim | tojson }},
       "plot_category": {{ ((p.get('land_category') or '') | trim) | trim | tojson }},

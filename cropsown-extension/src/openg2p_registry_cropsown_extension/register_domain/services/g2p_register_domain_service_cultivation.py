@@ -86,8 +86,6 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
             # Retired: the Actual cultivation date may be earlier than the Planned date in
             # Planning (land is often prepared before the planned date). The date stays checked
             # against the row's own Start and End date above.
-            # if session:
-            #     await self._validate_date_after_planning(record, session)
         self._validate_cumulative_actual_crop_area(active_records)
         self._validate_no_duplicate_commodity_season(active_records)
         # One Land ID, one location: within these rows, then against the intake's other
@@ -96,10 +94,6 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
         validate_rows_one_location(active_records)
         from .domain_validation_utils import run_previous_section_validation
         await run_previous_section_validation(section_check("cultivations"), active_records, session)
-        # Retired (see above): Cultivation date >= matching Planning date on Next.
-        # from .domain_validation_utils import run_previous_section_validation
-        # from .cropsown_intake_validation_service import validate_cultivation_against_planning
-        # await run_previous_section_validation(validate_cultivation_against_planning, active_records, session)
 
     # Actual crop area within Total land area, as Planning checks its planned area
     # (g2p_register_domain_service_planning.py). These run on save and submit for every
@@ -108,10 +102,10 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
     # land area (for example "Is planning record created?" = yes) is not compared.
     def _validate_actual_crop_area(self, record: dict) -> None:
         crop_area = as_float(record.get("actual_crop_area"))
-        # Same row: an Actual crop area needs the Total land area it is part of (ODK
-        # checks it on the phone).
+        # Same row: an Actual crop area needs the Total land area it is part of (ODK checks it on
+        # the phone); not on a form row, whose land may have no area in the Farmer Registry.
         from .domain_validation_utils import is_blank
-        if crop_area is not None and is_blank(record.get("land_area")):
+        if crop_area is not None and is_blank(record.get("land_area")) and record.get("sync_id") == "INGESTED":
             validation_error("Enter Total land area first: Actual crop area needs Total land area.")
         land_area = as_float(record.get("land_area"))
         if crop_area is not None and land_area is not None and land_area > 0 and crop_area > land_area + 1e-6:
@@ -128,12 +122,11 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
 
         for land_id, land_records in by_land.items():
             total = sum(as_float(r.get("actual_crop_area")) or 0.0 for r in land_records)
-            land_area = next(
-                (as_float(r.get("land_area")) for r in land_records
-                 if as_float(r.get("land_area")) is not None and as_float(r.get("land_area")) > 0),
-                None,
-            )
-            if land_area is not None and total > land_area + 1e-6:
+            areas = [area for r in land_records if (area := as_float(r.get("land_area"))) and area > 0]
+            if any(r.get("sync_id") == "INGESTED" for r in land_records):
+                areas = areas[:1]
+            land_area = max(areas, default=0.0)
+            if land_area > 0 and total > land_area + 1e-6:
                 validation_error(
                     f"Total actual crop area ({total:g} hectares) across all records for Land ID '{land_id}' "
                     f"exceeds Total land area ({land_area:g} hectares)."
@@ -145,9 +138,11 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
         (this intake's own Planning rows, the farmer's matching crop records, or the crop
         record being edited) and fills the land and crop details the row leaves empty from
         it (the one of the same crop when there are several), whatever the answer to "Is
-        planning record created?", so they are not entered twice. Yes to that question
-        refuses a row with no such Planning row; when neither the intake nor the record
+        planning record created?", so they are not entered twice. A form row that says
+        whether the plot is registered was saved with the land the user chose and is not added to.
+        Yes refuses a row with no such Planning row; when neither the intake nor the record
         can be told, nothing is refused."""
+        from .domain_validation_utils import is_blank
         answer = record.get("is_planning_record_created")
         planning_required = answer is True or str(answer).strip().lower() in ("true", "yes")
         land_id = str(record.get("land_id") or "").strip()
@@ -168,7 +163,8 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
                      f"AND TRIM(land_id) = :land {order} LIMIT 1"),
                 {**params, "sid": str(submission_id)})).mappings().first()
             if found:
-                fill_from_planning(record, found)
+                if record.get("sync_id") == "INGESTED" or is_blank(record.get("is_plot_not_registered")):
+                    fill_from_planning(record, found)
                 return
             record_ids, _, _, _ = await get_master_records_for_submission(session, str(submission_id))
         if record.get("link_internal_record_id"):
@@ -181,12 +177,13 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
                      f"AND record_status = 'ACTIVE' AND TRIM(land_id) = :land {order} LIMIT 1"),
                 {**params, "ids": record_ids})).mappings().first()
             if found:
-                fill_from_planning(record, found)
+                if record.get("sync_id") == "INGESTED" or is_blank(record.get("is_plot_not_registered")):
+                    fill_from_planning(record, found)
                 return
         if planning_required:
             validation_error(
                 f"No planning record found for Land ID '{land_id}' for this farmer in this crop year and season. "
-                "Check the Land ID, or choose No for \"Is planning record created?\" and enter the land details."
+                "Check the Land ID, or choose No for the question about an earlier record."
             )
 
     def _validate_no_duplicate_commodity_season(self, records: list[dict]) -> None:
