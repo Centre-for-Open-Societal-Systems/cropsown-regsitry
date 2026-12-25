@@ -3,12 +3,10 @@ person enters or corrects in the portal take the land as the Farmer Registry hol
 
 The templates mark their rows in sync_id; a row without the mark is a form row. The ODK and file rows are what
 their templates make of an answer. Real PostgreSQL, see test_farmer_registry_land_saved.py."""
-import asyncio
 import importlib
 import json
 import os
 import unittest
-from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -108,6 +106,17 @@ def file(stage, rows):
                     {"farmer_id": FARMER, "fayda_id": FAN, **SEASON, **cells})
 
 
+@pytest.mark.parametrize("stage", FORMS)
+def test_every_template_marks_the_rows_of_the_four_stages(stage):
+    """iFarm: test_ifarm_intake.py. What a sender writes in sync_id does not count."""
+    row = form_row(stage, **LAND, land_id="L1")
+    assert [made["sync_id"] for made in odk(stage, [row, row])] == ["INGESTED"] * 2
+    assert file(stage, [row])[0]["sync_id"] == "INGESTED"
+    crop = {"crop_type": "CROP_TEFF", "harvest_date": "2026-10-20", "sync_id": "other"}
+    sent = {"farm_details": {"farm_identifier": "L1"}, "crop_production_details": [crop, crop]}
+    assert [made["sync_id"] for made in rendered("dci_to_openg2p_cropsown.json.j2", stage, sent)] == ["INGESTED"] * 2
+
+
 @pytest.mark.parametrize("schema", ["G2PIntakeFormSchemaPlanning", "G2PRegisterSchemaPlanning"])
 def test_an_area_of_zero_holds_no_plan_on_a_marked_row_only(schema):
     schemas = importlib.import_module(PACKAGE + ".register_domain.schemas.planning")
@@ -116,25 +125,6 @@ def test_an_area_of_zero_holds_no_plan_on_a_marked_row_only(schema):
     assert check(row) == row
     with pytest.raises(ValueError, match="cannot be greater than total land area"):
         check({**row, "sync_id": "INGESTED"})
-
-
-def test_approving_a_correction_adds_up_to_the_largest_area_of_the_land():
-    from openg2p_registry_core.errors import G2PRegistryException
-
-    from openg2p_registry_cropsown_extension.register_domain.services.g2p_register_domain_service_crop_sown import (
-        G2PRegisterDomainServiceCropSown,
-    )
-
-    def approve(*plans):
-        rows = [SimpleNamespace(land_id="L1", land_area=area, planned_area=used, actual_crop_area=None, area_sown=None)
-                for area, used in plans]
-        found = SimpleNamespace(scalars=lambda: SimpleNamespace(all=lambda: rows))
-        asyncio.run(G2PRegisterDomainServiceCropSown()._check_crop_area_within_plot(
-            SimpleNamespace(internal_record_id="rec-1"), SimpleNamespace(execute=AsyncMock(return_value=found))))
-
-    approve((2, 1.5), (3, 1.4))
-    with pytest.raises(G2PRegistryException):
-        approve((2, 1.5), (3, 1.6))
 
 
 @unittest.skipUnless(os.environ.get("FARMER_TEST_DATABASE_URL"), "Requires disposable PostgreSQL")

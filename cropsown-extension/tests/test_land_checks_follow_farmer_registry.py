@@ -1,8 +1,8 @@
 """Land data on a form comes from the Farmer Registry or from the earlier record, never typed. So the
 server accepts an empty area or location, plain words where Crop has a list, a land that changed since
 the plan, and a Harvest of a land only Sowing holds. A Land ID stays required, and the limits on the
-planned, sown and harvested areas stay. A form row says whether the plot is registered; ODK (Yes) and
-file rows without that answer are checked as before."""
+planned, sown and harvested areas stay. ODK, file and other rows, which their template marks in sync_id,
+are checked as before."""
 import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
@@ -22,7 +22,7 @@ from openg2p_registry_cropsown_extension.register_domain.services.g2p_register_d
 from openg2p_registry_cropsown_extension.register_domain.services.g2p_register_domain_service_planning import (  # noqa: E402
     G2PRegisterDomainServicePlanning,
 )
-from test_cross_stage_land_and_crop import CULTIVATION, HARVEST, SOWING, Session, refused, save, stage  # noqa: E402
+from test_cross_stage_land_and_crop import CULTIVATION, HARVEST, MARK, SOWING, Session, refused, save, stage  # noqa: E402
 
 SEASON = {"season": "SEASON_MEHER", "production_season": "SEASON_MEHER"}
 FORM = {"is_plot_not_registered": False}
@@ -56,12 +56,12 @@ def test_a_land_id_stays_required(name, land_id):
 def test_rows_of_odk_and_files_keep_the_checks_a_form_row_no_longer_has(name, message):
     service, extra = STAGES[name]
     save(service, [row(extra)], Session())
-    assert message in refused(service, [row(extra, is_plot_not_registered=None)], Session())
+    assert message in refused(service, [row(extra, **MARK)], Session())
     places = [row(extra, land_area=9, commodity=crop, kebele=kebele)
               for crop, kebele in (("faba_bean", "ET04040101"), ("teff", "Example kebele"))]
     save(service, places, Session())
     assert "A Land ID has one location" in refused(
-        service, [{**place, "is_plot_not_registered": None} for place in places], Session())
+        service, [{**place, **MARK} for place in places], Session())
 
 
 @pytest.mark.parametrize("name", ["cultivation", "sowing", "harvest"])
@@ -71,7 +71,7 @@ def test_a_total_area_other_than_the_earlier_one_is_refused_only_from_odk_and_fi
     session = Session(plannings=earlier, cultivations=earlier, sowings=earlier)
     save(service, [row(extra, land_area=10)], session)
     assert "is not the Total land area" in refused(
-        service, [row(extra, land_area=10, is_plot_not_registered=None)], session)
+        service, [row(extra, land_area=10, **MARK)], session)
 
 
 # What the Farmer Registry often holds: no region, zone or woreda, a kebele name, words for soil and ownership.
@@ -160,7 +160,7 @@ def test_a_no_on_the_form_accepts_a_crop_that_has_no_plan_on_a_planned_land(name
     record = {**extra, **FORM, "season": "SEASON_MEHER"}
     save(service, [stage(5, "teff", **record)], earlier)
     if name != "cultivation":
-        for other in ({"is_plot_not_registered": None}, {"is_land_recorded": True}):
+        for other in (MARK, {"is_land_recorded": True}):
             assert "is not recorded for Land ID" in refused(service, [stage(5, "teff", **{**record, **other})], earlier)
 
 
@@ -211,6 +211,8 @@ def test_a_land_that_grew_since_the_plan_is_limited_by_its_own_total_area():
     # Two crops of the land together: the largest total area counts.
     both = {**sowing, "is_land_recorded": True, "area_sown": 1.5}
     save(SOWING, [stage(2, **both), stage(3, "teff", **both)], Session(**planned))
+    assert "cannot be more than Total land area (2 hectares) in Planning" in refused(
+        SOWING, [stage(None, **both, **MARK), stage(None, "teff", **both, **MARK)], Session(**planned))
 
 
 def test_a_form_row_may_have_a_larger_cluster_total_than_the_earlier_cluster():
@@ -221,7 +223,7 @@ def test_a_form_row_may_have_a_larger_cluster_total_than_the_earlier_cluster():
                   "cluster_area_sown": sown, **values}, session)
 
     check(5, 4, **FORM)
-    for total, sown, values in ((5, 4, {}), (5, 5.5, FORM), (2, 3, FORM)):
+    for total, sown, values in ((5, 4, MARK), (5, 5.5, FORM), (2, 3, FORM)):
         with pytest.raises(G2PRegistryException):
             check(total, sown, **values)
 
@@ -234,6 +236,12 @@ def test_rows_of_one_land_are_added_up_against_its_largest_total_area(name, meth
     check = getattr(STAGES[name][0](), method)
     rows = [{"land_id": "L1", "land_area": 2, field: 1.5}, {"land_id": "L1", "land_area": 3, field: 1.4}][::order]
     check(rows)
+    marked = [{**row, **MARK} for row in rows]
+    if order == 1:  # an ODK or file row: the first total area counts, as before
+        with pytest.raises(G2PRegistryException):
+            check(marked)
+    else:
+        check(marked)
     with pytest.raises(G2PRegistryException):
         check([*rows, {"land_id": "L1", "land_area": None, field: 1}])
 

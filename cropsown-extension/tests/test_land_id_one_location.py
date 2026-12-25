@@ -1,7 +1,8 @@
 """A Land ID has one location for a farmer: rows giving a location for the same Land ID
 (Planning, Cultivation, Independent Sowing and Harvest) must agree on Region, Zone, Woreda and
 Kebele, within the rows saved, with the intake's other sections and with the farmer's
-registered crop records. Only levels both rows fill in are compared."""
+registered crop records. Only levels both rows fill in are compared, and only on rows an ODK, file or
+other template marked in sync_id: a form row takes the location as the Farmer Registry holds it."""
 import asyncio
 from types import SimpleNamespace
 
@@ -22,7 +23,7 @@ B = {"region": "ET07", "zone": "ET0701", "woreda": "ET070101", "kebele": "ET0701
 
 def plan(commodity, location, land_id="LAND-001"):
     return {"land_id": land_id, "season": "SEASON_MEHER", "production_season": "SEASON_MEHER", "commodity": commodity, "land_area": 2,
-            "planned_area": 1, **location}
+            "planned_area": 1, "sync_id": "INGESTED", **location}
 
 
 def refused(call):
@@ -51,7 +52,8 @@ def test_only_levels_both_rows_fill_in_are_compared():
 
 
 def test_the_clustered_side_and_deleted_rows_are_not_compared():
-    clustered = {"cluster_status": ["CLUSTERED"], "cluster_land_id": "LAND-001", "land_id": "LAND-001", **B}
+    clustered = {"cluster_status": ["CLUSTERED"], "cluster_land_id": "LAND-001", "land_id": "LAND-001", "sync_id": "INGESTED",
+                 **B}
     land_location.validate_rows_one_location([plan("CROP_TEFF", A), clustered])
     land_location.validate_rows_one_location([plan("CROP_TEFF", A), {**plan("CROP_BARLEY", B), "_delete": True}])
 
