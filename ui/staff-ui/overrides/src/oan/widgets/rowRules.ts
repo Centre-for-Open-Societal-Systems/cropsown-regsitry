@@ -57,7 +57,12 @@ const partOf = (column: Column): Part['prefix'] =>
     /(^|_)cluster_(?!status$)/.test(keyOf(column)) || JSON.stringify(column['widget-data-options'] ?? '').includes('"CLUSTERED"') ? 'cluster_' : '';
 
 // The independent and the clustered land of a row, each with a Land ID to pick; none without the mark.
-export function rowParts(columns: Column[]): Part[] {
+// status: the row's cluster status. "Is plot registered?" is one column, of the independent land. In a
+// row of clustered land only it is filled from that one, also while the column is not shown: the server
+// knows a row of these forms by it.
+export function rowParts(columns: Column[], status?: unknown): Part[] {
+    const onlyClustered = text(status).includes('CLUSTERED') && !text(status).includes('INDEPENDENT');
+    const registered = keyOf(columns.find((column) => column[FILL] === 'registered') ?? {}) || null;
     return columns
         .filter((column) => column[LAND_PICKER])
         .map((picker) => {
@@ -76,7 +81,7 @@ export function rowParts(columns: Column[]): Part[] {
                 crop: crop ? keyOf(crop) : null,
                 land: marked('land'),
                 earlier: marked('earlier').filter((key) => key !== (crop && keyOf(crop))),
-                registered: marked('registered')[0] ?? null,
+                registered: marked('registered')[0] ?? (prefix && onlyClustered ? registered : null),
             };
         });
 }
@@ -206,11 +211,15 @@ export function cropLabel(item: Earlier, all: Earlier[], words: Words): string {
     return [name, area && `${area} ${words.unit}`, date.slice(0, 10)].filter(Boolean).join(' · ');
 }
 
+// A record of clustered land does not say it: its Land ID is one of the Farmer Registry.
+export const notRegistered = (row: Row, part: Part): boolean =>
+    part.prefix && !filled(row.is_plot_not_registered) ? false : !isNo(row.is_plot_not_registered);
+
 // The land cells an earlier record sets, before one of its crops is chosen.
 export function earlierLandCells(row: Row, part: Part): Cells {
     const cells: Cells = { [part.landId]: orNull(row.land_id) };
     for (const column of part.land) cells[column] = orNull(row[baseName(column, part)]);
-    if (part.registered) cells[part.registered] = !isNo(row.is_plot_not_registered);
+    if (part.registered) cells[part.registered] = notRegistered(row, part);
     return cells;
 }
 
