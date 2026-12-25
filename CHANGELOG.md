@@ -14,6 +14,7 @@ the git log and the pull requests.
 
 ### Changed
 
+- The staff portal shows the ARTI logo and tab icon: openg2p-data is pinned to `7c216d4` (its PR #119; was `3a632bb`).
 - Crop rows fill themselves on the screen: Land ID is picked from the farmer's lands in the Farmer Registry or, with Yes
   to the question about an earlier record, from the approved rows of the earlier stages; what comes from there is grey.
   A land without a Land ID is listed but cannot be picked: add it in the Farmer Registry first.
