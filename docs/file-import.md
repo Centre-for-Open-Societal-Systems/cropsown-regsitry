@@ -92,7 +92,7 @@ Import configuration: `file_import_to_crop_planning_intake`.
 | `da_mobile_number` | `cs_planning_details` | No | Text |
 | `supervisor_name` | `cs_planning_details` | No | Text |
 | `supervisor_mobile_number` | `cs_planning_details` | No | Text |
-| `land_area` | `cs_planning_details` | No | Number, digits and an optional decimal point. Required when `planned_area` is given, unless `is_plot_not_registered` is. |
+| `land_area` | `cs_planning_details` | No | Number, digits and an optional decimal point. Required when `planned_area` is given. |
 | `planned_area` | `cs_planning_details` | No | Number, digits and an optional decimal point |
 | `expected_yield` | `cs_planning_details` | No | Number, digits and an optional decimal point |
 | `crop_latitude` | `cs_planning_details` | No | The crop's latitude in decimal degrees. |
@@ -177,7 +177,7 @@ Import configuration: `file_import_to_crop_cultivation_intake`.
 | `da_mobile_number` | `cs_cultivation_details` | No | Text |
 | `supervisor_name` | `cs_cultivation_details` | No | Text |
 | `supervisor_mobile_number` | `cs_cultivation_details` | No | Text |
-| `land_area` | `cs_cultivation_details` | No | Number, digits and an optional decimal point. Required when `actual_crop_area` is given, unless `is_plot_not_registered` is. Must equal the Total land area an earlier stage holds for the same Land ID. Not compared when `is_plot_not_registered` is given. |
+| `land_area` | `cs_cultivation_details` | No | Number, digits and an optional decimal point. Required when `actual_crop_area` is given. Must equal the Total land area an earlier stage holds for the same Land ID. |
 | `actual_crop_area` | `cs_cultivation_details` | No | Number, digits and an optional decimal point |
 | `actual_yield` | `cs_cultivation_details` | No | Number, digits and an optional decimal point |
 | `actual_seed_qty` | `cs_cultivation_details` | No | Number, digits and an optional decimal point |
@@ -279,7 +279,7 @@ Import configuration: `file_import_to_crop_sowing_intake`.
 | `is_plot_not_registered` | `cs_sowing_details` | No | yes or no (also true/false, 1/0). Read when `is_land_recorded` is not yes. |
 | `plot_category` | `cs_sowing_details` | No | Code from the PLOT_CATEGORY list. Read when `is_land_recorded` is not yes. |
 | `ownership_type` | `cs_sowing_details` | No | Code from the LAND_OWNERSHIP_TYPE list. Read when `is_land_recorded` is not yes. |
-| `land_area` | `cs_sowing_details` | No | Number, digits and an optional decimal point. Read when `is_land_recorded` is not yes. Must equal the Total land area an earlier stage holds for the same Land ID. Not compared when `is_plot_not_registered` is given. |
+| `land_area` | `cs_sowing_details` | No | Number, digits and an optional decimal point. Read when `is_land_recorded` is not yes. Must equal the Total land area an earlier stage holds for the same Land ID. |
 | `soil_fertility_type` | `cs_sowing_details` | No | Code from the SOIL_FERTILITY list. Read when `is_land_recorded` is not yes. |
 | `region` | `cs_sowing_details` | No | The land's Region: Master Data geo unit id (Gen1 code), for example ET04. Read when `is_land_recorded` is not yes. Location code; a name is refused. |
 | `zone` | `cs_sowing_details` | No | The land's Zone: Gen1 code, for example ET0404. Read when `is_land_recorded` is not yes. Location code; a name is refused. |
@@ -336,7 +336,7 @@ Import configuration: `file_import_to_crop_harvesting_intake`.
 | `crop_year` | Production Season (`cs_common_intake_season`) | Yes | Stored Gregorian year code on the Master Data list CROP_YEAR (2026 or 2027, shown as 2019 Ethiopian calendar (2026) or 2020 Ethiopian calendar (2027) in the UI; see Operating notes), for example 2026 |
 | `production_season` | Production Season (`cs_common_intake_season`) | Yes | Code from the CROP_SEASON list below. |
 | `land_id` | `cs_harvest_details` | Yes | Plain text, as on the land certificate; only spaces is refused. Required on an Independent row (`cluster_status` blank or with INDEPENDENT). |
-| `commodity` | `cs_harvest_details` | Yes | Code from the CROP_COMMODITY list below. When the farmer's Sowing, Cultivation or Planning of the same crop year and season already holds the `land_id`, one of the crops recorded for that land there, unless `is_land_recorded` is no and `is_plot_not_registered` is given. Required on an Independent row (`cluster_status` blank or with INDEPENDENT). |
+| `commodity` | `cs_harvest_details` | Yes | Code from the CROP_COMMODITY list below. When the farmer's Sowing (else Cultivation, else Planning) of the same crop year and season already holds the `land_id`, one of the crops recorded for that land there. Required on an Independent row (`cluster_status` blank or with INDEPENDENT). |
 | `cluster_name` | `cs_harvest_details` | No | Text |
 | `da_name` | `cs_harvest_details` | No | Text |
 | `da_mobile_number` | `cs_harvest_details` | No | Text |
@@ -358,11 +358,11 @@ Import configuration: `file_import_to_crop_harvesting_intake`.
 | `cluster_crop_maturity_status` | `cs_harvest_details` | No | `READY_FOR_HARVEST`, `NOT_YET_READY_FOR_HARVEST` |
 | `cluster_status` | `cs_harvest_details` | No | `CLUSTERED`, `INDEPENDENT`, or both separated by a semicolon (`CLUSTER` is read as `CLUSTERED`). Blank means `INDEPENDENT`. |
 | `cluster_land_id` | `cs_harvest_details` | No | Land ID (cluster) of a Clustered row; **required for a Clustered row** (a blank one is refused). Plain text, as on the land certificate; only spaces is refused. |
-| `is_land_recorded` | `cs_harvest_details` | No | "Is planning record created?" for the Independent Land ID: yes or no (also true/false, 1/0). yes keeps only the Land ID, which must be in the farmer's Sowing, Planning or Cultivation of the same crop year and season; no keeps the land columns below. |
+| `is_land_recorded` | `cs_harvest_details` | No | "Is planning record created?" for the Independent Land ID: yes or no (also true/false, 1/0). yes keeps only the Land ID, which must be in the farmer's Planning or Cultivation of the same crop year and season; no keeps the land columns below. |
 | `is_plot_not_registered` | `cs_harvest_details` | No | yes or no (also true/false, 1/0). Read when `is_land_recorded` is not yes. |
 | `plot_category` | `cs_harvest_details` | No | Code from the PLOT_CATEGORY list. Read when `is_land_recorded` is not yes. |
 | `ownership_type` | `cs_harvest_details` | No | Code from the LAND_OWNERSHIP_TYPE list. Read when `is_land_recorded` is not yes. |
-| `land_area` | `cs_harvest_details` | No | Number, digits and an optional decimal point. Read when `is_land_recorded` is not yes. Must equal the Total land area an earlier stage holds for the same Land ID. Not compared when `is_plot_not_registered` is given. |
+| `land_area` | `cs_harvest_details` | No | Number, digits and an optional decimal point. Read when `is_land_recorded` is not yes. Must equal the Total land area an earlier stage holds for the same Land ID. |
 | `soil_fertility_type` | `cs_harvest_details` | No | Code from the SOIL_FERTILITY list. Read when `is_land_recorded` is not yes. |
 | `region` | `cs_harvest_details` | No | The land's Region: Master Data geo unit id (Gen1 code), for example ET04. Read when `is_land_recorded` is not yes. Location code; a name is refused. |
 | `zone` | `cs_harvest_details` | No | The land's Zone: Gen1 code, for example ET0404. Read when `is_land_recorded` is not yes. Location code; a name is refused. |
@@ -370,7 +370,7 @@ Import configuration: `file_import_to_crop_harvesting_intake`.
 | `kebele` | `cs_harvest_details` | No | The land's Kebele: Gen1 code, for example 40404888003. Read when `is_land_recorded` is not yes. Location code; a name is refused. |
 | `latitude` | `cs_harvest_details` | No | The land's latitude in decimal degrees. Read when `is_land_recorded` is not yes. |
 | `longitude` | `cs_harvest_details` | No | The land's longitude in decimal degrees. Read when `is_land_recorded` is not yes. |
-| `is_cluster_land_recorded` | `cs_harvest_details` | No | "Is planning record created?" for the Land ID (cluster): yes or no (also true/false, 1/0). yes keeps only the Land ID (cluster), which must be in the farmer's Sowing, Cluster or Cultivation cluster records of the same crop year and season; no keeps the cluster location columns below. |
+| `is_cluster_land_recorded` | `cs_harvest_details` | No | "Is planning record created?" for the Land ID (cluster): yes or no (also true/false, 1/0). yes keeps only the Land ID (cluster), which must be in the farmer's Cluster or Cultivation cluster records of the same crop year and season; no keeps the cluster location columns below. |
 | `cluster_region` | `cs_harvest_details` | No | The cluster land's Region: P-code. Read when `is_cluster_land_recorded` is not yes. Location code; a name is refused. |
 | `cluster_zone` | `cs_harvest_details` | No | The cluster land's Zone: P-code. Read when `is_cluster_land_recorded` is not yes. Location code; a name is refused. |
 | `cluster_woreda` | `cs_harvest_details` | No | The cluster land's Woreda: P-code. Read when `is_cluster_land_recorded` is not yes. Location code; a name is refused. |
@@ -381,7 +381,7 @@ Import configuration: `file_import_to_crop_harvesting_intake`.
 
 ## Code lists
 
-The codes below are what Master Data serves (the `value_code` of each value, never the label). The template does not translate them; the registry checks every dropdown code against Master Data when the intake is saved (setting `validate_attribute_values`, on in the developer stack), so a code that Master Data does not hold fails the row with the column named. `ownership_type` and `soil_fertility_type` are not checked: the Farmer Registry may hold plain words for them. Only the yes/no columns, crop maturity status and the fixed infestation choices are listed in the tables above instead.
+The codes below are what Master Data serves (the `value_code` of each value, never the label). The template does not translate them; the registry checks every dropdown code against Master Data when the intake is saved (setting `validate_attribute_values`, on in the developer stack), so a code that Master Data does not hold fails the row with the column named. Only the yes/no columns, crop maturity status and the fixed infestation choices are listed in the tables above instead.
 
 ### CROP_SEASON
 
