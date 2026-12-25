@@ -4,7 +4,7 @@
 // portal's existing routes: "register/records" (search_in_a_register) finds a record by its
 // search text, "register/section-data" (get_section_records) reads its whole row, or the rows
 // of a linked register (a Crop sown record's plans). No server code. A farmer who is not in
-// Crop yet is not found here; the Farmer Registry fetch at Next fills them, as before.
+// Crop yet is not found here; they are fetched from the Farmer Registry after Submit, as before.
 // OanTextWidget.tsx shows them; the requests are at the end of this file.
 
 export const FARMER_REGISTER = 'fa120001-0000-4000-8000-000000000001';
@@ -74,47 +74,50 @@ export function farmerDetails(record: Row): FarmerDetails {
     };
 }
 
-// The other identifier to fill: the found farmer's, when the field is still empty.
+// The other identifier to write: the found farmer's, unless the field already holds it.
 export function otherId(kind: IdKind, details: FarmerDetails, current: unknown): string | null {
-    if (text(current)) return null;
-    const value = kind === 'farmer_id' ? details.fayda_fan_id : details.farmer_id;
-    return value || null;
+    const otherKind: IdKind = kind === 'farmer_id' ? 'fayda_fan_id' : 'farmer_id';
+    const value = details[otherKind];
+    return value && normalizeId(otherKind, current) !== normalizeId(otherKind, value) ? value : null;
 }
 
-// The last fill of a Farmer ID and FAN pair: the field looked up from, its identifier, and what
-// the look-up put in the other field. One per pair, so a later look-up the other way replaces it.
-export type Filled = { source: string; from: string; value: string };
-
-// What a look-up filled is kept for the page (the submission), in the browser's session
-// storage, so a corrected identifier still empties it after the page is reloaded.
-type StorageLike = { getItem(key: string): string | null; setItem(key: string, value: string): void; removeItem(key: string): void };
-const FILL_PREFIX = 'oan-lookup-fill:';
-export function fillKey(page: string, pair: string): string {
-    return `${FILL_PREFIX}${page}:${pair}`;
-}
-export function readFill(storage: StorageLike | undefined, key: string): Filled | undefined {
-    try {
-        const raw = storage?.getItem(key);
-        const found = raw ? JSON.parse(raw) : undefined;
-        return found && typeof found.source === 'string' && typeof found.from === 'string' && typeof found.value === 'string'
-            ? found : undefined;
-    } catch {
-        return undefined;
-    }
-}
-export function writeFill(storage: StorageLike | undefined, key: string, filled: Filled | undefined): void {
-    try {
-        if (filled) storage?.setItem(key, JSON.stringify(filled));
-        else storage?.removeItem(key);
-    } catch {
-        // a browser that refuses storage keeps the fill for this page view only
-    }
+// Farmer ID and FAN are kept a pair from what the form holds, not from what the page remembers,
+// so it works on a reopened draft too. Each field keeps `last`: its complete identifier that
+// stood beside the other value. `typed`: the user is in the field; otherwise its value was
+// loaded with the form, or written by the other field's look-up.
+//
+// What a change of this field asks for. empty: the other value is of the farmer before.
+// lookUp: find the farmer. The other value was typed by the user and stays, unless the look-up
+// finds this farmer with a different one.
+export function onIdChange(
+    kind: IdKind, last: string | undefined, value: unknown, other: unknown, typed: boolean,
+): { empty: boolean; lookUp: boolean } {
+    if (!isCompleteId(kind, value)) return { empty: false, lookUp: false };
+    const changed = normalizeId(kind, value) !== last;
+    const beside = !!text(other);
+    const empty = typed && beside && !!last && changed;
+    return { empty, lookUp: empty || !beside || (typed && changed) };
 }
 
-// The filled identifier no longer belongs once the one it came from changes. Only while the
-// field still holds what the look-up put there: a value typed over it is the user's.
-export function isStaleFill(filled: Filled | undefined, source: string, kind: IdKind, value: unknown, other: unknown): boolean {
-    return filled?.source === source && normalizeId(kind, value) !== filled.from && text(other) === filled.value;
+// `last` after a change. A field emptied by the other one, or not loaded yet, has none.
+export function lastId(
+    kind: IdKind, last: string | undefined, value: unknown, other: unknown, typed: boolean,
+): string | undefined {
+    if (!typed && !text(value)) return undefined;
+    return isCompleteId(kind, value) && text(other) ? normalizeId(kind, value) : last;
+}
+
+// A field of the same section as dataPath ("<section>.<field>"): the screen shows it, and Next saves it,
+// from under that path once the section holds it, else from the field's own id.
+export function shownValue(values: Row, dataPath: string, name: string): unknown {
+    const section = dataPath.split('.').slice(0, -1).join('.');
+    return values[section]?.[name] ?? values[name];
+}
+
+// The change that sets such a field, in both places.
+export function fieldWrite(values: Row, dataPath: string, name: string, value: unknown): Row {
+    const section = dataPath.split('.').slice(0, -1).join('.');
+    return section ? { [name]: value, [section]: { ...values[section], [name]: value } } : { [name]: value };
 }
 
 // A Crop sown record of the intake's crop year and season (either may be unknown yet).
@@ -126,26 +129,26 @@ export function sameSeason(record: Row, cropYear: unknown, season: unknown): boo
 
 export type Labels = Record<string, string>;
 
-// "Land LAND-1 · Meher · Maize · 1.5 ha": what tells one plan of the farmer from another.
-export function planLabel(plan: Row, labels: Labels = {}): string {
+// "Land LAND-1 · Meher · Maize · 1.5 hectares": what tells one plan of the farmer from another.
+export function planLabel(plan: Row, labels: Labels = {}, landWord = 'Land', unit = 'hectares'): string {
     const named = (code: string) => (code ? labels[code] || code : '');
     const area = field(plan, 'planned_area') || field(plan, 'land_area');
     return [
-        field(plan, 'land_id') ? `Land ${field(plan, 'land_id')}` : '',
+        field(plan, 'land_id') ? `${landWord} ${field(plan, 'land_id')}` : '',
         named(field(plan, 'season')),
         named(field(plan, 'commodity')),
-        area ? `${area} ha` : '',
+        area ? `${area} ${unit}` : '',
     ]
         .filter(Boolean)
         .join(' · ');
 }
 
 // The active plans, with a key each, in the order the register gives them.
-export function planChoices(plans: Row[], labels: Labels = {}): { key: string; label: string; plan: Row }[] {
+export function planChoices(plans: Row[], labels: Labels = {}, landWord?: string, unit?: string): { key: string; label: string; plan: Row }[] {
     return plans
         .filter((plan) => !field(plan, 'record_status') || field(plan, 'record_status') === 'ACTIVE')
         .filter((plan) => field(plan, 'land_id'))
-        .map((plan, index) => ({ key: field(plan, 'internal_record_id') || `plan-${index}`, label: planLabel(plan, labels), plan }));
+        .map((plan, index) => ({ key: field(plan, 'internal_record_id') || `plan-${index}`, label: planLabel(plan, labels, landWord, unit), plan }));
 }
 
 // The row cells the chosen plan sets: each named column the plan has a value for. The actual
@@ -157,6 +160,19 @@ export function planCells(plan: Row, prefix: string, columns: string[]): Record<
         if (value !== undefined && value !== null && text(value) !== '') cells[`${prefix}${column}`] = value;
     }
     return cells;
+}
+
+// The cells each dialog row's last picked plan set, also read by the Crop column (useCropFilter.ts).
+export const pickedCells = new Map<string, Record<string, unknown>>();
+
+// The plan a row already holds (filled before this screen was loaded): of the plans of its Land ID,
+// the one most of the row's cells match.
+export function heldPlan(plans: Row[], row: Record<string, unknown>, prefix: string, columns: string[]): Row | undefined {
+    const matches = (plan: Row) =>
+        Object.entries(planCells(plan, prefix, columns)).filter(([key, value]) => text(row[key]) === text(value)).length;
+    return plans
+        .filter((plan) => text(plan.land_id) === text(row[`${prefix}land_id`]))
+        .sort((a, b) => matches(b) - matches(a))[0];
 }
 
 // The cells the previous pick set that the next one does not, emptied. A cell the user has
@@ -185,26 +201,33 @@ export const isYes = (value: unknown) => value === true || ['true', 'yes'].inclu
 
 export type Handler = (service: string, endpoint: string, method: string, params: Record<string, unknown>) => Promise<unknown>;
 
-const MAX_CANDIDATES = 5;
+// A farmer has a Crop sown record for each crop year and season; the plans are in the matching ones.
+const MAX_CANDIDATES = 50;
+
+// The staff portal's handler answers null when a request fails; that is not an empty answer.
+function answered(response: unknown): unknown {
+    if (response === null || response === undefined) throw new Error('look-up request failed');
+    return response;
+}
 
 // search_in_a_register: the records whose search text has the identifier.
 export async function searchRegister(request: Handler, registerId: string, searchText: string): Promise<Row[]> {
-    return rowsOf(await request('register', 'records', 'POST', {
+    return rowsOf(answered(await request('register', 'records', 'POST', {
         register_id: registerId,
         search_text: searchText,
         current_page: 1,
         page_size: MAX_CANDIDATES,
-    }));
+    })));
 }
 
 // get_section_records: the whole rows of sectionRegisterId linked to the record (the record itself
 // when both registers are the same).
 export async function sectionRecords(request: Handler, registerId: string, recordId: string, sectionRegisterId: string): Promise<Row[]> {
-    return rowsOf(await request('register', 'section-data', 'POST', {
+    return rowsOf(answered(await request('register', 'section-data', 'POST', {
         register_id: registerId,
         internal_record_id: recordId,
         section_register_id: sectionRegisterId,
-    }));
+    })));
 }
 
 // The farmer with exactly this Farmer ID or FAN, from Crop's Farmer register, else from the
@@ -256,7 +279,7 @@ export function listLabels(request: Handler, attributeId: string): Promise<Label
     let found = labelLists.get(attributeId);
     if (!found) {
         found = request('attributes', 'values', 'POST', { attribute_id: attributeId, page_size: 300 }).then((response) => {
-            const body = response as any;
+            const body = answered(response) as any;
             const list = [body, body?.attribute_values, body?.response_payload?.attribute_values].find(Array.isArray) ?? [];
             return Object.fromEntries((list as Row[]).map((v) => [String(v.value_code ?? ''), String(v.value_display ?? v.value_code ?? '')]));
         });
