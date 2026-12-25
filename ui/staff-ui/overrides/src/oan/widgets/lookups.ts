@@ -74,43 +74,37 @@ export function farmerDetails(record: Row): FarmerDetails {
     };
 }
 
-// The other identifier to fill: the found farmer's, when the field is still empty.
+// The other identifier to write: the found farmer's, unless the field already holds it.
 export function otherId(kind: IdKind, details: FarmerDetails, current: unknown): string | null {
-    if (text(current)) return null;
-    const value = kind === 'farmer_id' ? details.fayda_fan_id : details.farmer_id;
-    return value || null;
+    const otherKind: IdKind = kind === 'farmer_id' ? 'fayda_fan_id' : 'farmer_id';
+    const value = details[otherKind];
+    return value && normalizeId(otherKind, current) !== normalizeId(otherKind, value) ? value : null;
 }
 
-// The last fill of a Farmer ID and FAN pair: the field looked up from, its identifier, and what
-// the look-up put in the other field. One per pair, so a later look-up the other way replaces it.
-export type Filled = { source: string; from: string; value: string };
+// Farmer ID and FAN are kept a pair from what the form holds, not from what the page remembers,
+// so it works on a reopened draft too. Each field keeps `last`: its complete identifier that
+// stood beside the other value. `typed`: the user is in the field; otherwise its value was
+// loaded with the form, or written by the other field's look-up.
+//
+// What a change of this field asks for. empty: the other value is of the farmer before.
+// lookUp: find the farmer. The other value was typed by the user and stays, unless the look-up
+// finds this farmer with a different one.
+export function onIdChange(
+    kind: IdKind, last: string | undefined, value: unknown, other: unknown, typed: boolean,
+): { empty: boolean; lookUp: boolean } {
+    if (!isCompleteId(kind, value)) return { empty: false, lookUp: false };
+    const changed = normalizeId(kind, value) !== last;
+    const beside = !!text(other);
+    const empty = typed && beside && !!last && changed;
+    return { empty, lookUp: empty || !beside || (typed && changed) };
+}
 
-// What a look-up filled is kept for the page (the submission), in the browser's session
-// storage, so a corrected identifier still empties it after the page is reloaded.
-type StorageLike = { getItem(key: string): string | null; setItem(key: string, value: string): void; removeItem(key: string): void };
-const FILL_PREFIX = 'oan-lookup-fill:';
-// The page a fill belongs to: its path only, since the first Next adds ?sid= to a new intake's address.
-export const pageOf = (location: { pathname: string; search: string }) => location.pathname;
-export function fillKey(page: string, pair: string): string {
-    return `${FILL_PREFIX}${page}:${pair}`;
-}
-export function readFill(storage: StorageLike | undefined, key: string): Filled | undefined {
-    try {
-        const raw = storage?.getItem(key);
-        const found = raw ? JSON.parse(raw) : undefined;
-        return found && typeof found.source === 'string' && typeof found.from === 'string' && typeof found.value === 'string'
-            ? found : undefined;
-    } catch {
-        return undefined;
-    }
-}
-export function writeFill(storage: StorageLike | undefined, key: string, filled: Filled | undefined): void {
-    try {
-        if (filled) storage?.setItem(key, JSON.stringify(filled));
-        else storage?.removeItem(key);
-    } catch {
-        // a browser that refuses storage keeps the fill for this page view only
-    }
+// `last` after a change. A field emptied by the other one, or not loaded yet, has none.
+export function lastId(
+    kind: IdKind, last: string | undefined, value: unknown, other: unknown, typed: boolean,
+): string | undefined {
+    if (!typed && !text(value)) return undefined;
+    return isCompleteId(kind, value) && text(other) ? normalizeId(kind, value) : last;
 }
 
 // A field of the same section as dataPath ("<section>.<field>"): the screen shows it, and Next saves it,
@@ -124,13 +118,6 @@ export function shownValue(values: Row, dataPath: string, name: string): unknown
 export function fieldWrite(values: Row, dataPath: string, name: string, value: unknown): Row {
     const section = dataPath.split('.').slice(0, -1).join('.');
     return section ? { [name]: value, [section]: { ...values[section], [name]: value } } : { [name]: value };
-}
-
-// The filled identifier no longer belongs once the one it came from changes. Only while the
-// field still holds what the look-up put there: a value typed over it is the user's.
-export function isStaleFill(filled: Filled | undefined, source: string, kind: IdKind, value: unknown, other: unknown): boolean {
-    // undefined: the field has not loaded its value yet.
-    return value !== undefined && filled?.source === source && normalizeId(kind, value) !== filled.from && text(other) === filled.value;
 }
 
 // A Crop sown record of the intake's crop year and season (either may be unknown yet).

@@ -14,7 +14,7 @@
  * Every text field without a mark renders exactly as before.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
+import { useDispatch, useSelector, useStore } from 'react-redux';
 import { useTranslations } from 'next-intl';
 import { TextInputWidget, setValues, useWidgetContext, type WidgetRootState } from '@openg2p/registry-widgets';
 import {
@@ -23,16 +23,12 @@ import {
     cellsToClear,
     farmerDetails,
     fieldWrite,
-    fillKey,
     heldPlan,
-    pageOf,
     pickedCells,
-    readFill,
-    writeFill,
     isCompleteId,
-    isStaleFill,
     isYes,
-    normalizeId,
+    lastId,
+    onIdChange,
     otherId,
     planCells,
     planChoices,
@@ -42,7 +38,6 @@ import {
     farmerPlans,
     findFarmer,
     listLabels,
-    type Filled,
     type Handler,
     type IdKind,
     type Labels,
@@ -51,18 +46,8 @@ import {
 type Config = Record<string, any>;
 
 const DELAY_MS = 400;
-// Kept outside the fields, which are mounted again when a section or row dialog reopens:
-// what the last look-up of each Farmer ID and FAN pair filled, and the cells each row's last picked plan set.
-const lookupFills = new Map<string, Filled>();
-// The page the fills belong to, and the browser's session storage for them.
-const pageKey = () => (typeof window === 'undefined' ? '' : pageOf(window.location));
-const session = () => {
-    try {
-        return typeof window === 'undefined' ? undefined : window.sessionStorage;
-    } catch {
-        return undefined;
-    }
-};
+// The cells each row's last picked plan set are kept outside the fields (lookups.ts), which are
+// mounted again when a section or row dialog reopens.
 const say = (t: ReturnType<typeof useTranslations>, key: string, fallback: string) => (t.has(key) ? t(key) : fallback);
 
 function useHandler(): Handler | undefined {
@@ -72,6 +57,7 @@ function useHandler(): Handler | undefined {
 function FarmerLookupField({ config }: { config: Config }) {
     const t = useTranslations();
     const dispatch = useDispatch();
+    const store = useStore<WidgetRootState>();
     const request = useHandler();
     const mark = config[FARMER_LOOKUP] as { kind: IdKind; other: string };
     const widgetId = String(config['widget-id'] ?? '');
@@ -81,27 +67,18 @@ function FarmerLookupField({ config }: { config: Config }) {
     const other = shownValue(values, path, mark.other);
     const [state, setState] = useState<{ status: 'idle' | 'looking' | 'found' | 'missing'; details?: FarmerDetails }>({ status: 'idle' });
 
-    const pair = [widgetId, mark.other].sort().join('|');
-    const otherRef = useRef(other);
-    otherRef.current = other;
-    const valuesRef = useRef(values);
-    valuesRef.current = values;
+    const box = useRef<HTMLDivElement>(null);
+    const last = useRef<string | undefined>(undefined);
+    const typed = () => !!box.current?.contains(document.activeElement);
+    // The store as it is now: the other field's effect may just have written to it.
+    const now = () => store.getState().widget.values as Record<string, unknown>;
+    const writeOther = (next: string) => dispatch(setValues(fieldWrite(now(), path, mark.other, next) as never));
+
     useEffect(() => {
-        // A corrected identifier empties what was filled from the old one, then looks up again.
-        const stored = fillKey(pageKey(), pair);
-        if (!lookupFills.has(pair)) {
-            const kept = readFill(session(), stored);
-            if (kept) lookupFills.set(pair, kept);
-        }
-        if (isStaleFill(lookupFills.get(pair), widgetId, mark.kind, value, otherRef.current)) {
-            lookupFills.delete(pair);
-            writeFill(session(), stored, undefined);
-            otherRef.current = '';
-            dispatch(setValues(fieldWrite(valuesRef.current, path, mark.other, '') as never));
-        }
-        // Looked up only when this identifier is complete and the other one is still empty, i.e.
-        // when the user enters one of them; the identifier the look-up fills does not look up again.
-        if (!request || !isCompleteId(mark.kind, value) || String(otherRef.current ?? '').trim()) {
+        const step = onIdChange(mark.kind, last.current, value, shownValue(now(), path, mark.other), typed());
+        // Emptied before the look-up runs, so the old farmer's identifier cannot be saved with this one.
+        if (step.empty) writeOther('');
+        if (!request || !step.lookUp) {
             setState({ status: 'idle' });
             return;
         }
@@ -113,13 +90,8 @@ function FarmerLookupField({ config }: { config: Config }) {
                     if (!current) return;
                     if (!record) return setState({ status: 'missing' });
                     const details = farmerDetails(record);
-                    const fill = otherId(mark.kind, details, otherRef.current);
-                    if (fill) {
-                        const filled = { source: widgetId, from: normalizeId(mark.kind, value), value: fill };
-                        lookupFills.set(pair, filled);
-                        writeFill(session(), fillKey(pageKey(), pair), filled);
-                        dispatch(setValues(fieldWrite(valuesRef.current, path, mark.other, fill) as never));
-                    }
+                    const fill = otherId(mark.kind, details, shownValue(now(), path, mark.other));
+                    if (fill) writeOther(fill);
                     setState({ status: 'found', details });
                 })
                 .catch(() => current && setState({ status: 'idle' }));
@@ -131,9 +103,16 @@ function FarmerLookupField({ config }: { config: Config }) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [value, request]);
 
+    // After the effect above, which reads what stood beside before this change.
+    useEffect(() => {
+        const values = now();
+        last.current = lastId(mark.kind, last.current, shownValue(values, path, widgetId), shownValue(values, path, mark.other), typed());
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [value, other]);
+
     const details = state.details;
     return (
-        <div data-oan-farmer-lookup="">
+        <div data-oan-farmer-lookup="" ref={box}>
             <TextInputWidget config={config as never} />
             {state.status === 'looking' && (
                 <p className="mt-1 text-sm text-neutral-first/60">{say(t, 'oan_farmer_lookup_looking', 'Looking for the farmer…')}</p>
