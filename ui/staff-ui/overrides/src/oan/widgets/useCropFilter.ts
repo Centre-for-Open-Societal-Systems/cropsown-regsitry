@@ -12,7 +12,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { setDataSource, setValues, useWidgetContext, type WidgetRootState } from '@openg2p/registry-widgets';
-import { canFilter, cropCells, cropDetails, cropFits, cropList, cropOptions, type CropValue } from './cropFilter';
+import { canFilter, cropCells, cropDetails, cropFits, cropList, cropOptions, fromPick, keepPicked, type CropValue } from './cropFilter';
+import { pickedCells, rowPrefix } from './lookups';
 
 type Config = Record<string, any>;
 type Handler = (service: string, endpoint: string, method: string, params: Record<string, unknown>) => Promise<unknown>;
@@ -40,6 +41,9 @@ export function useCropFilter(config: Config): Config {
         cells ? (state.widget.values as Record<string, unknown>)[cells.category] : undefined);
     const crop = useSelector((state: WidgetRootState) =>
         cells ? (state.widget.values as Record<string, unknown>)[widgetId] : undefined);
+    const row = useRef<Record<string, unknown>>({});
+    row.current = useSelector((state: WidgetRootState) =>
+        cells ? (state.widget.values as Record<string, unknown>) : row.current);
 
     const [crops, setCrops] = useState<CropValue[] | null>(null);
     const source = config['widget-data-source'];
@@ -70,12 +74,18 @@ export function useCropFilter(config: Config): Config {
         }
         if (!crops || (!pending.current.category && !pending.current.crop)) return;
         const clearDetails = Object.fromEntries(Object.keys(cells.fill).map((cell) => [cell, null]));
-        if (pending.current.category && !cropFits(crops, crop, category)) {
+        // A picked plan's own crop and details stay (G2R-924).
+        const picked = pickedCells.get(rowPrefix(config) ?? '');
+        const planned = fromPick(picked, widgetId, cells.category, crop, category, pending.current.crop);
+        if (!planned && pending.current.category && !cropFits(crops, crop, category)) {
             pending.current = { category: false, crop: false };
             dispatch(setValues({ [widgetId]: null, ...clearDetails } as never));
             return;
         }
-        if (pending.current.crop) dispatch(setValues(cropDetails(crops, crop, cells.fill, cells.fillIfDefined) as never));
+        if (pending.current.crop) {
+            const details = cropDetails(crops, crop, cells.fill, cells.fillIfDefined);
+            dispatch(setValues((planned && picked ? keepPicked(details, picked, row.current) : details) as never));
+        }
         pending.current = { category: false, crop: false };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [category, crop, crops]);
