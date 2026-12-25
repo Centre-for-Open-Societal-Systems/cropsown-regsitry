@@ -41,13 +41,13 @@ const inputClass = (disabled: boolean) =>
 /** A value the user may not type: grey, and empty when there is none. A code without a name is shown as it is. */
 export function GreyField({ config }: { config: Config }) {
     const say = useSay();
-    const { value, dataSourceOptions } = useBaseWidget({ config: config as never });
+    const { value, dataSourceOptions, loading } = useBaseWidget({ config: config as never });
     const code = value === null || value === undefined ? '' : String(value);
     const option = dataSourceOptions.find((item: { value: unknown }) => String(item.value) === code);
     const shown = option
         ? say(String(option.label))
         : config.widget === 'select'
-          ? say(code)
+          ? loading ? '' : say(code)
           : String(formatValue(value, config['widget-data-format'], config.widget) ?? '');
     return (
         <Field config={config}>
