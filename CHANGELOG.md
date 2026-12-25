@@ -14,6 +14,10 @@ the git log and the pull requests.
 
 ### Changed
 
+- Land data is accepted as the Farmer Registry or an earlier record holds it: the server no longer refuses a row for a
+  missing Land ID of its own, a total area or location that differs from an earlier stage, or plain words for soil,
+  ownership and land use. Harvest accepts a land and crop that only Sowing holds. The limits on the planned, sown and
+  harvested areas stay, and so do the Land ID columns the forms mark as required.
 - Crop by category (G2R-921): in Add crop planning and Add cultivation the Crop list shows only the crops of the
   chosen Crop category in Master Data. Choosing a crop fills Scientific name (and Local name and, in Planning, Growth
   duration once Master Data has them) and clears those Master Data has none for; Cropping system is filled only when
