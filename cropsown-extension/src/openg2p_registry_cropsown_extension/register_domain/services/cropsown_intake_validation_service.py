@@ -1,14 +1,10 @@
-import logging
 import re
 from datetime import date, datetime
 from decimal import Decimal
-from sqlalchemy import text, select
+from sqlalchemy import text
 from openg2p_registry_core.errors import G2PRegistryErrorCodes, G2PRegistryException
-from openg2p_registry_core.models import RegisterPurposeEnum
 from .calendar_utils import ethiopian_date_text
 from .domain_validation_utils import is_record_deleted
-
-_logger = logging.getLogger("cropsown-intake-validation")
 
 
 def validation_error(message: str) -> None:
@@ -233,7 +229,8 @@ async def validate_land_total_unchanged(record: dict, session, own: str, earlier
         validation_error(
             f"Total land area ({area_text(area)} hectares) for Land ID '{land_id}' is not the Total land area "
             f"({area_text(found[0])} hectares) in {SECTION_NAMES[found[1]]}. A plot's Total land area stays the "
-            "same from stage to stage: correct it or the Land ID.")
+            "same from stage to stage: correct it or the Land ID."
+        )
 
 
 async def validate_land_recorded(record: dict, session, harvest: bool = False) -> None:
@@ -266,7 +263,8 @@ async def validate_land_recorded(record: dict, session, harvest: bool = False) -
             if row_total != "land_area" and record.get("sync_id") == "INGESTED":
                 validation_error(
                     f"{total_label} ({own_total:g} hectares) cannot be more than the {total_label} "
-                    f"({total:g} hectares) {earlier}.")
+                    f"({total:g} hectares) {earlier}."
+                )
             total = own_total
         for area_key, area_label in areas:
             value = as_float(record.get(area_key))
@@ -633,9 +631,6 @@ async def get_master_records_for_submission(session, submission_id: str | None) 
             fayda, crop_year, prod_season)
 
 
-_FARMER_ID_PATTERN = re.compile(r"^FR-[0-9]{10}$")
-
-
 async def validate_sowing_against_cultivation(session, section_payload: list[dict], submission_id: str | None):
     """
     Rule 2 & 5: In Sowing Intake Form:
@@ -753,12 +748,10 @@ async def validate_sowing_against_cultivation(session, section_payload: list[dic
             commodity = str(row.get("commodity") or "").strip()
             season = str(row.get("season") or row.get("cluster_season") or prod_season or "").strip()
 
-            land_matched = False
             full_matched_row = None
 
             for c_land, c_comm, c_season, c_act_date, c_start in cult_ind_rows:
                 if str(c_land or "").strip() == land_id:
-                    land_matched = True
                     if commodity_matches(commodity, c_comm) and season_matches(season, c_season):
                         full_matched_row = (c_act_date, c_start)
                         break
@@ -888,13 +881,11 @@ async def validate_harvest_against_sowing(session, section_payload: list[dict], 
             harvest_date = parse_date_flexible(row.get("harvest_date"))
             season = str(row.get("season") or prod_season or "").strip()
 
-            land_matched = False
             sowing_matched = False
             matched_sowing_date = None
 
             for s_land, s_comm, s_cname, s_season, s_cseason, s_date, s_cstatus, s_cland in sowings:
                 if str(s_land or "").strip() == land_id:
-                    land_matched = True
                     s_sn = s_season or s_cseason
                     if commodity_matches(commodity, s_comm) and season_matches(season, s_sn):
                         sowing_matched = True

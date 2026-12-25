@@ -86,8 +86,6 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
             # Retired: the Actual cultivation date may be earlier than the Planned date in
             # Planning (land is often prepared before the planned date). The date stays checked
             # against the row's own Start and End date above.
-            # if session:
-            #     await self._validate_date_after_planning(record, session)
         self._validate_cumulative_actual_crop_area(active_records)
         self._validate_no_duplicate_commodity_season(active_records)
         # One Land ID, one location: within these rows, then against the intake's other
@@ -96,10 +94,6 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
         validate_rows_one_location(active_records)
         from .domain_validation_utils import run_previous_section_validation
         await run_previous_section_validation(section_check("cultivations"), active_records, session)
-        # Retired (see above): Cultivation date >= matching Planning date on Next.
-        # from .domain_validation_utils import run_previous_section_validation
-        # from .cropsown_intake_validation_service import validate_cultivation_against_planning
-        # await run_previous_section_validation(validate_cultivation_against_planning, active_records, session)
 
     # Actual crop area within Total land area, as Planning checks its planned area
     # (g2p_register_domain_service_planning.py). These run on save and submit for every
