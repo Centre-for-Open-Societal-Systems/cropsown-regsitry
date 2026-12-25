@@ -95,6 +95,21 @@ def test_a_location_another_section_of_the_intake_gives_differently_is_refused()
     assert "in Planning of this intake" in refused(lambda: check(rows, [plan("CROP_TEFF", B)], own="sowings"))
 
 
+@pytest.mark.parametrize("name", ["Bensa 01", "Example kebele", " example "])
+def test_a_stored_kebele_name_alone_does_not_refuse_codes(name):
+    alone = {"kebele": name}
+    check({**FARMER, "g2p_register_cultivations": [location_row("LAND-001", alone, "cult-1")]}, [plan("CROP_TEFF", A)])
+    check({"g2p_intake_form_plannings": [location_row("LAND-001", alone)]}, [plan("CROP_TEFF", A)], own="sowings")
+
+
+@pytest.mark.parametrize("stored", [
+    {"kebele": "ET07010101"}, {"kebele": "40404888003"}, {"kebele": "03113151299_pula_new"},
+    {**A, "kebele": "Example kebele"}, {"region": "ET07"}])
+def test_any_other_stored_location_is_still_compared(stored):
+    rows = {**FARMER, "g2p_register_cultivations": [location_row("LAND-001", stored, "cult-1")]}
+    assert "is already recorded with" in refused(lambda: check(rows, [plan("CROP_TEFF", A)]))
+
+
 def test_the_sections_own_saved_rows_and_the_record_being_edited_are_skipped():
     # Saving Planning again replaces its saved rows; editing a record changes its stored location.
     check({"g2p_intake_form_plannings": [location_row("LAND-001", A)]}, [plan("CROP_TEFF", B)], own="plannings")
