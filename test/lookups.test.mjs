@@ -10,6 +10,7 @@ import {
   farmerDetails,
   isCompleteId,
   lastId,
+  lateOtherId,
   onIdChange,
   isYes,
   normalizeId,
@@ -349,6 +350,18 @@ test('a hand-typed identifier gives way when the look-up finds the farmer with a
   await form.type('fayda_fan_id', NOBODY.fayda_fan_id);
   await form.type('farmer_id', ID.farmer_id);
   assert.deepEqual(form.saved, pairOf(abebe));
+});
+
+test('a second identifier typed while the first look-up runs is not overwritten by the late answer', () => {
+  const details = farmerDetails(abebe);
+  assert.equal(lateOtherId('farmer_id', details, '', ''), ID.fayda_fan_id, 'nothing typed meanwhile');
+  assert.equal(lateOtherId('farmer_id', details, '', TO.fayda_fan_id), null, 'another FAN typed');
+  assert.equal(lateOtherId('farmer_id', details, '', '9000'), null, 'still typing it');
+  assert.equal(lateOtherId('fayda_fan_id', details, '', TO.farmer_id), null, 'the other way round');
+  assert.equal(lateOtherId('farmer_id', details, TO.fayda_fan_id, TO.fayda_fan_id), ID.fayda_fan_id, 'there before the look-up: replaced');
+  const widget = read('ui/staff-ui/overrides/src/oan/widgets/OanTextWidget.tsx');
+  assert.match(widget, /const before = shownValue\(now\(\), path, mark\.other\);\s*const timer/);
+  assert.match(widget, /lateOtherId\(mark\.kind, details, before, shownValue\(now\(\)/);
 });
 
 test('the widget decides from the values, with no memory in the browser', () => {
