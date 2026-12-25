@@ -43,9 +43,10 @@ export function parentCellId(config: Config): string | null {
 
 export function CascadingSelectWidget({ config: given }: { config: Config }) {
     // A Crop column marked "oan-crop-filter" lists the crops of the row's category (G2R-921).
-    const config = useCropFilter(given);
+    const cropConfig = useCropFilter(given);
     // A Variety column marked "oan-variety-of" lists the varieties of the row's crop.
-    const variety = useVarietyFilter(config);
+    const variety = useVarietyFilter(cropConfig);
+    const config = variety.config;
     const say = useSay();
     const row = useRow(config);
     const grey = !!row?.isGrey(config);
@@ -82,12 +83,12 @@ export function CascadingSelectWidget({ config: given }: { config: Config }) {
     const effective = useMemo(() => {
         if (!parentId) {
             const { dependsOn, ...source } = config['widget-data-source'] ?? {};
-            return dependsOn === PARENT_PLACEHOLDER ? { ...config, 'widget-data-source': source } : variety.config;
+            return dependsOn === PARENT_PLACEHOLDER ? { ...config, 'widget-data-source': source } : config;
         }
         if (!parentChosen) return { ...config, 'widget-data-source': { type: 'static', options: [] } };
         const source = config['widget-data-source'] ?? {};
         return { ...config, 'widget-data-source': { ...source, dependsOn: parentId } };
-    }, [config, parentId, parentChosen, variety.config]);
+    }, [config, parentId, parentChosen]);
 
     const select = <SelectWidget config={effective as never} />;
     if (row) {
