@@ -105,8 +105,11 @@ class G2PRegisterDomainServicePlanning(G2PRegisterDomainService):
 
         for land_id, land_records in by_land.items():
             total_planned = sum(as_float(r.get("planned_area")) or 0.0 for r in land_records)
-            land_area = max((as_float(r.get("land_area")) or 0.0 for r in land_records), default=None)
-            if land_area is not None and land_area > 0 and total_planned > land_area + 1e-6:
+            areas = [area for r in land_records if (area := as_float(r.get("land_area"))) and area > 0]
+            if any(r.get("sync_id") == "INGESTED" for r in land_records):
+                areas = areas[:1]
+            land_area = max(areas, default=0.0)
+            if land_area > 0 and total_planned > land_area + 1e-6:
                 validation_error(
                     f"Total planned crop area ({total_planned:g} hectares) across all records for Land ID '{land_id}' "
                     f"exceeds Total land area ({land_area:g} hectares)."

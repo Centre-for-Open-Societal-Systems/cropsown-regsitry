@@ -122,7 +122,10 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
 
         for land_id, land_records in by_land.items():
             total = sum(as_float(r.get("actual_crop_area")) or 0.0 for r in land_records)
-            land_area = max((as_float(r.get("land_area")) or 0.0 for r in land_records), default=0.0)
+            areas = [area for r in land_records if (area := as_float(r.get("land_area"))) and area > 0]
+            if any(r.get("sync_id") == "INGESTED" for r in land_records):
+                areas = areas[:1]
+            land_area = max(areas, default=0.0)
             if land_area > 0 and total > land_area + 1e-6:
                 validation_error(
                     f"Total actual crop area ({total:g} hectares) across all records for Land ID '{land_id}' "
