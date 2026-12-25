@@ -35,6 +35,10 @@ FORMS = {
 }
 IDENTITY = {'farmer_id', 'fayda_id', 'crop_year', 'production_season'}
 GEO = {'region', 'zone', 'woreda', 'kebele', 'latitude', 'longitude'}
+STAFF = ('da_name', 'da_mobile_number', 'supervisor_name', 'supervisor_mobile_number')
+STAFF_PREFIXES = {'cs_planning_details': ('',), 'cs_cultivation_details': ('',), 'cs_cluster_details': ('',),
+                  'cs_cultivation_cluster_details': ('',), 'cs_sowing_details': ('', 'cluster_'),
+                  'cs_harvest_details': ('', 'cluster_')}
 CHILD_SECTIONS = {'cs_cluster_details', 'cs_cultivation_cluster_details', 'cs_infestation_details'}
 BASE = {'farmer_id': 'FR-0000000001', 'fayda_id': '0000 1234 5678 9012', 'crop_year': '2026',
         'production_season': 'SEASON_MEHER'}
@@ -76,6 +80,11 @@ def section_columns():
             # The server works these out from the dates, so the form has no boxes for them.
             for part in ('start_month', 'start_day', 'end_month', 'end_day'):
                 found[row['section_mnemonic']].setdefault(part, {'widget': 'number'})
+        if row['section_mnemonic'] in STAFF_PREFIXES:
+            # The form has no boxes for the staff names any more, but a file may still bring them.
+            for prefix in STAFF_PREFIXES[row['section_mnemonic']]:
+                for part in STAFF:
+                    found[row['section_mnemonic']].setdefault(prefix + part, {'widget': 'text'})
     return found
 
 
