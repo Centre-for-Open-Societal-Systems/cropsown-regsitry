@@ -4,6 +4,7 @@ import importlib
 import json
 import os
 import re
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -67,6 +68,7 @@ def header(form):
     return (REPO / 'import-templates' / f'crop_{form}_intake_import_template.csv').read_text(encoding='utf-8').strip().split(',')
 
 
+@cache
 def section_columns():
     """Section mnemonic -> {column key: column definition} of the dialog tables in the register metadata."""
     found = {}
