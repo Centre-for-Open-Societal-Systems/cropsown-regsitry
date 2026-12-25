@@ -219,13 +219,13 @@ async def _with_crop_record(record: dict, session, own: str) -> dict:
 
 async def validate_land_total_unchanged(record: dict, session, own: str, earlier: tuple[str, ...]) -> None:
     """The Total land area of an ODK or file row is that of the same Land ID in an earlier stage (`earlier`,
-    nearest first). A form row, which says whether the plot is registered, is not compared."""
-    from .domain_validation_utils import as_float, is_blank
+    nearest first): their template marks them in sync_id. A form row is not compared."""
+    from .domain_validation_utils import as_float
     from .plain_text import area_text
 
     _, land_id = row_lands(record)
     area = as_float(record.get("land_area")) or 0
-    if session is None or not land_id or area <= 0 or not is_blank(record.get("is_plot_not_registered")):
+    if session is None or not land_id or area <= 0 or record.get("sync_id") != "INGESTED":
         return
     record = await _with_crop_record(record, session, own)
     found, _ = await _find_land_total(record, session, earlier, "land_area", land_id)
@@ -247,7 +247,7 @@ async def validate_land_recorded(record: dict, session, harvest: bool = False) -
     harvested may not be more than it, or than the row's own total when larger. Matched by Land ID, not crop."""
     if session is None:
         return
-    from .domain_validation_utils import as_float, is_blank
+    from .domain_validation_utils import as_float
 
     for spec in LAND_RECORDED:
         if harvest:
@@ -263,7 +263,7 @@ async def validate_land_recorded(record: dict, session, harvest: bool = False) -
         earlier = f"in {SECTION_NAMES[section]} for {land_label} '{land_id}'"
         own_total = as_float(record.get(row_total))
         if own_total is not None and own_total > total + 1e-6:
-            if row_total != "land_area" and is_blank(record.get("is_plot_not_registered")):
+            if row_total != "land_area" and record.get("sync_id") == "INGESTED":
                 validation_error(
                     f"{total_label} ({own_total:g} hectares) cannot be more than the {total_label} "
                     f"({total:g} hectares) {earlier}.")
@@ -316,7 +316,7 @@ async def validate_sown_crop_cultivated(record: dict, session) -> None:
     """The crop sown on a land is one Cultivation, or else Planning, recorded for it in this season (this intake's
     rows and the farmer's registered ones; Clustered: also the clusters' two crops). Not compared: a land with
     no Cultivation row, and a form row with No to "Is planning record created?" (a crop nobody planned)."""
-    from .domain_validation_utils import as_bool, is_blank
+    from .domain_validation_utils import as_bool
 
     if session is None:
         return
@@ -337,7 +337,7 @@ async def validate_sown_crop_cultivated(record: dict, session) -> None:
                  for section, columns in sections.items()}
         planned = found.pop("plannings", []) + found.pop("clusters", [])
         crops = sum(found.values(), [])
-        unplanned = as_bool(record.get(answer)) is False and not is_blank(record.get("is_plot_not_registered"))
+        unplanned = as_bool(record.get(answer)) is False and record.get("sync_id") != "INGESTED"
         if crops and not unplanned and not any(commodity_matches(crop, c) for c in crops + planned):
             recorded = ", ".join(sorted({_crop_name(c) for c in crops}))
             validation_error(
@@ -800,7 +800,7 @@ async def validate_harvest_against_sowing(session, section_payload: list[dict], 
     - For Cluster: Cross-check against Sowing using FPC Name (cluster_name) and Land ID.
     - Date validation: Harvest Date must be equal to or after Sowing Date.
     """
-    from .domain_validation_utils import as_bool, is_blank
+    from .domain_validation_utils import as_bool
     master_ids, fayda, crop_year, prod_season = await get_master_records_for_submission(session, submission_id)
 
     # Harvest may be submitted WITHOUT a prior record (parent / sowing). When a matching
@@ -903,7 +903,7 @@ async def validate_harvest_against_sowing(session, section_payload: list[dict], 
 
             # The crop is one an earlier section recorded for the Land ID, if any did; not compared: a form row with No.
             if commodity and not sowing_matched and (as_bool(row.get("is_land_recorded")) is not False
-                                                     or is_blank(row.get("is_plot_not_registered"))):
+                                                     or row.get("sync_id") == "INGESTED"):
                 land_crops = [
                     ("Sowing", [s[1] for s in sowings if str(s[0] or "").strip() == land_id
                                 and season_matches(season, s[3] or s[4])]),

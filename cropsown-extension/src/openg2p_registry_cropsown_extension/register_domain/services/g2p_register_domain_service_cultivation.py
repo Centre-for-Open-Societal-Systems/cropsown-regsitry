@@ -111,7 +111,7 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
         # Same row: an Actual crop area needs the Total land area it is part of (ODK checks it on
         # the phone); not on a form row, whose land may have no area in the Farmer Registry.
         from .domain_validation_utils import is_blank
-        if crop_area is not None and is_blank(record.get("land_area")) and is_blank(record.get("is_plot_not_registered")):
+        if crop_area is not None and is_blank(record.get("land_area")) and record.get("sync_id") == "INGESTED":
             validation_error("Enter Total land area first: Actual crop area needs Total land area.")
         land_area = as_float(record.get("land_area"))
         if crop_area is not None and land_area is not None and land_area > 0 and crop_area > land_area + 1e-6:
@@ -141,8 +141,8 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
         (this intake's own Planning rows, the farmer's matching crop records, or the crop
         record being edited) and fills the land and crop details the row leaves empty from
         it (the one of the same crop when there are several), whatever the answer to "Is
-        planning record created?", so they are not entered twice. A row that says whether the
-        plot is registered (the form's, saved with the plan the user chose) is not added to.
+        planning record created?", so they are not entered twice. A form row that says
+        whether the plot is registered was saved with the land the user chose and is not added to.
         Yes refuses a row with no such Planning row; when neither the intake nor the record
         can be told, nothing is refused."""
         from .domain_validation_utils import is_blank
@@ -166,7 +166,7 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
                      f"AND TRIM(land_id) = :land {order} LIMIT 1"),
                 {**params, "sid": str(submission_id)})).mappings().first()
             if found:
-                if is_blank(record.get("is_plot_not_registered")):
+                if record.get("sync_id") == "INGESTED" or is_blank(record.get("is_plot_not_registered")):
                     fill_from_planning(record, found)
                 return
             record_ids, _, _, _ = await get_master_records_for_submission(session, str(submission_id))
@@ -180,7 +180,7 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
                      f"AND record_status = 'ACTIVE' AND TRIM(land_id) = :land {order} LIMIT 1"),
                 {**params, "ids": record_ids})).mappings().first()
             if found:
-                if is_blank(record.get("is_plot_not_registered")):
+                if record.get("sync_id") == "INGESTED" or is_blank(record.get("is_plot_not_registered")):
                     fill_from_planning(record, found)
                 return
         if planning_required:

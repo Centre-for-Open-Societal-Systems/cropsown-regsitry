@@ -59,7 +59,7 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
                                    "Area sown, cluster ({value} hectares) cannot be more than Total cultivated area ({limit} hectares).")
             # Same row: Area sown, cluster needs Total cultivated area (not on a form row).
             from .domain_validation_utils import is_blank
-            if clustered and not is_blank(record.get("cluster_area_sown")) and is_blank(record.get("cluster_area_hectare")) and is_blank(record.get("is_plot_not_registered")):
+            if clustered and not is_blank(record.get("cluster_area_sown")) and is_blank(record.get("cluster_area_hectare")) and record.get("sync_id") == "INGESTED":
                 validation_error("Enter Total cultivated area first: Area sown, cluster needs Total cultivated area.")
             from .domain_compute_utils import is_date_in_season
             if session:

@@ -87,7 +87,7 @@ class G2PRegisterDomainServicePlanning(G2PRegisterDomainService):
         # Same row: a Planned crop area needs the Total land area it is part of (ODK checks it on
         # the phone); not on a form row, whose land may have no area in the Farmer Registry.
         from .domain_validation_utils import is_blank
-        if planned_area is not None and is_blank(record.get("land_area")) and is_blank(record.get("is_plot_not_registered")):
+        if planned_area is not None and is_blank(record.get("land_area")) and record.get("sync_id") == "INGESTED":
             validation_error("Enter Total land area first: Planned crop area needs Total land area.")
 
         land_area = as_float(record.get("land_area"))
