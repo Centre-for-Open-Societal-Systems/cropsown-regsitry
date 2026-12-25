@@ -12,7 +12,7 @@ pytest.importorskip("openg2p_registry_core")
 
 from openg2p_registry_cropsown_extension import required_fields  # noqa: E402
 from openg2p_registry_cropsown_extension.register_domain.services.field_rules import clean_records  # noqa: E402
-from seed_rows import rows as seeded, widgets  # noqa: E402
+from seed_rows import rows as seeded, translations, widgets  # noqa: E402
 from test_cross_stage_land_and_crop import Session, odk, refused, save  # noqa: E402
 from test_enumeration_tab import TAB, bound, table  # noqa: E402
 from test_land_checks_follow_farmer_registry import STAGES  # noqa: E402
@@ -112,6 +112,15 @@ def test_a_row_of_a_single_and_a_clustered_land_is_accepted(stage):
 @pytest.mark.parametrize("stage", CLUSTER_TYPED)
 def test_a_clustered_land_no_earlier_stage_holds_is_refused_with_yes(stage):
     assert "record found" in refused(STAGES[stage][0], [clustered(stage, True, cluster_land_id="CLUSTER-9")], earlier())
+
+
+@pytest.mark.parametrize("stage, asked", [("cultivation", "approved plan"), ("sowing", "earlier record"),
+                                          ("harvest", "earlier record")])
+def test_a_yes_without_an_earlier_record_names_the_question_the_form_asks(stage, asked):
+    [question] = [c for c in widgets(SECTIONS[f"cs_{stage}_details"]) if c.get("column-key") == QUESTION[stage]]
+    assert translations()[question["widget-label"]] == f"Is there an {asked}?"
+    message = refused(STAGES[stage][0], [filled(stage, "TEFF")], Session())
+    assert message.endswith(f"or choose No for the question about an {asked}.")
 
 
 @pytest.mark.parametrize("stage", ["planning", "cultivation"])
