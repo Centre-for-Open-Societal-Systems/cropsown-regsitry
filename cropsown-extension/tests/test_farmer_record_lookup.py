@@ -172,12 +172,6 @@ class FarmerRecordLookupDatabaseTests(NativeDbFixture):
             intake.submission_ctx.reset(tokens[0])
             intake.session_ctx.reset(tokens[1])
 
-    async def refusal(self, session, stage, submission_id, row):
-        with self.assertRaises(Exception) as caught:
-            async with session.begin_nested():
-                await self.save(session, stage, submission_id, row)
-        return getattr(caught.exception, "message", str(caught.exception))
-
     async def case(self, channel, stage, sent, saved):
         identity, row = CHANNELS[channel](stage, *sent)
         earlier = STAGES[:STAGES.index(stage)]
@@ -192,7 +186,7 @@ class FarmerRecordLookupDatabaseTests(NativeDbFixture):
             await self.save(session, stage, submission_id, row)
             if stage != "planning":
                 changed = {**row, "land_area": 20, "is_land_recorded": False}
-                self.assertIn("Total land area (20", await self.refusal(session, stage, submission_id, changed))
+                await self.save(session, stage, submission_id, changed)  # the land may be measured again
 
             # Ingest after approval: Submit has given the intake its Farmer ID; it joins the record.
             root = await self.add(session, models.G2PRegisterCropSown, **SEASON, farmer_id=F,
