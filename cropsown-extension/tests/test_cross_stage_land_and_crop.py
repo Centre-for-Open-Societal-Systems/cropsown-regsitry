@@ -1,4 +1,5 @@
-"""A later crop stage may not change the Total land area of a Land ID an earlier stage holds.
+"""A later crop stage names a land and crop an earlier stage holds, or answers No.
+The Total land area is not compared: the land may have changed in the Farmer Registry since.
 
 The rows are what an ODK submission becomes (odk_to_crop_intake.j2) or what the web form sends, and
 they are saved the way the platform saves a section: without a session, with the intake save's own
@@ -130,12 +131,6 @@ CULTIVATION, SOWING, HARVEST = (G2PRegisterDomainServiceCultivation, G2PRegister
                                 G2PRegisterDomainServiceHarvest)
 
 
-def changed_area(area, stage_name, was=30):
-    return (f"Total land area ({area} hectares) for Land ID '9657' is not the Total land area ({was} hectares) "
-            f"in {stage_name}. A plot's Total land area stays the same from stage to stage: correct it or the "
-            "Land ID.")
-
-
 @pytest.mark.parametrize("service, rows, earlier", [
     (CULTIVATION, odk_cultivation, PLANNED), (SOWING, odk_sowing, CULTIVATED), (HARVEST, odk_harvest, SOWN)])
 def test_odk_rows_that_agree_with_the_earlier_stage_are_saved(service, rows, earlier):
@@ -143,28 +138,18 @@ def test_odk_rows_that_agree_with_the_earlier_stage_are_saved(service, rows, ear
 
 
 @pytest.mark.parametrize("answer", ["yes", "no"])
-def test_odk_cultivation_with_a_changed_total_land_area_is_refused(answer):
+def test_a_changed_total_land_area_is_accepted_from_odk(answer):
     rows = odk_cultivation(area=20)
     rows[0]["is_planning_record_created"] = answer == "yes"
-    assert refused(CULTIVATION, rows, Session(**PLANNED)) == changed_area(20, "Planning")
-
-
-def test_odk_sowing_with_a_changed_total_land_area_is_refused():
-    assert refused(SOWING, odk_sowing(area=20, recorded="no"), Session(**CULTIVATED)) == changed_area(20, "Cultivation")
-    assert refused(SOWING, odk_sowing(area=20, recorded="no"), Session(**PLANNED)) == changed_area(20, "Planning")
-
-
-def test_odk_harvest_with_a_changed_total_land_area_is_refused():
-    assert refused(HARVEST, odk_harvest(area=20, recorded="no"), Session(**SOWN)) == changed_area(20, "Cultivation")
-    sown_on_20 = {"sowings": [stage(20, sowing_date="2026-10-01")]}
-    assert refused(HARVEST, odk_harvest(area=25, recorded="no"), Session(**sown_on_20)) == changed_area(
-        25, "Sowing", was=20)
+    save(CULTIVATION, rows, Session(**PLANNED))
+    save(SOWING, odk_sowing(area=20, recorded=answer), Session(**CULTIVATED))
+    save(HARVEST, odk_harvest(area=20, recorded=answer), Session(**SOWN))
 
 
 @pytest.mark.parametrize("service, rows, earlier, what", [
     (CULTIVATION, odk_cultivation, PLANNED, "No planning record found"),
     (SOWING, odk_sowing, CULTIVATED, "No planning or cultivation record found"),
-    (HARVEST, odk_harvest, SOWN, "No planning or cultivation record found")])
+    (HARVEST, odk_harvest, SOWN, "No sowing, planning or cultivation record found")])
 def test_odk_rows_with_a_changed_land_id_are_refused(service, rows, earlier, what):
     assert f"{what} for Land ID" in refused(service, rows(land="1111"), Session(**earlier))
 
@@ -183,15 +168,15 @@ def test_a_changed_crop_keeps_the_rule_of_its_stage():
                                                                     Session(**SOWN))
 
 
-@pytest.mark.parametrize("service, row, earlier, stage_name", [
-    (CULTIVATION, {"is_planning_record_created": True, "actual_crop_area": 10}, PLANNED, "Planning"),
+@pytest.mark.parametrize("service, row, earlier", [
+    (CULTIVATION, {"is_planning_record_created": True, "actual_crop_area": 10}, PLANNED),
     (SOWING, {"cluster_status": ["INDEPENDENT"], "is_land_recorded": False, "area_sown": 10,
-              "sowing_date": "2026-10-10"}, CULTIVATED, "Cultivation"),
+              "sowing_date": "2026-10-10"}, CULTIVATED),
     (HARVEST, {"cluster_status": ["INDEPENDENT"], "is_land_recorded": False, "area_harvested": 8,
-               "harvest_date": "2026-10-18"}, SOWN, "Cultivation")])
-def test_web_rows_with_a_changed_total_land_area_are_refused(service, row, earlier, stage_name):
-    save(service, [stage(30, **row)], Session(**earlier))
-    assert refused(service, [stage(20, **row)], Session(**earlier)) == changed_area(20, stage_name)
+               "harvest_date": "2026-10-18"}, SOWN)])
+def test_web_rows_with_a_changed_total_land_area_are_accepted(service, row, earlier):
+    for area in (30, 20, 40, None):
+        save(service, [stage(area, **row)], Session(**earlier))
 
 
 def test_a_land_no_earlier_stage_holds_takes_its_own_total_land_area():
@@ -205,9 +190,11 @@ WEB_SOWING = {"cluster_status": ["INDEPENDENT"], "is_land_recorded": False, "are
               "sowing_date": "2026-10-10"}
 
 
-def test_a_web_sowing_of_a_crop_cultivation_did_not_record_is_refused():
-    save(SOWING, [stage(30, **WEB_SOWING)], Session(**CULTIVATED))
-    assert refused(SOWING, [stage(30, "teff", **WEB_SOWING)], Session(**CULTIVATED)) == not_cultivated()
+def test_a_web_sowing_of_a_crop_nobody_recorded_is_refused_for_yes_and_accepted_for_no():
+    save(SOWING, [stage(30, "teff", **WEB_SOWING)], Session(**CULTIVATED))
+    yes = {**WEB_SOWING, "is_land_recorded": True}
+    save(SOWING, [stage(30, **yes)], Session(**CULTIVATED))
+    assert refused(SOWING, [stage(30, "teff", **yes)], Session(**CULTIVATED)) == not_cultivated()
 
 
 def test_a_sowing_of_any_crop_recorded_for_the_land_is_saved():

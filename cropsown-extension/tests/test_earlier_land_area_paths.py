@@ -1,5 +1,5 @@
-"""The Total land area rule on the file import and change request paths, and which earlier row it
-reads when a stage holds the same Land ID more than once."""
+"""The land and crop checks on the file import and change request paths, and which earlier row is
+read when a stage holds the same Land ID more than once."""
 import asyncio
 import sqlite3
 from contextlib import asynccontextmanager
@@ -19,7 +19,7 @@ from openg2p_registry_cropsown_extension.register_domain.services import (  # no
     cropsown_intake_validation_service as checks,
 )
 from test_cross_stage_land_and_crop import (  # noqa: E402
-    CULTIVATED, CULTIVATION, HARVEST, PLANNED, SOWING, SOWN, Session, changed_area, not_cultivated, refused, save,
+    CULTIVATED, CULTIVATION, HARVEST, PLANNED, SOWING, SOWN, Session, not_cultivated, refused, save,
     stage,
 )
 from test_file_import import BASE, render  # noqa: E402
@@ -62,21 +62,21 @@ def test_rows_approved_together_or_not_yet_approved_give_the_largest_area(order)
 FILE_ROW = {**BASE, "land_id": "9657", "commodity": "faba_bean"}
 WINDOW = {"season": "SEASON_MEHER", "start_month": "6", "start_day": "1", "end_month": "11", "end_day": "30"}
 FILE_FORMS = [
-    ("cultivation", CULTIVATION, "cs_cultivation_details", {**WINDOW, "is_planning_record_created": "no"}, PLANNED, "Planning"),
+    ("cultivation", CULTIVATION, "cs_cultivation_details", {**WINDOW, "is_planning_record_created": "no"}, PLANNED),
     ("sowing", SOWING, "cs_sowing_details",
-     {"season": "SEASON_MEHER", "is_land_recorded": "no", "area_sown": "10", "sowing_date": "2026-10-10"}, CULTIVATED, "Cultivation"),
+     {"season": "SEASON_MEHER", "is_land_recorded": "no", "area_sown": "10", "sowing_date": "2026-10-10"}, CULTIVATED),
     ("harvesting", HARVEST, "cs_harvest_details",
-     {"is_land_recorded": "no", "area_harvested": "8", "qty_harvested": "8", "harvest_date": "2026-10-18"}, SOWN, "Cultivation"),
+     {"is_land_recorded": "no", "area_harvested": "8", "qty_harvested": "8", "harvest_date": "2026-10-18"}, SOWN),
 ]
 
 
-@pytest.mark.parametrize("form, service, section, extra, earlier, stage_name", FILE_FORMS)
-def test_a_file_row_with_a_changed_total_land_area_is_refused(form, service, section, extra, earlier, stage_name):
+@pytest.mark.parametrize("form, service, section, extra, earlier", FILE_FORMS)
+def test_a_file_row_with_a_changed_total_land_area_is_accepted(form, service, section, extra, earlier):
     def rows(area):
         return render(form, {**FILE_ROW, **extra, "land_area": area})[section]
 
     save(service, rows("30"), Session(**earlier))
-    assert refused(service, rows("20"), Session(**earlier)) == changed_area(20, stage_name)
+    save(service, rows("20"), Session(**earlier))
 
 
 def change(service, row, session):
@@ -93,18 +93,17 @@ def change(service, row, session):
 
 
 CHANGES = [
-    (CULTIVATION, "cultivations", {"is_planning_record_created": False, "actual_crop_area": 10}, PLANNED,
-     "Planning"),
+    (CULTIVATION, "cultivations", {"is_planning_record_created": False, "actual_crop_area": 10}, PLANNED),
     (SOWING, "sowings", {"cluster_status": ["INDEPENDENT"], "is_land_recorded": False, "area_sown": 10,
-                         "sowing_date": "2026-10-10"}, CULTIVATED, "Cultivation"),
+                         "sowing_date": "2026-10-10"}, CULTIVATED),
     (HARVEST, "harvests", {"cluster_status": ["INDEPENDENT"], "is_land_recorded": False, "area_harvested": 8,
-                           "harvest_date": "2026-10-18"}, SOWN, "Cultivation"),
+                           "harvest_date": "2026-10-18"}, SOWN),
 ]
 
 
 @pytest.mark.parametrize("linked", [True, False])
-@pytest.mark.parametrize("service, own, extra, earlier, stage_name", CHANGES)
-def test_a_change_request_with_a_changed_total_land_area_is_refused(service, own, extra, earlier, stage_name, linked):
+@pytest.mark.parametrize("service, own, extra, earlier", CHANGES)
+def test_a_change_request_with_a_changed_total_land_area_is_accepted(service, own, extra, earlier, linked):
     edited = {"internal_record_id": "row-1", "link_internal_record_id": "rec-1"}
     session = Session(**{**earlier, own: [*earlier.get(own, []), edited]})
     session.tables["g2p_register_crop_sowns"] = [{"production_season": "SEASON_MEHER"}]
@@ -112,29 +111,30 @@ def test_a_change_request_with_a_changed_total_land_area_is_refused(service, own
     if linked:
         row["link_internal_record_id"] = "rec-1"
     change(service, row, session)
-    with pytest.raises(Exception) as error:
-        change(service, {**row, "land_area": 20}, session)
-    assert error.value.message == changed_area(20, stage_name)
+    change(service, {**row, "land_area": 20}, session)
 
 
-def test_a_file_sowing_of_a_crop_cultivation_did_not_record_is_refused():
-    def rows(crop):
-        extra = {**FILE_FORMS[1][3], "land_area": "30", "commodity": crop}
+def test_a_file_sowing_of_a_crop_nobody_recorded_is_refused_for_yes_and_accepted_for_no():
+    def rows(crop, recorded="yes"):
+        extra = {**FILE_FORMS[1][3], "land_area": "30", "commodity": crop, "is_land_recorded": recorded}
         return render("sowing", {**FILE_ROW, **extra})["cs_sowing_details"]
 
     save(SOWING, rows("faba_bean"), Session(**CULTIVATED))
     assert refused(SOWING, rows("teff"), Session(**CULTIVATED)) == not_cultivated()
+    save(SOWING, rows("teff", "no"), Session(**CULTIVATED))
 
 
 @pytest.mark.parametrize("linked", [True, False])
 def test_a_change_request_to_a_crop_cultivation_did_not_record_is_refused(linked):
-    _, own, extra, earlier, _ = CHANGES[1]
+    _, own, extra, earlier = CHANGES[1]
     edited = {"internal_record_id": "row-1", "link_internal_record_id": "rec-1"}
     session = Session(**{**earlier, own: [edited]})
     session.tables["g2p_register_crop_sowns"] = [{"production_season": "SEASON_MEHER"}]
     row = {"edit_action": "UPDATE", "internal_record_id": "row-1", **stage(30, **extra)}
     if linked:
         row["link_internal_record_id"] = "rec-1"
+    change(SOWING, {**row, "commodity": "teff"}, session)  # No: a crop nobody planned
+    row["is_land_recorded"] = True
     change(SOWING, row, session)
     with pytest.raises(Exception) as error:
         change(SOWING, {**row, "commodity": "teff"}, session)
