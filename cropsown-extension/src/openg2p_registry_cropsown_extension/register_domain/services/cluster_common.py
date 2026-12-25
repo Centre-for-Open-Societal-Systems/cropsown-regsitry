@@ -81,7 +81,7 @@ class ClusterRecordMixin:
             ).strip()
             season = str(record.get("season") or record.get("production_season") or "").strip()
             land_id = str(record.get("land_id") or "").strip()
-            if not land_id:
+            if not cluster_name and not land_id:
                 continue
             key = (cluster_name, season, land_id)
             if key in seen:

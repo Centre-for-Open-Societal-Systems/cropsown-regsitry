@@ -37,6 +37,14 @@ class G2PRegisterDomainServiceHarvest(G2PRegisterDomainService):
             validate_alphabetical_name(record.get("supervisor_name"), "Supervisor name")
             validate_mobile_number(record.get("da_mobile_number"), "Development agent mobile number")
             validate_mobile_number(record.get("supervisor_mobile_number"), "Supervisor mobile number")
+            # Clustered needs Land ID (cluster), Independent needs Land ID; both ticked
+            # needs both. No Cluster status (ODK, file import): Land ID, as before.
+            from .cropsown_intake_validation_service import cluster_sides
+            clustered, independent = cluster_sides(record)
+            if clustered and not str(record.get("cluster_land_id") or "").strip():
+                validation_error("Land ID (cluster) is required in Harvest details.")
+            if (independent or not clustered) and not str(record.get("land_id") or "").strip():
+                validation_error("Land ID is required in Harvest details.")
             from .domain_validation_utils import resolve_production_season
             prod_season = await resolve_production_season(record, session)
             if prod_season and not record.get("production_season"):
@@ -82,11 +90,21 @@ class G2PRegisterDomainServiceHarvest(G2PRegisterDomainService):
             # harvested is not more than that land's total area (Sowing first).
             from .cropsown_intake_validation_service import validate_land_recorded
             await run_record_cross_validation(partial(validate_land_recorded, harvest=True), record, session)
+            # A Total land area given on the row is the one the earlier stage holds for this Land ID.
+            from .cropsown_intake_validation_service import validate_land_total_unchanged
+            await run_record_cross_validation(
+                partial(validate_land_total_unchanged, own="harvests", earlier=("sowings", "cultivations", "plannings")), record, session)
             # The map can hand back numbers; the columns hold text.
             for key in ("latitude", "longitude", "cluster_latitude", "cluster_longitude"):
                 if isinstance(record.get(key), (int, float)) and not isinstance(record.get(key), bool):
                     record[key] = str(record[key])
         self._validate_no_duplicate_commodity_season(active_records)
+        # One Land ID, one location: within these rows, then against the intake's other
+        # sections and the farmer's registered crop records.
+        from .land_location import section_check, validate_rows_one_location
+        validate_rows_one_location(active_records)
+        from .domain_validation_utils import run_previous_section_validation
+        await run_previous_section_validation(section_check("harvests"), active_records, session)
         # Cross-section (on Next): Harvest date >= matching Sowing date.
         from .domain_validation_utils import run_previous_section_validation
         from .cropsown_intake_validation_service import validate_harvest_against_sowing
@@ -118,8 +136,8 @@ class G2PRegisterDomainServiceHarvest(G2PRegisterDomainService):
                 cs_str = str(raw_cs or "").upper()
             is_clustered = "CLUSTER" in cs_str and "INDEPENDENT" not in cs_str
 
-            if not land_id and not cluster_land_id:
-                continue  # two lands without a Land ID are not the same land
+            if not commodity and not cluster_name and not land_id and not cluster_land_id:
+                continue
             item_ident = cluster_name if is_clustered else commodity
             key = (item_ident, season, land_id, cluster_land_id, "CLUSTERED" if is_clustered else "INDEPENDENT")
             if key in seen:
@@ -156,8 +174,6 @@ class G2PRegisterDomainServiceHarvest(G2PRegisterDomainService):
         harvest_date = parse_date(record.get("harvest_date") or record.get("cluster_harvest_date"))
 
         land_id = row_lands(record)[1] or row_lands(record)[0]  # a Clustered row: Land ID (cluster)
-        if not land_id:
-            return  # no earlier row can be told to be of this land
         submission_id = record.get("submission_id")
         link_internal_record_id = record.get("link_internal_record_id")
 
@@ -306,10 +322,10 @@ class G2PRegisterDomainServiceHarvest(G2PRegisterDomainService):
         if start and end:
             return start, end
 
-        land_id = str(record.get("cluster_land_id") or record.get("land_id") or "").strip()
-        if not session or not land_id:
+        if not session:
             return start, end
 
+        land_id = str(record.get("cluster_land_id") or record.get("land_id") or "").strip()
         submission_id = record.get("submission_id")
         link_internal_record_id = record.get("link_internal_record_id")
 

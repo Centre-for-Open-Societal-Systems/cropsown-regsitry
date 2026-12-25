@@ -96,20 +96,33 @@ def test_clustered_harvest_quantities():
         service._validate_cluster_disposal_quantities({"cluster_qty_harvested": 10, "cluster_qty_stored": 7, "cluster_qty_sold": 4})
 
 
-# --- an area with an empty total area ------------------------------------------------------
+# --- an area needs the total area of its row ------------------------------------------------
 
-@pytest.mark.parametrize("module,cls,method,area_field", [
-    ("g2p_register_domain_service_planning", "G2PRegisterDomainServicePlanning", "_validate_planned_area", "planned_area"),
+@pytest.mark.parametrize("module,cls,method,area_field,message", [
+    ("g2p_register_domain_service_planning", "G2PRegisterDomainServicePlanning", "_validate_planned_area",
+     "planned_area", "Enter Total land area first: Planned crop area needs Total land area."),
     ("g2p_register_domain_service_cultivation", "G2PRegisterDomainServiceCultivation", "_validate_actual_crop_area",
-     "actual_crop_area"),
+     "actual_crop_area", "Enter Total land area first: Actual crop area needs Total land area."),
 ])
-def test_an_area_is_accepted_when_the_farmer_registry_has_no_total_land_area(module, cls, method, area_field):
+def test_an_area_needs_total_land_area(module, cls, method, area_field, message):
     pytest.importorskip("openg2p_registry_core")
     import importlib
     from openg2p_registry_core.errors import G2PRegistryException
-    check = getattr(getattr(importlib.import_module(
-        f"openg2p_registry_cropsown_extension.register_domain.services.{module}"), cls)(), method)
-    for land_area in (3, None, "", "  "):
-        check({area_field: 2, "land_area": land_area})
-    with pytest.raises(G2PRegistryException):
-        check({area_field: 4, "land_area": 3})
+    service = getattr(importlib.import_module(
+        f"openg2p_registry_cropsown_extension.register_domain.services.{module}"), cls)()
+    check = getattr(service, method)
+    check({area_field: 2, "land_area": 3})
+    check({area_field: None, "land_area": None})  # no area: nothing needed
+    for blank in (None, "", "  "):
+        with pytest.raises(G2PRegistryException) as error:
+            check({area_field: 2, "land_area": blank})
+        assert error.value.message == message
+
+
+def test_area_sown_cluster_needs_total_cultivated_area_on_a_clustered_row():
+    source = (ROOT / "cropsown-extension/src/openg2p_registry_cropsown_extension/register_domain/services"
+              / "g2p_register_domain_service_sowing.py").read_text(encoding="utf-8")
+    body = source.split("async def validate_domain_attributes")[1].split("\n    def ")[0].split("\n    async def ")[0]
+    assert ('if clustered and not is_blank(record.get("cluster_area_sown")) and is_blank(record.get("cluster_area_hectare")):'
+            in body)
+    assert 'validation_error("Enter Total cultivated area first: Area sown, cluster needs Total cultivated area.")' in body

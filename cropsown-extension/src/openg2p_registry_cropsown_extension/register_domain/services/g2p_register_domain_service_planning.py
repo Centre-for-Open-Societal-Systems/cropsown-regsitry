@@ -44,6 +44,8 @@ class G2PRegisterDomainServicePlanning(G2PRegisterDomainService):
             validate_alphabetical_name(record.get("scientific_name"), "Scientific name")
             validate_mobile_number(record.get("da_mobile_number"), "Development agent mobile number")
             validate_mobile_number(record.get("supervisor_mobile_number"), "Supervisor mobile number")
+            if not str(record.get("land_id") or "").strip():
+                validation_error("Land ID is required in Crop planning.")
             if not str(record.get("season") or "").strip():
                 validation_error("Season is required in Crop planning.")
             if not str(record.get("commodity") or "").strip():
@@ -71,11 +73,23 @@ class G2PRegisterDomainServicePlanning(G2PRegisterDomainService):
             self._validate_planned_date(record)
         self._validate_cumulative_planned_area(active_records)
         self._validate_no_duplicate_commodity_season(active_records)
+        # One Land ID, one location: within these rows, then against the intake's other
+        # sections and the farmer's registered crop records.
+        from .land_location import section_check, validate_rows_one_location
+        validate_rows_one_location(active_records)
+        from .domain_validation_utils import run_previous_section_validation
+        await run_previous_section_validation(section_check("plannings"), active_records, session)
 
     def _validate_planned_area(self, record: dict) -> None:
         planned_area = as_float(record.get("planned_area"))
         if planned_area is not None and planned_area <= 0:
             validation_error("Planned crop area must be greater than zero")
+        # Same row: a Planned crop area needs the Total land area it is part of (ODK checks it on
+        # the phone); not on a form row, whose land may have no area in the Farmer Registry.
+        from .domain_validation_utils import is_blank
+        if planned_area is not None and is_blank(record.get("land_area")) and is_blank(record.get("is_plot_not_registered")):
+            validation_error("Enter Total land area first: Planned crop area needs Total land area.")
+
         land_area = as_float(record.get("land_area"))
         if planned_area is not None and land_area is not None and land_area > 0:
             if planned_area > land_area:
@@ -115,7 +129,7 @@ class G2PRegisterDomainServicePlanning(G2PRegisterDomainService):
             commodity = str(record.get("commodity") or "").strip()
             season = str(record.get("season") or "").strip()
             land_id = str(record.get("land_id") or "").strip()
-            if not commodity or not land_id:
+            if not commodity:
                 continue
             key = (commodity, season, land_id)
             if key in seen:

@@ -1,5 +1,6 @@
 import logging
 from datetime import date
+from functools import partial
 
 from openg2p_registry_core.services import G2PRegisterDomainService
 from .calendar_utils import ethiopian_date_text
@@ -10,7 +11,7 @@ from .domain_compute_utils import (
 )
 
 from .planning_prefill import PLANNING_PREFILL, fill_from_planning
-from .domain_validation_utils import as_bool, as_float, parse_date, validation_error, field_label
+from .domain_validation_utils import as_float, parse_date, validation_error, field_label
 
 _logger = logging.getLogger("g2p-register-domain-service")
 
@@ -40,6 +41,8 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
             validate_alphabetical_name(record.get("scientific_name"), "Scientific name")
             validate_mobile_number(record.get("da_mobile_number"), "Development agent mobile number")
             validate_mobile_number(record.get("supervisor_mobile_number"), "Supervisor mobile number")
+            if not str(record.get("land_id") or "").strip():
+                validation_error("Land ID is required in Cultivation / land preparation.")
             # The map can hand back numbers; the columns hold text, as in Planning.
             for key in ("latitude", "longitude", "crop_latitude", "crop_longitude"):
                 if isinstance(record.get(key), (int, float)) and not isinstance(record.get(key), bool):
@@ -53,6 +56,10 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
                 validation_error("Season is required in Cultivation / land preparation.")
             if not str(record.get("commodity") or "").strip():
                 validation_error("Crop is required in Cultivation / land preparation.")
+            # The Total land area is the one Planning holds for this Land ID.
+            from .cropsown_intake_validation_service import validate_land_total_unchanged
+            await run_record_cross_validation(
+                partial(validate_land_total_unchanged, own="cultivations", earlier=("plannings",)), record, session)
 
             from .domain_validation_utils import resolve_production_season
             prod_season = await resolve_production_season(record, session)
@@ -83,6 +90,12 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
             #     await self._validate_date_after_planning(record, session)
         self._validate_cumulative_actual_crop_area(active_records)
         self._validate_no_duplicate_commodity_season(active_records)
+        # One Land ID, one location: within these rows, then against the intake's other
+        # sections and the farmer's registered crop records.
+        from .land_location import section_check, validate_rows_one_location
+        validate_rows_one_location(active_records)
+        from .domain_validation_utils import run_previous_section_validation
+        await run_previous_section_validation(section_check("cultivations"), active_records, session)
         # Retired (see above): Cultivation date >= matching Planning date on Next.
         # from .domain_validation_utils import run_previous_section_validation
         # from .cropsown_intake_validation_service import validate_cultivation_against_planning
@@ -95,6 +108,11 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
     # land area (for example "Is planning record created?" = yes) is not compared.
     def _validate_actual_crop_area(self, record: dict) -> None:
         crop_area = as_float(record.get("actual_crop_area"))
+        # Same row: an Actual crop area needs the Total land area it is part of (ODK checks it on
+        # the phone); not on a form row, whose land may have no area in the Farmer Registry.
+        from .domain_validation_utils import is_blank
+        if crop_area is not None and is_blank(record.get("land_area")) and is_blank(record.get("is_plot_not_registered")):
+            validation_error("Enter Total land area first: Actual crop area needs Total land area.")
         land_area = as_float(record.get("land_area"))
         if crop_area is not None and land_area is not None and land_area > 0 and crop_area > land_area + 1e-6:
             validation_error(
@@ -122,17 +140,17 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
         """Finds the Planning row with this Land ID for the same farmer, crop year and season
         (this intake's own Planning rows, the farmer's matching crop records, or the crop
         record being edited) and fills the land and crop details the row leaves empty from
-        it (the one of the same crop when there are several), for ODK and file import rows, which
-        name a planned land by its Land ID alone. Two rows keep what they carry: a No to "Is
-        planning record created?", and a row that says whether the plot is registered, which the
-        form saves with the plan the user chose. Yes refuses a row with no such Planning row;
-        when neither the intake nor the record can be told, nothing is refused."""
-        answer = as_bool(record.get("is_planning_record_created"))
-        planning_required = answer is True
+        it (the one of the same crop when there are several), whatever the answer to "Is
+        planning record created?", so they are not entered twice. A row that says whether the
+        plot is registered (the form's, saved with the plan the user chose) is not added to.
+        Yes refuses a row with no such Planning row; when neither the intake nor the record
+        can be told, nothing is refused."""
+        from .domain_validation_utils import is_blank
+        answer = record.get("is_planning_record_created")
+        planning_required = answer is True or str(answer).strip().lower() in ("true", "yes")
         land_id = str(record.get("land_id") or "").strip()
-        if not land_id or session is None or answer is False:
+        if not land_id or session is None:
             return
-        from_form = as_bool(record.get("is_plot_not_registered")) is not None
         from sqlalchemy import text
 
         from .cropsown_intake_validation_service import get_master_records_for_submission
@@ -148,7 +166,7 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
                      f"AND TRIM(land_id) = :land {order} LIMIT 1"),
                 {**params, "sid": str(submission_id)})).mappings().first()
             if found:
-                if not from_form:
+                if is_blank(record.get("is_plot_not_registered")):
                     fill_from_planning(record, found)
                 return
             record_ids, _, _, _ = await get_master_records_for_submission(session, str(submission_id))
@@ -162,7 +180,7 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
                      f"AND record_status = 'ACTIVE' AND TRIM(land_id) = :land {order} LIMIT 1"),
                 {**params, "ids": record_ids})).mappings().first()
             if found:
-                if not from_form:
+                if is_blank(record.get("is_plot_not_registered")):
                     fill_from_planning(record, found)
                 return
         if planning_required:
@@ -177,7 +195,7 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
             commodity = str(record.get("commodity") or "").strip()
             season = str(record.get("season") or record.get("production_season") or "").strip()
             land_id = str(record.get("land_id") or "").strip()
-            if not commodity or not land_id:
+            if not commodity:
                 continue
             key = (commodity, season, land_id)
             if key in seen:
@@ -216,10 +234,10 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
         if start and end:
             return start, end
 
-        land_id = str(record.get("land_id") or "").strip()
-        if not session or not land_id:
+        if not session:
             return start, end
 
+        land_id = str(record.get("land_id") or "").strip()
         submission_id = record.get("submission_id")
         link_internal_record_id = record.get("link_internal_record_id")
         internal_record_id = record.get("internal_record_id")

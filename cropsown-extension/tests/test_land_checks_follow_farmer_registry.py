@@ -1,7 +1,8 @@
-"""Land data comes from the Farmer Registry or from the earlier record, never typed on the form. So
-the server accepts a row without a Land ID, an empty area or location, plain words where Crop has a
-list, a land that changed since the plan, and a Harvest of a land only Sowing holds. The limits on
-the planned, sown and harvested areas stay."""
+"""Land data on a form comes from the Farmer Registry or from the earlier record, never typed. So the
+server accepts an empty area or location, plain words where Crop has a list, a land that changed since
+the plan, and a Harvest of a land only Sowing holds. A Land ID stays required, and the limits on the
+planned, sown and harvested areas stay. A form row says whether the plot is registered; ODK (Yes) and
+file rows without that answer are checked as before."""
 import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
@@ -15,9 +16,6 @@ from openg2p_registry_core.errors import G2PRegistryException  # noqa: E402
 from openg2p_registry_cropsown_extension.register_domain.services import (  # noqa: E402
     cropsown_intake_validation_service as checks,
 )
-from openg2p_registry_cropsown_extension.register_domain.services.g2p_register_domain_service_cluster import (  # noqa: E402
-    G2PRegisterDomainServiceCluster,
-)
 from openg2p_registry_cropsown_extension.register_domain.services.g2p_register_domain_service_crop_sown import (  # noqa: E402
     G2PRegisterDomainServiceCropSown,
 )
@@ -27,6 +25,7 @@ from openg2p_registry_cropsown_extension.register_domain.services.g2p_register_d
 from test_cross_stage_land_and_crop import CULTIVATION, HARVEST, SOWING, Session, refused, save, stage  # noqa: E402
 
 SEASON = {"season": "SEASON_MEHER", "production_season": "SEASON_MEHER"}
+FORM = {"is_plot_not_registered": False}
 INDEPENDENT = {"cluster_status": ["INDEPENDENT"]}
 CLUSTERED = {"cluster_status": ["CLUSTERED"], "cluster_name": "FPC", "cluster_season": "SEASON_MEHER"}
 # A stage and its row; the earlier rows below are of another land and dated later.
@@ -38,45 +37,41 @@ STAGES = {
     "harvest": (HARVEST, {**INDEPENDENT, "is_land_recorded": False, "area_harvested": 2,
                           "harvest_date": "2026-06-30"}),
 }
-OTHER_LAND = {"land_id": "9657", "season": "SEASON_MEHER", "commodity": "faba_bean", "land_area": 1,
-              "start_gc": "2026-09-01", "end_gc": "2026-12-01", "actual_cultivation_date": "2026-09-01",
-              "planned_date": "2026-09-01", "sowing_date": "2026-09-15", "actual_crop_area": 1}
-OTHER_LANDS = {name: [OTHER_LAND] for name in ("plannings", "cultivations", "sowings", "clusters",
-                                               "cultivation_clusters")}
-
-
 def row(extra, **values):
-    return {"land_id": "", "commodity": "faba_bean", **SEASON, **extra, **values}
+    return {"land_id": "L1", "commodity": "faba_bean", **SEASON, **FORM, **extra, **values}
 
 
 @pytest.mark.parametrize("name", STAGES)
 @pytest.mark.parametrize("land_id", ["", None])
-@pytest.mark.parametrize("answer", [True, False, None])
-def test_a_row_without_a_land_id_passes_every_check(name, land_id, answer):
+def test_a_land_id_stays_required(name, land_id):
     service, extra = STAGES[name]
-    extra = {key: answer if key.startswith("is_") else value for key, value in extra.items()}
-    save(service, [row(extra, land_id=land_id)], Session(**OTHER_LANDS))
+    assert "Land ID is required" in refused(service, [row(extra, land_id=land_id)], Session())
+    if name in ("sowing", "harvest"):
+        clustered = row({**extra, **CLUSTERED}, cluster_land_id=land_id)
+        assert "Land ID (cluster) is required" in refused(service, [clustered], Session())
 
 
-@pytest.mark.parametrize("name", STAGES)
-def test_two_lands_without_a_land_id_are_not_duplicates_and_not_added_up(name):
+@pytest.mark.parametrize("name, message", [("planning", "Enter Total land area first"),
+                                           ("cultivation", "Enter Total land area first")])
+def test_rows_of_odk_and_files_keep_the_checks_a_form_row_no_longer_has(name, message):
     service, extra = STAGES[name]
-    save(service, [row(extra, land_area=2), row(extra, land_area=3)], Session())
-    assert "Duplicate" in refused(service, [row(extra, land_id="L1", land_area=9) for _ in range(2)], Session())
+    save(service, [row(extra)], Session())
+    assert message in refused(service, [row(extra, is_plot_not_registered=None)], Session())
+    places = [row(extra, land_area=9, commodity=crop, kebele=kebele)
+              for crop, kebele in (("faba_bean", "ET04040101"), ("teff", "Example kebele"))]
+    save(service, places, Session())
+    assert "A Land ID has one location" in refused(
+        service, [{**place, "is_plot_not_registered": None} for place in places], Session())
 
 
-@pytest.mark.parametrize("service, extra", [
-    (SOWING, {"cluster_area_sown": 2, "sowing_date": "2026-06-20"}),
-    (HARVEST, {"cluster_area_harvested": 2, "cluster_harvest_date": "2026-06-30"})])
-def test_clustered_rows_without_a_land_id_or_total_area_pass(service, extra):
-    save(service, [{**CLUSTERED, **SEASON, **extra, "cluster_land_id": None} for _ in range(2)], Session(**OTHER_LANDS))
-
-
-def test_two_clusters_without_a_land_id_are_not_duplicates():
-    cluster = {"cluster_name": "FPC", **SEASON}
-    save(G2PRegisterDomainServiceCluster, [dict(cluster), dict(cluster)], Session())
-    assert "Duplicate" in refused(G2PRegisterDomainServiceCluster,
-                                  [{**cluster, "land_id": "C1"} for _ in range(2)], Session())
+@pytest.mark.parametrize("name", ["cultivation", "sowing", "harvest"])
+def test_a_total_area_other_than_the_earlier_one_is_refused_only_from_odk_and_files(name):
+    service, extra = STAGES[name]
+    earlier = [{"land_id": "L1", **SEASON, "commodity": "faba_bean", "land_area": 9}]
+    session = Session(plannings=earlier, cultivations=earlier, sowings=earlier)
+    save(service, [row(extra, land_area=10)], session)
+    assert "is not the Total land area" in refused(
+        service, [row(extra, land_area=10, is_plot_not_registered=None)], session)
 
 
 # What the Farmer Registry often holds: no region, zone or woreda, a kebele name, words for soil and ownership.
@@ -148,7 +143,7 @@ def test_the_master_data_check_lets_land_words_pass_and_still_refuses_other_code
 
 
 SOWN_ONLY = {"sowings": [stage(5, sowing_date="2026-06-01")]}
-HARVEST_YES = {**INDEPENDENT, "is_land_recorded": True, "harvest_date": "2026-10-18"}
+HARVEST_YES = {**INDEPENDENT, **FORM, "is_land_recorded": True, "harvest_date": "2026-10-18"}
 
 
 def test_harvest_accepts_a_land_and_crop_that_only_sowing_holds():
@@ -191,12 +186,12 @@ def test_a_clustered_harvest_finds_the_sowing_by_its_cluster_land_id():
 
 @pytest.mark.parametrize("answer", [True, None])
 def test_sowing_accepts_a_crop_only_planning_holds_on_a_land_cultivated_with_another(answer):
-    sowing = {**STAGES["sowing"][1], "is_land_recorded": answer}
+    sowing = {**STAGES["sowing"][1], **FORM, "is_land_recorded": answer}
     save(SOWING, [stage(30, "teff", **sowing)], Session(cultivations=[stage(30)], plannings=[stage(30, "teff")]))
 
 
 def test_a_land_that_grew_since_the_plan_is_limited_by_its_own_total_area():
-    planned, sowing = {"plannings": [stage(2)]}, STAGES["sowing"][1]
+    planned, sowing = {"plannings": [stage(2)]}, {**STAGES["sowing"][1], **FORM}
     for answer in (True, False):
         row_ = {**sowing, "is_land_recorded": answer}
         save(SOWING, [stage(3, **{**row_, "area_sown": 3})], Session(**planned))
@@ -207,24 +202,17 @@ def test_a_land_that_grew_since_the_plan_is_limited_by_its_own_total_area():
     save(SOWING, [stage(2, **both), stage(3, "teff", **both)], Session(**planned))
 
 
-def test_a_cluster_total_any_earlier_record_holds_is_accepted():
-    class Clusters:
-        """The Cultivation cluster of the land has 2 hectares, its Planning cluster 5."""
+def test_a_form_row_may_have_a_larger_cluster_total_than_the_earlier_cluster():
+    session = SimpleNamespace(execute=AsyncMock(return_value=SimpleNamespace(first=lambda: (2,))))
 
-        async def execute(self, statement, params=None):
-            sql, least = str(statement), (params or {}).get("at_least", 0)
-            total = 2 if "g2p_register_cultivation_clusters" in sql else 5 if "g2p_register_clusters" in sql else None
-            found = (total,) if total and total >= least else None
-            return SimpleNamespace(first=lambda: found)
-
-    def check(total, sown):
+    def check(total, sown, **values):
         recorded({"is_cluster_land_recorded": True, "cluster_land_id": "C1", "cluster_area_hectare": total,
-                  "cluster_area_sown": sown}, Clusters())
+                  "cluster_area_sown": sown, **values}, session)
 
-    check(5, 4)
-    for total, sown in ((6, 1), (5, 5.5), (2, 3)):
+    check(5, 4, **FORM)
+    for total, sown, values in ((5, 4, {}), (5, 5.5, FORM), (2, 3, FORM)):
         with pytest.raises(G2PRegistryException):
-            check(total, sown)
+            check(total, sown, **values)
 
 
 @pytest.mark.parametrize("name, method, field", [

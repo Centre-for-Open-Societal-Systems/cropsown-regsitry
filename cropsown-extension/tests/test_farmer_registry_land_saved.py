@@ -1,8 +1,8 @@
 """A land from the Farmer Registry goes through the four forms unchanged: save, Submit, approval, the live
 and history rows, the texts the record is found by, the record sent out and the reporting views.
 
-Four kinds of land: with the codes of region to kebele; with a kebele name only and nothing above it; that
-same land without a Land ID; and one without an area, soil or ownership. None has a latitude or longitude.
+Three kinds of land: with the codes of region to kebele; with a kebele name only and nothing above it; and
+one without an area, soil or ownership. None has a latitude or longitude. A row without a Land ID is refused.
 
 Real PostgreSQL, the register metadata and the platform's own services and ingest task; only the approval
 workflow and Master Data are stood in for. Runs in the metadata rehearsal (FARMER_TEST_DATABASE_URL)."""
@@ -10,7 +10,6 @@ import importlib
 import json
 import os
 import unittest
-from copy import deepcopy
 from datetime import datetime
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
@@ -35,7 +34,6 @@ CODES = {"region": "ET04", "zone": "ET0404", "woreda": "ET040404", "kebele": "40
 NAME_ONLY = {"region": None, "zone": None, "woreda": None, "kebele": "Example 01"}
 LANDS = {"codes": {**CODES, "land_id": "9657"},
          "kebele_name": {**NAME_ONLY, "land_id": "9658"},
-         "no_land_id": {**NAME_ONLY, "land_id": None},
          "gaps": {**NAME_ONLY, "land_id": "9659", "land_area": None, "soil_fertility_type": None,
                   "ownership_type": None}}
 PLACE = ("region", "zone", "woreda", "kebele")
@@ -51,21 +49,6 @@ FORMS = {
                             "area_harvested": 2, "qty_harvested": 8, "harvest_date": "2026-10-20"}),
 }
 ANSWER = {"cultivation": "is_planning_record_created", "sowing": "is_land_recorded", "harvest": "is_land_recorded"}
-
-
-def land_id_optional(node):
-    """The section without its own demand for a Land ID; the server's checks are what is tested here."""
-    if isinstance(node, dict):
-        if node.get("column-key") in ("land_id", "cluster_land_id"):
-            node["widget-required"] = False
-            options = node.get("widget-data-options") or {}
-            options["actions"] = [a for a in options.get("actions") or [] if a.get("action") != "require"]
-        for value in node.values():
-            land_id_optional(value)
-    elif isinstance(node, list):
-        for value in node:
-            land_id_optional(value)
-    return node
 
 
 @unittest.skipUnless(os.environ.get("FARMER_TEST_DATABASE_URL"), "Requires disposable PostgreSQL")
@@ -112,7 +95,6 @@ class FarmerRegistryLandSavedTests(unittest.IsolatedAsyncioTestCase):
                 G2PRegisterSection, G2PRegisterSection.section_id == G2PIntakeFormUITabSection.section_id))).all()
             forms = {}
             for form_id, section in bound:
-                section.section_ui_schema = land_id_optional(deepcopy(section.section_ui_schema))
                 forms.setdefault(form_id, {})[section.section_mnemonic] = section
             for stage in FORMS:
                 self.sections[stage] = next((form_id, sections) for form_id, sections in forms.items()
@@ -142,7 +124,7 @@ class FarmerRegistryLandSavedTests(unittest.IsolatedAsyncioTestCase):
         _, values = FORMS[stage]
         row = {"commodity": "faba_bean", "plot_category": "ANNUAL_CROP", "is_plot_not_registered": False, **WORDS, **land, **values}
         if stage in ANSWER:
-            row[ANSWER[stage]] = bool(land["land_id"])  # without a Land ID no earlier record can be named
+            row[ANSWER[stage]] = True
         submission_id, record_id = None, str(uuid4())
         for name, payload in (("crop_farmer_lookup", {"farmer_id": FARMER, "fayda_fan_id": FAN,
                                                       "internal_record_id": record_id}),
@@ -187,8 +169,7 @@ class FarmerRegistryLandSavedTests(unittest.IsolatedAsyncioTestCase):
                     self.assertIn("faba_bean", live.record_name)
                     self.assertIn("faba_bean", live.search_text)
                     self.assertNotIn("None", live.record_name + live.search_text)
-                    if land["land_id"]:
-                        self.assertIn(land["land_id"], live.search_text)
+                    self.assertIn(land["land_id"], live.search_text)
                     shown[stage] = {field: getattr(live, field) for field in PLACE}
         self.assertEqual(shown, {stage: {field: land[field] for field in PLACE} for stage in FORMS})
         await self.check_sent_and_reported(land)
@@ -224,5 +205,10 @@ class FarmerRegistryLandSavedTests(unittest.IsolatedAsyncioTestCase):
     async def test_a_land_without_an_area_soil_or_ownership(self):
         await self.check_kind("gaps")
 
-    async def test_a_land_without_a_land_id(self):
-        await self.check_kind("no_land_id")
+    async def test_a_row_without_a_land_id_is_refused(self):
+        from openg2p_registry_core.errors import G2PRegistryException
+
+        for stage in FORMS:
+            with self.subTest(stage=stage), self.assertRaises(G2PRegistryException) as refused:
+                await self.approved(stage, {**LANDS["kebele_name"], "land_id": None})
+            self.assertIn("Land ID", refused.exception.message)

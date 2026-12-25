@@ -1,5 +1,6 @@
 """Sowing and Harvest rows: Land ID for Independent, Land ID (cluster) for Clustered."""
 import asyncio
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
@@ -11,6 +12,8 @@ from openg2p_registry_core.errors import G2PRegistryException
 
 from openg2p_registry_cropsown_extension.register_domain.services import cropsown_intake_validation_service as checks
 from seed_rows import sections, widgets
+
+SERVICES = Path(checks.__file__).parent
 
 
 def test_each_status_takes_its_own_land_id():
@@ -67,6 +70,13 @@ def test_a_clustered_harvest_is_dated_against_the_sowing_of_its_cluster_land():
     with pytest.raises(G2PRegistryException) as error:
         run(checks.validate_harvest_against_sowing, rows, [row])
     assert "Land ID (cluster) 'CL-1'" in error.value.message
+
+
+def test_the_save_asks_for_the_land_id_of_each_side_ticked():
+    for name, section in (("sowing", "Sowing"), ("harvest", "Harvest")):
+        code = (SERVICES / f"g2p_register_domain_service_{name}.py").read_text(encoding="utf-8")
+        assert f'"Land ID (cluster) is required in {section} details."' in code
+        assert "if (independent or not clustered) and not str(record.get(\"land_id\")" in code
 
 
 def test_each_land_id_shows_for_its_status():

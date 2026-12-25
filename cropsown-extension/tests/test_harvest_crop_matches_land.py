@@ -1,6 +1,6 @@
-"""Harvest on a Land ID that Sowing, Cultivation or Planning of the same farmer, crop year and season
-holds may only harvest a crop one of them recorded for that land, unless "Is planning record
-created?" is No. A changed crop no longer slips past the Harvest date check either. A Land ID that
+"""Harvest on a Land ID that earlier sections already hold (Sowing first, else Cultivation, else
+Planning, of the same farmer, crop year and season) may only harvest a crop recorded for that
+land there. A changed crop no longer slips past the Harvest date check either. A Land ID that
 no earlier section holds is not refused: an earlier record is still not required."""
 import asyncio
 from types import SimpleNamespace
@@ -32,9 +32,9 @@ class Session:
         return SimpleNamespace(fetchall=lambda: hit, fetchone=lambda: hit[0] if hit else None)
 
 
-def harvest(rows, commodity, harvest_date="2026-12-01", land_id="L1", **answer):
+def harvest(rows, commodity, harvest_date="2026-12-01", land_id="L1"):
     row = {"cluster_status": ["INDEPENDENT"], "land_id": land_id, "commodity": commodity,
-           "season": "SEASON_MEHER", "harvest_date": harvest_date, **answer}
+           "season": "SEASON_MEHER", "harvest_date": harvest_date}
     with patch.object(checks, "get_master_records_for_submission", new=AsyncMock(return_value=MASTER)):
         asyncio.run(checks.validate_harvest_against_sowing(Session(rows), [row], "sub-1"))
 
@@ -62,12 +62,6 @@ def test_a_crop_not_sown_on_the_land_is_refused():
         "Harvest a crop recorded for this land (Teff, Wheat), or check the Land ID.")
 
 
-def test_a_no_accepts_a_crop_nobody_recorded_and_its_dates_are_still_checked():
-    harvest(SOWN, "CROP_MAIZE", is_land_recorded=False)
-    assert "is not recorded" in refused(SOWN, "CROP_MAIZE", is_land_recorded=True)
-    assert "must be after Sowing Date" in refused(SOWN, "CROP_TEFF", harvest_date="2026-06-15", is_land_recorded=False)
-
-
 def test_a_changed_crop_with_a_date_before_sowing_is_refused():
     # The reported case: another crop and a Harvest date before the Sowing date.
     assert "is not recorded for Land ID 'L1' in Sowing" in refused(SOWN, "CROP_MAIZE", harvest_date="2026-06-15")
@@ -84,9 +78,8 @@ def test_a_crop_sown_on_the_land_is_accepted_and_its_date_still_checked():
 def test_without_sowing_the_crop_is_matched_against_cultivation_then_planning():
     rows = {"g2p_register_cultivations": SOWN["g2p_register_cultivations"],
             "g2p_register_plannings": [("L1", "CROP_BARLEY", "SEASON_MEHER", "2026-05-01")]}
-    assert "in Cultivation. Harvest a crop recorded for this land (Barley, Teff)" in refused(rows, "CROP_MAIZE")
+    assert "in Cultivation. Harvest a crop recorded for this land (Teff)" in refused(rows, "CROP_BARLEY")
     harvest(rows, "CROP_TEFF")
-    harvest(rows, "CROP_BARLEY")  # decided per land and crop: Barley from Planning
     plan_only = {"g2p_intake_form_plannings": [("L1", "CROP_BARLEY", "SEASON_MEHER", "2026-05-01")]}
     assert "in Planning" in refused(plan_only, "CROP_TEFF")
 
