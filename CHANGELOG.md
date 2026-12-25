@@ -65,6 +65,8 @@ the git log and the pull requests.
 
 ### Added
 
+- Staff portal route `POST /api/farmer-registry/lands`: the active lands of a farmer, read from the Farmer Registry with
+  the user's own sign-in; land fields only, nothing personal. Its address is `FARMER_STAFF_API_URL` in the chart.
 - A production release from `main`: `ci/deploy/oan-chart-prod.json` pins the staging rc UAT ran with ATI's values from
   oan-helm `environments/ati`, and the operator actions `prod-dry-run` and `prod-deploy` on `main` deploy it to ATI
   (`ci/pipelines/prod.groovy`, `ci/deploy/deploy-prod.sh`): `--atomic`, a database backup reference required, and only
