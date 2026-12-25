@@ -3,9 +3,9 @@
 When a request carries a code that is not on its Master Data list (a stale
 form value, ODK or file import), core says
 "record 0: commodity='CROP_NOT_REAL' is not a value of CROP_COMMODITY (permitted: ...)".
-That names a record number, a database field, a list id and every permitted
-code. It is reworded here to "Crop: choose a crop from the list." with the
-field name the form shows, for every Master Data backed field on the crop forms.
+It is reworded here to "Crop: choose a crop from the list." with the field
+name the form shows. LAND_WORDS are not checked: they come from the Farmer
+Registry, where they can be plain words instead of codes.
 
 The sentence is a registry translation (validation_code_choice), so it can be
 changed in the registry's language data; this module holds the default.
@@ -27,9 +27,6 @@ FIELDS = {
     "cluster_season": ("Season (cluster)", "a season"),
     "crop_category": ("Crop category", "a category"),
     "seed_variety": ("Variety", "a variety"),
-    "plot_category": ("Plot category", "a category"),
-    "ownership_type": ("Ownership type", "one"),
-    "soil_fertility_type": ("Soil fertility", "one"),
     "planned_fertilizer_type": ("Planned fertilizer type", "a fertilizer type"),
     "actual_fertilizer_type": ("Actual fertilizer type", "a fertilizer type"),
     "fertilizer_type": ("Actual fertilizer type", "a fertilizer type"),
@@ -54,6 +51,7 @@ FIELDS = {
     "growth_stage": ("Growth stage", "a growth stage"),
     "severity_level": ("Severity level", "a severity level"),
 }
+LAND_WORDS = {"plot_category", "ownership_type", "soil_fertility_type"}
 
 _PROBLEM = re.compile(
     r"""record \d+: (\w+)=('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*") is not a value of (\S+) \(permitted: ([^)]*)\)"""
@@ -107,6 +105,7 @@ def install_attribute_messages():
 
     class AttributeValueValidator(G2PAttributeValueValidator):
         async def validate_records(self, records, *, field_map=None):
+            field_map = field_map and {k: v for k, v in field_map.items() if k not in LAND_WORDS}
             try:
                 return await super().validate_records(records, field_map=field_map)
             except G2PRegistryException as error:

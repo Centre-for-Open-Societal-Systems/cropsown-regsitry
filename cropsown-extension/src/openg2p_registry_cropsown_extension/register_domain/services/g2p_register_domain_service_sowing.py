@@ -1,6 +1,5 @@
 import logging
 from datetime import date
-from functools import partial
 
 from openg2p_registry_core.services import G2PRegisterDomainService
 from .calendar_utils import ethiopian_date_text
@@ -25,14 +24,6 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
             validate_alphabetical_name(record.get("supervisor_name"), "Supervisor name")
             validate_mobile_number(record.get("da_mobile_number"), "Development agent mobile number")
             validate_mobile_number(record.get("supervisor_mobile_number"), "Supervisor mobile number")
-            # Clustered needs Land ID (cluster), Independent needs Land ID; both ticked
-            # needs both. No Cluster status (ODK, file import): Land ID, as before.
-            from .cropsown_intake_validation_service import cluster_sides
-            clustered, independent = cluster_sides(record)
-            if clustered and not str(record.get("cluster_land_id") or "").strip():
-                validation_error("Land ID (cluster) is required in Sowing details.")
-            if (independent or not clustered) and not str(record.get("land_id") or "").strip():
-                validation_error("Land ID is required in Sowing details.")
             from .domain_validation_utils import resolve_production_season
             prod_season = await resolve_production_season(record, session)
             if prod_season and not record.get("production_season"):
@@ -57,10 +48,6 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
                                        "Area sown ({value} hectares) cannot be more than Total land area ({limit} hectares).")
             validate_not_more_than(record, "cluster_area_sown", "cluster_area_hectare",
                                    "Area sown, cluster ({value} hectares) cannot be more than Total cultivated area ({limit} hectares).")
-            # Same row: Area sown, cluster needs Total cultivated area.
-            from .domain_validation_utils import is_blank
-            if clustered and not is_blank(record.get("cluster_area_sown")) and is_blank(record.get("cluster_area_hectare")):
-                validation_error("Enter Total cultivated area first: Area sown, cluster needs Total cultivated area.")
             from .domain_compute_utils import is_date_in_season
             if session:
                 # Retired check (Sowing / Harvest may create a Crop Sown record): see _validate_existing_crop_sown_record_required.
@@ -72,7 +59,7 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
             # row): the row's own, above, or with a Yes the land's, below; and against the Actual
             # crop area of the same Land ID and crop in Cultivation.
             from .domain_validation_utils import run_record_cross_validation
-            # The crop is one Cultivation recorded for this land, when it recorded any.
+            # The crop is one Cultivation or Planning recorded for this land, unless the answer is No.
             from .cropsown_intake_validation_service import validate_sown_crop_cultivated
             await run_record_cross_validation(validate_sown_crop_cultivated, record, session)
             from .cropsown_intake_validation_service import validate_area_sown_within_crop_area
@@ -82,10 +69,6 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
             # Area sown is not more than that land's total area (Cultivation first).
             from .cropsown_intake_validation_service import validate_land_recorded
             await run_record_cross_validation(validate_land_recorded, record, session)
-            # A Total land area given on the row is the one the earlier stage holds for this Land ID.
-            from .cropsown_intake_validation_service import validate_land_total_unchanged
-            await run_record_cross_validation(
-                partial(validate_land_total_unchanged, own="sowings", earlier=("cultivations", "plannings")), record, session)
             # The map can hand back numbers; the columns hold text.
             for key in ("latitude", "longitude", "cluster_latitude", "cluster_longitude"):
                 if isinstance(record.get(key), (int, float)) and not isinstance(record.get(key), bool):
@@ -97,12 +80,6 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
         from .domain_validation_utils import run_rows_cross_validation
         from .cropsown_intake_validation_service import validate_area_sown_per_land
         await run_rows_cross_validation(validate_area_sown_per_land, active_records, session)
-        # One Land ID, one location: within these rows, then against the intake's other
-        # sections and the farmer's registered crop records.
-        from .land_location import section_check, validate_rows_one_location
-        validate_rows_one_location(active_records)
-        from .domain_validation_utils import run_previous_section_validation
-        await run_previous_section_validation(section_check("sowings"), active_records, session)
         # Cross-section (on Next): Sowing date >= matching Cultivation / Cultivation Cluster date.
         from .domain_validation_utils import run_previous_section_validation
         from .cropsown_intake_validation_service import validate_sowing_against_cultivation
@@ -124,14 +101,12 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
             ).strip()
             land_id = str(record.get("land_id") or "").strip()
             cluster_land_id = str(record.get("cluster_land_id") or "").strip()
+            if not land_id and not cluster_land_id:
+                continue  # two lands without a Land ID are not the same land
             if cluster_land and not ind_land:
-                if not cluster_ident and not raw_commodity and not land_id and not cluster_land_id:
-                    continue
                 key = ("CLUSTERED", cluster_ident, raw_commodity, season, land_id, cluster_land_id)
             else:
                 commodity = raw_commodity or cluster_ident
-                if not commodity and not land_id and not cluster_land_id:
-                    continue
                 key = ("INDEPENDENT", commodity, season, land_id, cluster_land_id)
             if key in seen:
                 if raw_commodity:
@@ -167,6 +142,8 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
         sowing_date = parse_date(record.get("sowing_date"))
 
         land_id = row_lands(record)[1] or row_lands(record)[0]  # a Clustered row: Land ID (cluster)
+        if not land_id:
+            return  # no earlier row can be told to be of this land
         submission_id = record.get("submission_id")
         link_internal_record_id = record.get("link_internal_record_id")
 
@@ -337,7 +314,7 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
         if start and end:
             return start, end
 
-        if not session:
+        if not session or not any(row_lands(record)):
             return start, end
 
         land_id = str(record.get("land_id") or "").strip()
