@@ -359,25 +359,6 @@ test('a code is shown by its word, however it is written, and stored as it came;
   assert.ok(!landLabel(LAND, words).includes('CROPLAND'), 'the land use is not shown');
 });
 
-test('a row of clustered land only fills "Is plot registered?" from that land', () => {
-  const columns = [...sowing, fill('is_plot_not_registered', 'registered', {
-    'widget-data-options': { action: 'show', condition: { field: 'cluster_status', value: 'INDEPENDENT', operator: 'contains' } },
-  })];
-  const registered = (status) => Object.fromEntries(rowParts(columns, status).map((p) => [p.prefix, p.registered]));
-  const KEY = 'is_plot_not_registered';
-  assert.deepEqual(registered(['CLUSTERED']), { cluster_: KEY, '': KEY });
-  assert.deepEqual(registered('CLUSTERED'), { cluster_: KEY, '': KEY });
-  for (const status of [['CLUSTERED', 'INDEPENDENT'], ['INDEPENDENT'], undefined]) {
-    assert.deepEqual(registered(status), { cluster_: null, '': KEY }, String(status));
-  }
-  const [only] = rowParts(columns, ['CLUSTERED']);
-  assert.equal(landCells(LAND, only)[KEY], false);
-  assert.equal(landCells({ ...LAND, land_area: null }, only)[KEY], false, 'also without an area');
-  assert.equal(earlierLandCells({ land_id: 'CL-1' }, only)[KEY], false, 'a clustered record does not say it');
-  assert.equal(earlierLandCells({ land_id: 'CL-1', [KEY]: true }, only)[KEY], true);
-  assert.ok(!(KEY in landCells(LAND, rowParts(columns, ['CLUSTERED', 'INDEPENDENT'])[0])));
-});
-
 test('a copied land keeps the values the Farmer Registry has, codes or words', () => {
   const copied = {
     record_id: 'made-up', land_id: 'LAND-70', land_area: 0.5, ownership_type: 'family_gift', soil_fertility_type: 'Medium',

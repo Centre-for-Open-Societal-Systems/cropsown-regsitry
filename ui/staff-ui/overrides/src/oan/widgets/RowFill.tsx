@@ -36,7 +36,6 @@ import {
     landKey,
     landOfRow,
     matchedFill,
-    notRegistered,
     openPrefix,
     overlooked,
     readFills,
@@ -257,18 +256,11 @@ function usePart(part: Part | undefined, env: Env): (PartView & { fill: RowFill 
         },
         [dispatch, prefix],
     );
-    // "Is plot registered?" belongs to the independent land again once there is one (rowParts).
-    const registeredKey = String(env.columns.find((column) => column[FILL] === 'registered')?.['column-key'] ?? '');
-    const lastFill = useCallback((): RowFill | null => {
-        const fill = stateRef.current.fill;
-        if (!fill || part?.registered) return fill;
-        return { ...fill, cells: Object.fromEntries(Object.entries(fill.cells).filter(([key]) => key !== registeredKey)) };
-    }, [part, registeredKey]);
     const setFill = useCallback(
         (source: RowFill['source'], key: string, cells: Cells) => {
             if (!prefix) return;
             const fill: RowFill = { source, key, cells };
-            const change = changeFill(lastFill()?.cells ?? {}, cells, rowRef.current);
+            const change = changeFill(stateRef.current.fill?.cells ?? {}, cells, rowRef.current);
             // The Crop cell keeps what came with an earlier record (useCropFilter.ts).
             if (source === 'earlier') broughtCells.set(prefix, withPrefix(prefix, cells));
             else broughtCells.delete(prefix);
@@ -276,7 +268,7 @@ function usePart(part: Part | undefined, env: Env): (PartView & { fill: RowFill 
             update({ fill, changing: stateRef.current.changing });
             write(change);
         },
-        [lastFill, memory, prefix, update, write],
+        [memory, prefix, update, write],
     );
     const pickRecord = useCallback(
         (key: string) => {
@@ -320,22 +312,13 @@ function usePart(part: Part | undefined, env: Env): (PartView & { fill: RowFill 
         const before = lastAnswer.current;
         lastAnswer.current = { prefix, answer: now };
         if (!part?.question || !prefix || before.prefix !== prefix || before.answer === now) return;
-        write(answerCells(yes, lastFill(), rowRef.current, part));
+        write(answerCells(yes, stateRef.current.fill, rowRef.current, part));
         broughtCells.delete(prefix);
         opened.current.auto = true;
         update({ fill: null, changing: true });
         if (yes && wanted.current) pickRecord(wanted.current);
         wanted.current = null;
-    }, [lastFill, no, part, pickRecord, prefix, update, write, yes]);
-
-    // The row became one of clustered land only after its land was picked.
-    useEffect(() => {
-        const { fill } = stateRef.current;
-        if (!active || !part?.prefix || !part.registered || !fill || !rowRef.current[part.landId]) return;
-        if (String(rowRef.current[part.registered] ?? '') !== '') return;
-        const record = fill.source === 'earlier' ? records.find((item) => item.key === fill.key) : undefined;
-        write({ [part.registered]: record ? notRegistered(record.row, part) : false });
-    }, [active, part, records, state.fill, write]);
+    }, [no, part, pickRecord, prefix, update, write, yes]);
 
     // The only land, and the only crop on it, are chosen by themselves.
     useEffect(() => {
@@ -399,11 +382,9 @@ function FillingTable({ config }: { config: Config }) {
     const values = useSelector((state: WidgetRootState) => state.widget.values as Record<string, any>);
     const table = String(config['widget-id'] ?? '');
     const columns: Config[] = config['widget-data-columns'] ?? NO_COLUMNS;
+    const parts = useMemo(() => rowParts(columns), [columns]);
     const prefix = useMemo(() => openPrefix(values, table, columns), [columns, table, values]);
     const row = useMemo(() => (prefix ? rowOf(values, prefix, columns) : {}), [columns, prefix, values]);
-    // Which land "Is plot registered?" belongs to changes with the row's cluster status.
-    const clusterStatus = String((row as Row).cluster_status ?? '');
-    const parts = useMemo(() => rowParts(columns, clusterStatus), [clusterStatus, columns]);
 
     const top = (name: string) => topValue(values, name);
     const farmerId = top('farmer_id');
