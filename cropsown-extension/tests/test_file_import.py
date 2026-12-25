@@ -105,7 +105,7 @@ CHILD_GROUPS = 3
 # Child fields no file column fills: read-only (the registry fills them), removed from the form by an overlay
 # (computed by the server), or never shown (the nutrient and
 # climate infestation fields, whose infestation types are not in Master Data).
-CLUSTER_NOT_IMPORTED = {'cluster_id', 'cluster_area_hectare', 'start_month', 'start_day', 'end_month', 'end_day'}
+CLUSTER_NOT_IMPORTED = {'cluster_area_hectare', 'start_month', 'start_day', 'end_month', 'end_day'}
 CHILD_NOT_IMPORTED = {
     'cs_cluster_details': CLUSTER_NOT_IMPORTED, 'cs_cultivation_cluster_details': CLUSTER_NOT_IMPORTED,
     'cs_infestation_details': {'infestation_id', 'nutrient_type', 'nutrient_name', 'nutrient_control_method',

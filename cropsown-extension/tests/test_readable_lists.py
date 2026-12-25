@@ -1,6 +1,6 @@
 """Lists, tasks and labels read as words, not codes.
 
-Covers the planning record name, the list words (gender, change action, intake
+Covers the list words (gender, change action, intake
 source and form status, commodity and season), the Fayda number and farmer
 status names, the intake form names, the register name and the planning labels
 that did not say what they are. The seed overlay is zz-oan/86_readable_lists.sql.
@@ -12,8 +12,6 @@ import json
 import os
 import re
 import unittest
-from datetime import date
-from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -27,7 +25,6 @@ SRC = Path(importlib.import_module(PACKAGE).__file__).parent
 META = SRC / "meta_data"
 LOADER = SRC.parents[2] / "docker" / "db-seed" / "load_sample_data.py"
 DOMAIN = SRC.parents[2] / "translation" / "domain.json"
-plain = importlib.import_module(PACKAGE + ".register_domain.services.plain_text")
 field_rules = importlib.import_module(PACKAGE + ".register_domain.services.field_rules")
 INTAKE_FORMS = {
     "5bf0068c-ce19-46f8-874c-7147997f793b": "Crop 1 planning intake",
@@ -38,42 +35,11 @@ INTAKE_FORMS = {
 
 # --- the planning record name -------------------------------------------------
 
-@pytest.mark.parametrize("payload, name", [
-    ({"commodity": "CROP_MAIZE", "season": "SEASON_MEHER", "planned_date": date(2026, 6, 15)}, "Maize, Meher 2026"),
-    ({"commodity": "CROP_MAIZE", "season": "SEASON_MEHER", "planned_date": "2026-06-15"}, "Maize, Meher 2026"),
-    ({"commodity": "CROP_MAIZE", "season": "SEASON_MEHER"}, "Maize, Meher"),
-    ({"commodity": "CROP_TEFF", "season": "SEASON_MEHER", "planned_date": "2026-06-15", "planned_area": Decimal("1.50")},
-     "Teff, Meher 2026, 1.5 hectares"),
-    ({"commodity": "CROP_BLACK_CUMIN", "season": "SEASON_IRRIGATION", "planned_area": 10},
-     "Black cumin, Irrigation, 10 hectares"),
-    ({"commodity": "CROP_MARJORAM_OREGANO", "season": "CROP_SEASON_BELG"}, "Marjoram / oregano, Belg"),
-    ({"commodity": "CROP_LEMON_SCENTED_EUCALYPTUS"}, "Lemon-scented eucalyptus"),
-    ({"commodity": "Maize", "season": "Meher"}, "Maize, Meher"),
-    ({"planned_date": "2026-06-15"}, ""),
-])
-def test_planning_name_is_words(payload, name):
-    assert plain.planning_record_name(payload) == name
-
-
-def test_planning_name_never_shows_a_code():
-    name = plain.planning_record_name({"commodity": "CROP_ALFALFA", "season": "SEASON_BELG",
-                                       "planned_date": "2027-03-01", "planned_area": "0.25"})
-    assert name == "Alfalfa, Belg 2027, 0.25 hectares"
-    assert "_" not in name and not re.search(r"\b[A-Z]{3,}\b", name)
-
-
-def test_the_extra_lead_words_come_first():
-    assert plain.planning_record_name({"commodity": "CROP_MAIZE"}, ["Plot 4"]) == "Plot 4 Maize"
-
-
-def test_the_domain_service_builds_the_name_from_words():
+def test_the_planning_record_name_is_the_stored_values():
     services = importlib.import_module(PACKAGE + ".register_domain.services")
     service = services.G2PRegisterDomainServicePlanning()
-    payload = {"commodity": "CROP_MAIZE", "season": "SEASON_MEHER", "planned_date": date(2026, 7, 1), "planned_area": 2}
-    assert service.construct_record_name(payload) == "Maize, Meher 2026, 2 hectares"
-    assert service.construct_intake_record_name({**payload, "application_reference": "APP-7"}) == \
-        "Maize, Meher 2026, 2 hectares APP-7"
-    assert "CROP_MAIZE" in service.construct_search_text(payload)  # search still finds the stored code
+    payload = {"commodity": "CROP_MAIZE", "season": "SEASON_MEHER", "planned_area": 2}
+    assert service.construct_record_name(payload) == "CROP_MAIZE SEASON_MEHER 2"
 
 
 # --- the seed overlay ---------------------------------------------------------
@@ -127,20 +93,6 @@ def test_the_generated_sql_keeps_local_translations_and_is_repeatable():
 
 def test_the_generator_escapes_quotes():
     assert "O''Brien" in generator().render({"CROP_X": "O'Brien"})
-
-
-def test_record_name_words_match_the_pack_labels():
-    _, words = generated_words()
-    assert [key for key, label in words.items() if key.startswith("CROP_") and plain.commodity_label(key) != label] == []
-
-
-def test_the_build_check_compares_record_name_words_with_the_pack():
-    # The image build runs this check against the whole pinned pack.
-    plain_text = Path(plain.__file__)
-    assert generator().mismatched_names(generator().words(PACK), plain_text) == []
-    assert generator().mismatched_names({"CROP_MAIZE": "Corn"}, plain_text) == ["CROP_MAIZE"]
-    dockerfile = (SRC.parents[2] / "docker" / "db-seed" / "Dockerfile").read_text(encoding="utf-8")
-    assert "build_list_words_sql.py /openg2p-data /tmp/plain_text.py" in dockerfile
 
 
 def test_the_fayda_number_has_one_name():

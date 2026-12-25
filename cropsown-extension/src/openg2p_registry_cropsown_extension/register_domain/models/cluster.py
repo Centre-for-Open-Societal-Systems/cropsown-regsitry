@@ -13,7 +13,6 @@ from sqlalchemy import Boolean, Date, Integer, Numeric, String, select
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..services import G2PRegisterDomainServiceCluster
-from ..services.cluster_ids import register_cluster_id_generation
 from .enums import AgroEcologicalZoneEnum
 
 
@@ -128,7 +127,3 @@ class G2PIntakeFormCluster(G2PIntakeForm, G2PRegister, G2PCluster, G2PGeo):
     def get_record_name_fields(self) -> str:
         """Return cluster information record_name from domain service implementation."""
         return G2PRegisterDomainServiceCluster().construct_record_name(self.to_dict())
-
-
-# Cluster ID: filled on save when the row has none (services/cluster_ids.py).
-register_cluster_id_generation(G2PIntakeFormCluster, G2PRegisterCluster)
