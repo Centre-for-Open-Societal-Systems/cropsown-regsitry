@@ -5733,6 +5733,34 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-data-path": "0c0343ca-bac1-5c41-ae5d-72476fa21033.records",
        "widget-data-columns": [
         {
+         "widget": "text",
+         "column-key": "land_id",
+         "widget-type": "input",
+         "widget-label": "Land ID",
+         "widget-readonly": true,
+         "widget-data-path": "land_id"
+        },
+        {
+         "widget": "select",
+         "column-key": "commodity",
+         "widget-type": "input",
+         "widget-label": "Crop",
+         "widget-readonly": true,
+         "widget-data-path": "commodity",
+         "widget-data-source": {
+          "type": "api",
+          "method": "POST",
+          "params": {
+           "page_size": 300,
+           "attribute_id": "CROP_COMMODITY"
+          },
+          "service": "attributes",
+          "endpoint": "values",
+          "labelKey": "value_display",
+          "valueKey": "value_code"
+         }
+        },
+        {
          "widget": "select",
          "column-key": "created_by",
          "widget-type": "input",
@@ -5836,6 +5864,34 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-required": false,
        "widget-data-path": "62098187-a3f7-517a-be6d-b25da981153e.records",
        "widget-data-columns": [
+        {
+         "widget": "text",
+         "column-key": "land_id",
+         "widget-type": "input",
+         "widget-label": "Land ID",
+         "widget-readonly": true,
+         "widget-data-path": "land_id"
+        },
+        {
+         "widget": "select",
+         "column-key": "primary_commodity",
+         "widget-type": "input",
+         "widget-label": "Crop",
+         "widget-readonly": true,
+         "widget-data-path": "primary_commodity",
+         "widget-data-source": {
+          "type": "api",
+          "method": "POST",
+          "params": {
+           "page_size": 300,
+           "attribute_id": "CROP_COMMODITY"
+          },
+          "service": "attributes",
+          "endpoint": "values",
+          "labelKey": "value_display",
+          "valueKey": "value_code"
+         }
+        },
         {
          "widget": "select",
          "column-key": "created_by",
@@ -5941,6 +5997,34 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-data-path": "c9ee1d48-93b5-52d5-a8fc-280266a39c10.records",
        "widget-data-columns": [
         {
+         "widget": "text",
+         "column-key": "land_id",
+         "widget-type": "input",
+         "widget-label": "Land ID",
+         "widget-readonly": true,
+         "widget-data-path": "land_id"
+        },
+        {
+         "widget": "select",
+         "column-key": "commodity",
+         "widget-type": "input",
+         "widget-label": "Crop",
+         "widget-readonly": true,
+         "widget-data-path": "commodity",
+         "widget-data-source": {
+          "type": "api",
+          "method": "POST",
+          "params": {
+           "page_size": 300,
+           "attribute_id": "CROP_COMMODITY"
+          },
+          "service": "attributes",
+          "endpoint": "values",
+          "labelKey": "value_display",
+          "valueKey": "value_code"
+         }
+        },
+        {
          "widget": "select",
          "column-key": "created_by",
          "widget-type": "input",
@@ -6044,6 +6128,34 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-required": false,
        "widget-data-path": "3392fa94-39fa-5eb7-891d-e593ab973e21.records",
        "widget-data-columns": [
+        {
+         "widget": "text",
+         "column-key": "land_id",
+         "widget-type": "input",
+         "widget-label": "Land ID",
+         "widget-readonly": true,
+         "widget-data-path": "land_id"
+        },
+        {
+         "widget": "select",
+         "column-key": "primary_commodity",
+         "widget-type": "input",
+         "widget-label": "Crop",
+         "widget-readonly": true,
+         "widget-data-path": "primary_commodity",
+         "widget-data-source": {
+          "type": "api",
+          "method": "POST",
+          "params": {
+           "page_size": 300,
+           "attribute_id": "CROP_COMMODITY"
+          },
+          "service": "attributes",
+          "endpoint": "values",
+          "labelKey": "value_display",
+          "valueKey": "value_code"
+         }
+        },
         {
          "widget": "select",
          "column-key": "created_by",
@@ -6149,6 +6261,42 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-data-path": "ee41a5f0-a5b6-5a9c-a853-f5c728e4d4b2.records",
        "widget-data-columns": [
         {
+         "widget": "text",
+         "column-key": "land_id",
+         "widget-type": "input",
+         "widget-label": "Land ID",
+         "widget-readonly": true,
+         "widget-data-path": "land_id"
+        },
+        {
+         "widget": "text",
+         "column-key": "cluster_land_id",
+         "widget-type": "input",
+         "widget-label": "Land ID (cluster)",
+         "widget-readonly": true,
+         "widget-data-path": "cluster_land_id"
+        },
+        {
+         "widget": "select",
+         "column-key": "commodity",
+         "widget-type": "input",
+         "widget-label": "Crop",
+         "widget-readonly": true,
+         "widget-data-path": "commodity",
+         "widget-data-source": {
+          "type": "api",
+          "method": "POST",
+          "params": {
+           "page_size": 300,
+           "attribute_id": "CROP_COMMODITY"
+          },
+          "service": "attributes",
+          "endpoint": "values",
+          "labelKey": "value_display",
+          "valueKey": "value_code"
+         }
+        },
+        {
          "widget": "select",
          "column-key": "created_by",
          "widget-type": "input",
@@ -6252,6 +6400,42 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-required": false,
        "widget-data-path": "c40d0a7c-9f31-5c89-9743-e83d6d6c7683.records",
        "widget-data-columns": [
+        {
+         "widget": "text",
+         "column-key": "land_id",
+         "widget-type": "input",
+         "widget-label": "Land ID",
+         "widget-readonly": true,
+         "widget-data-path": "land_id"
+        },
+        {
+         "widget": "text",
+         "column-key": "cluster_land_id",
+         "widget-type": "input",
+         "widget-label": "Land ID (cluster)",
+         "widget-readonly": true,
+         "widget-data-path": "cluster_land_id"
+        },
+        {
+         "widget": "select",
+         "column-key": "commodity",
+         "widget-type": "input",
+         "widget-label": "Crop",
+         "widget-readonly": true,
+         "widget-data-path": "commodity",
+         "widget-data-source": {
+          "type": "api",
+          "method": "POST",
+          "params": {
+           "page_size": 300,
+           "attribute_id": "CROP_COMMODITY"
+          },
+          "service": "attributes",
+          "endpoint": "values",
+          "labelKey": "value_display",
+          "valueKey": "value_code"
+         }
+        },
         {
          "widget": "select",
          "column-key": "created_by",
