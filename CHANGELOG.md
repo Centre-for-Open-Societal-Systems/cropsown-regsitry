@@ -14,11 +14,6 @@ the git log and the pull requests.
 
 ### Changed
 
-- The four crop forms ask in one order: the same in Planning and Cultivation, and the same in Sowing and Harvest, with
-  Variety next to Crop. Land details always show and are read-only; of the land only the Land ID is required. "Plot
-  Category" is "Crop life cycle" and sits with the crop, the question reads "Is there an approved plan?" or "Is there an
-  earlier record?", and Harvest shows the Season. The development agent and supervisor are no longer asked; what is
-  stored stays, and ODK and file import still send them.
 - Crop by category (G2R-921): in Add crop planning and Add cultivation the Crop list shows only the crops of the
   chosen Crop category in Master Data. Choosing a crop fills Scientific name (and Local name and, in Planning, Growth
   duration once Master Data has them) and clears those Master Data has none for; Cropping system is filled only when
@@ -34,6 +29,11 @@ the git log and the pull requests.
 - New intake lists the forms in crop stage order (G2R-917): Planning, Cultivation, Sowing, Harvesting. OpenG2P sorts
   them by their key, so the keys are now `Crop 1 planning intake` to `Crop 4 harvesting intake`; the names people see
   stay the same in every language. Approval tasks raised before the change show the form's English name.
+- The four crop forms ask in one order: the same in Planning and Cultivation, and the same in Sowing and Harvest, with
+  Variety next to Crop. Land details always show and are read-only; of the land only the Land ID is required. "Plot
+  Category" is "Crop life cycle" and sits with the crop, the question reads "Is there an approved plan?" or "Is there an
+  earlier record?", and Harvest shows the Season. The development agent and supervisor are no longer asked; what is
+  stored stays, and ODK and file import still send them.
 - Farmer look-up on screen (G2R-922): a complete Farmer ID or FAN finds the farmer among the records already in Crop,
   fills the other identifier and shows the farmer's name, gender and place under the field. A farmer not in Crop yet
   is still fetched from the Farmer Registry at Next.
