@@ -3,9 +3,9 @@
 When a request carries a code that is not on its Master Data list (a stale
 form value, ODK or file import), core says
 "record 0: commodity='CROP_NOT_REAL' is not a value of CROP_COMMODITY (permitted: ...)".
-That names a record number, a database field, a list id and every permitted
-code. It is reworded here to "Crop: choose a crop from the list." with the
-field name the form shows, for every Master Data backed field on the crop forms.
+It is reworded here to "Crop: choose a crop from the list." with the field
+name the form shows. LAND_WORDS of a form row are not checked: they come from
+the Farmer Registry, where they can be plain words instead of codes.
 
 The sentence is a registry translation (validation_code_choice), so it can be
 changed in the registry's language data; this module holds the default.
@@ -33,17 +33,14 @@ FIELDS = {
     "planned_fertilizer_type": ("Planned fertilizer type", "a fertilizer type"),
     "actual_fertilizer_type": ("Actual fertilizer type", "a fertilizer type"),
     "fertilizer_type": ("Actual fertilizer type", "a fertilizer type"),
-    "water_source": ("Water source", "one"),
     "water_source_method": ("Water application method", "one"),
     "water_source_frequency": ("Watering frequency", "one"),
-    "cultivation_type": ("Cultivation type", "one"),
     "land_prep_method": ("Land preparation method", "one"),
     "cluster_status": ("Cluster / non-cluster status", "one"),
     "infestation_type": ("Type of infestation", "one"),
     "pest_type": ("Pest type", "a pest"),
     "weed_type": ("Weed type", "a weed"),
     "disease_type": ("Disease type", "a disease"),
-    "pest_name": ("Pest name", "a pest"),
     "pesticide_method": ("Pest control method", "one"),
     "seed_class": ("Seed type", "a seed type"),
     "actual_seed_class": ("Actual seed type", "a seed type"),
@@ -54,6 +51,7 @@ FIELDS = {
     "growth_stage": ("Growth stage", "a growth stage"),
     "severity_level": ("Severity level", "a severity level"),
 }
+LAND_WORDS = {"ownership_type", "soil_fertility_type"}
 
 _PROBLEM = re.compile(
     r"""record \d+: (\w+)=('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*") is not a value of (\S+) \(permitted: ([^)]*)\)"""
@@ -107,6 +105,8 @@ def install_attribute_messages():
 
     class AttributeValueValidator(G2PAttributeValueValidator):
         async def validate_records(self, records, *, field_map=None):
+            records = [{field: value for field, value in record.items()
+                        if field not in LAND_WORDS or record.get("sync_id") == "INGESTED"} for record in records]
             try:
                 return await super().validate_records(records, field_map=field_map)
             except G2PRegistryException as error:
