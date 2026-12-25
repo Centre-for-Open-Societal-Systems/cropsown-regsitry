@@ -22,6 +22,7 @@ FIELDS = {
     "primary_commodity": ("Primary commodity", "a crop"),
     "secondary_commodity": ("Secondary commodity", "a crop"),
     "season": ("Season", "a season"),
+    "plot_category": ("Plot category", "a category"),
     "crop_year": ("Crop year", "a year"),
     "production_season": ("Production season", "a season"),
     "cluster_season": ("Season (cluster)", "a season"),
@@ -51,7 +52,7 @@ FIELDS = {
     "growth_stage": ("Growth stage", "a growth stage"),
     "severity_level": ("Severity level", "a severity level"),
 }
-LAND_WORDS = {"plot_category", "ownership_type", "soil_fertility_type"}
+LAND_WORDS = {"ownership_type", "soil_fertility_type"}
 
 _PROBLEM = re.compile(
     r"""record \d+: (\w+)=('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*") is not a value of (\S+) \(permitted: ([^)]*)\)"""

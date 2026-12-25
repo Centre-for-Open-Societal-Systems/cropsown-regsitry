@@ -56,6 +56,8 @@ def _master_data_fields():
 def test_every_master_data_field_on_the_forms_has_a_label_and_a_noun():
     found = _master_data_fields()
     assert len(found) >= 20
+    assert messages.LAND_WORDS <= found  # never refused, so no sentence names them
+    found -= messages.LAND_WORDS
     assert sorted(found - set(messages.FIELDS)) == []
     for field in found:
         label, noun = messages.FIELDS[field]

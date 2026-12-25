@@ -381,7 +381,7 @@ Import configuration: `file_import_to_crop_harvesting_intake`.
 
 ## Code lists
 
-The codes below are what Master Data serves (the `value_code` of each value, never the label). The template does not translate them; the registry checks every dropdown code against Master Data when the intake is saved (setting `validate_attribute_values`, on in the developer stack), so a code that Master Data does not hold fails the row with the column named. `plot_category`, `ownership_type` and `soil_fertility_type` are not checked: the Farmer Registry may hold plain words for them. Only the yes/no columns, crop maturity status and the fixed infestation choices are listed in the tables above instead.
+The codes below are what Master Data serves (the `value_code` of each value, never the label). The template does not translate them; the registry checks every dropdown code against Master Data when the intake is saved (setting `validate_attribute_values`, on in the developer stack), so a code that Master Data does not hold fails the row with the column named. `ownership_type` and `soil_fertility_type` are not checked: the Farmer Registry may hold plain words for them. Only the yes/no columns, crop maturity status and the fixed infestation choices are listed in the tables above instead.
 
 ### CROP_SEASON
 

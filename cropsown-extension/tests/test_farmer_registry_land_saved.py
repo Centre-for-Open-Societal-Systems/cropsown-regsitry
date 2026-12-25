@@ -1,8 +1,8 @@
 """A land from the Farmer Registry goes through the four forms unchanged: save, Submit, approval, the live
 and history rows, the texts the record is found by, the record sent out and the reporting views.
 
-Three kinds of land: with the codes of region to kebele; with a kebele name only and nothing above it; and
-that same land without a Land ID. None has a latitude or longitude; soil, ownership and use are plain words.
+Four kinds of land: with the codes of region to kebele; with a kebele name only and nothing above it; that
+same land without a Land ID; and one without an area, soil or ownership. None has a latitude or longitude.
 
 Real PostgreSQL, the register metadata and the platform's own services and ingest task; only the approval
 workflow and Master Data are stood in for. Runs in the metadata rehearsal (FARMER_TEST_DATABASE_URL)."""
@@ -29,13 +29,15 @@ FARMER, FAN = "FR-0000000001", "1111222233334444"
 CROP_SOWN = "6b06a95a-9a6c-5a33-a33d-c1625716c59c"
 SEASON = {"crop_year": "2026", "production_season": "SEASON_MEHER"}
 
-WORDS = {"soil_fertility_type": "Fairly good", "ownership_type": "Family land", "plot_category": "Grazing",
+WORDS = {"soil_fertility_type": "Fairly good", "ownership_type": "Family land", "land_area": 5,
          "latitude": None, "longitude": None}
 CODES = {"region": "ET04", "zone": "ET0404", "woreda": "ET040404", "kebele": "40404888003"}
 NAME_ONLY = {"region": None, "zone": None, "woreda": None, "kebele": "Example 01"}
 LANDS = {"codes": {**CODES, "land_id": "9657"},
          "kebele_name": {**NAME_ONLY, "land_id": "9658"},
-         "no_land_id": {**NAME_ONLY, "land_id": None}}
+         "no_land_id": {**NAME_ONLY, "land_id": None},
+         "gaps": {**NAME_ONLY, "land_id": "9659", "land_area": None, "soil_fertility_type": None,
+                  "ownership_type": None}}
 PLACE = ("region", "zone", "woreda", "kebele")
 
 # The stage's model and what its row says besides the land.
@@ -123,7 +125,7 @@ class FarmerRegistryLandSavedTests(unittest.IsolatedAsyncioTestCase):
             for section in sections.values():
                 for field, attribute in validator.field_map_from_ui_schema(section.section_ui_schema).items():
                     if field in ("soil_fertility_type", "ownership_type", "plot_category"):
-                        codes[attribute] = {"A_CODE"}
+                        codes[attribute] = {"ANNUAL_CROP"}
         self.assertEqual(len(codes), 3)
         for patched in (patch.object(type(validator), "enabled", True),
                         patch.object(validator, "_load", AsyncMock(return_value=codes)),
@@ -138,7 +140,7 @@ class FarmerRegistryLandSavedTests(unittest.IsolatedAsyncioTestCase):
         form_id, sections = self.sections[stage]
         season = next(name for name in sections if name.endswith("intake_season"))
         _, values = FORMS[stage]
-        row = {"commodity": "faba_bean", "land_area": 5, "is_plot_not_registered": False, **WORDS, **land, **values}
+        row = {"commodity": "faba_bean", "plot_category": "ANNUAL_CROP", "is_plot_not_registered": False, **WORDS, **land, **values}
         if stage in ANSWER:
             row[ANSWER[stage]] = bool(land["land_id"])  # without a Land ID no earlier record can be named
         submission_id, record_id = None, str(uuid4())
@@ -182,7 +184,6 @@ class FarmerRegistryLandSavedTests(unittest.IsolatedAsyncioTestCase):
                         for field, value in expected.items():
                             if field in columns:
                                 self.assertEqual(getattr(record, field), value, f"{table} {field}")
-                    self.assertEqual(live.land_area, 5)
                     self.assertIn("faba_bean", live.record_name)
                     self.assertIn("faba_bean", live.search_text)
                     self.assertNotIn("None", live.record_name + live.search_text)
@@ -219,6 +220,9 @@ class FarmerRegistryLandSavedTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_a_land_with_a_kebele_name_only(self):
         await self.check_kind("kebele_name")
+
+    async def test_a_land_without_an_area_soil_or_ownership(self):
+        await self.check_kind("gaps")
 
     async def test_a_land_without_a_land_id(self):
         await self.check_kind("no_land_id")

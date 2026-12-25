@@ -79,9 +79,9 @@ def test_two_clusters_without_a_land_id_are_not_duplicates():
                                   [{**cluster, "land_id": "C1"} for _ in range(2)], Session())
 
 
-# What the Farmer Registry often holds: no region, zone or woreda, a kebele name, words for soil and use.
+# What the Farmer Registry often holds: no region, zone or woreda, a kebele name, words for soil and ownership.
 WORDS = {"region": None, "zone": "", "woreda": None, "kebele": "Example kebele", "soil_fertility_type": "Fairly good",
-         "ownership_type": "Family land", "plot_category": "Grazing", "latitude": None, "longitude": None}
+         "ownership_type": "Family land", "latitude": None, "longitude": None}
 
 
 @pytest.mark.parametrize("name", STAGES)
@@ -96,6 +96,20 @@ def test_land_values_as_the_farmer_registry_has_them_are_accepted_and_kept(name,
 
 
 @pytest.mark.parametrize("name", STAGES)
+@pytest.mark.parametrize("own", [None, ""])
+@pytest.mark.parametrize("before", [None, 0])
+@pytest.mark.parametrize("answer", [True, False, None])
+def test_a_land_without_a_total_area_soil_or_ownership_sets_no_limit(name, own, before, answer):
+    service, extra = STAGES[name]
+    extra = {key: answer if key.startswith("is_") else value for key, value in extra.items()}
+    earlier = [{"land_id": "L1", **SEASON, "commodity": crop, "land_area": before} for crop in ("faba_bean", "teff")]
+    rows = [row(extra, land_id="L1", commodity=crop, land_area=own, soil_fertility_type=None, ownership_type="",
+                is_plot_not_registered=False) for crop in ("faba_bean", "teff")]
+    save(service, rows, Session(plannings=earlier, cultivations=earlier, sowings=earlier))
+    assert [r["land_area"] or None for r in rows] == [None, None]
+
+
+@pytest.mark.parametrize("name", STAGES)
 def test_one_land_id_may_come_with_two_locations(name):
     service, extra = STAGES[name]
     save(service, [row(extra, land_id="L1", land_area=9, region="ET04", kebele="ET04040101"),
@@ -103,8 +117,7 @@ def test_one_land_id_may_come_with_two_locations(name):
          Session())
 
 
-@pytest.mark.parametrize("field, listed", [("soil_fertility_type", "SOIL_FERTILITY"), ("plot_category", "PLOT_CATEGORY"),
-                                           ("ownership_type", "LAND_OWNERSHIP_TYPE")])
+@pytest.mark.parametrize("field, listed", [("soil_fertility_type", "SOIL_FERTILITY"), ("ownership_type", "LAND_OWNERSHIP_TYPE")])
 def test_the_master_data_check_lets_land_words_pass_and_still_refuses_other_codes(field, listed, monkeypatch):
     from openg2p_fastapi_common.context import component_registry
     from openg2p_registry_core.services import g2p_attribute_value_validator as validation
@@ -126,6 +139,10 @@ def test_the_master_data_check_lets_land_words_pass_and_still_refuses_other_code
         with pytest.raises(G2PRegistryException) as error:
             asyncio.run(validator.validate_records([{field: "Any word", "commodity": "NOPE"}], field_map=fields))
         assert error.value.message == "Crop: choose a crop from the list."
+        with pytest.raises(G2PRegistryException) as error:  # it describes the crop, not the land
+            asyncio.run(validator.validate_records([{"plot_category": "Any word"}],
+                                                   field_map={"plot_category": listed}))
+        assert error.value.message == "Plot category: choose a category from the list."
     finally:
         component_registry[:] = registered
 
@@ -223,13 +240,14 @@ def test_rows_of_one_land_are_added_up_against_its_largest_total_area(name, meth
 
 
 def test_approval_adds_the_areas_of_one_land_up_against_its_largest_total_area():
-    def approve(planned):
+    def approve(planned, areas=(2, 3)):
         rows = [SimpleNamespace(land_id="L1", land_area=area, planned_area=used, actual_crop_area=None, area_sown=None)
-                for area, used in ((2, 1.5), (3, planned))]
+                for area, used in zip(areas, (1.5, planned))]
         found = SimpleNamespace(scalars=lambda: SimpleNamespace(all=lambda: rows))
         asyncio.run(G2PRegisterDomainServiceCropSown()._check_crop_area_within_plot(
             SimpleNamespace(internal_record_id="rec-1"), SimpleNamespace(execute=AsyncMock(return_value=found))))
 
     approve(1.4)
+    approve(9, (None, None))  # no area, no limit
     with pytest.raises(G2PRegistryException):
         approve(1.6)
