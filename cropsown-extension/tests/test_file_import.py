@@ -253,7 +253,8 @@ def test_columns_are_the_register_fields_and_every_column_is_read(form):
     result = render(form, full_row(form))
     record = result[spec['details']][0]
     assert set(record) >= columns - IDENTITY - GEO
-    assert set(record) <= set(details)
+    # sync_id is not on the form: it marks the row as not entered there.
+    assert set(record) <= set(details) | {'sync_id'} and record['sync_id'] == 'INGESTED'
     assert result[spec['season']] == [{'crop_year': '2026', 'production_season': 'SEASON_MEHER'}]
 
 
@@ -304,7 +305,7 @@ def test_planning_row_maps_columns_to_the_sections_of_the_form():
     assert result['cs_planning_details'] == [{
         'land_id': 'L1', 'commodity': 'CROP_TEFF', 'land_area': 1.5, 'planned_labor': 4, 'is_plot_not_registered': False,
         'cropping_system': 'CSYS_PURE', 'start_gc': '2026-06-01', 'region': 'ET04', 'zone': 'ET0404',
-        'latitude': '9.0', 'longitude': '38.7', 'season': 'SEASON_MEHER'}]
+        'latitude': '9.0', 'longitude': '38.7', 'season': 'SEASON_MEHER', 'sync_id': 'INGESTED'}]
     assert 'cs_cropsown_location' not in result  # the Address comes from the Farmer Registry
     location = result['crop_farmer_lookup'][0]
     assert location['geo_lowest_level_value_id'] == 'ET0404'
@@ -358,10 +359,12 @@ def test_sowing_and_harvest_cluster_status_are_lists_and_headers_ignore_case():
                                'cluster_land_id': 'C1', 'cluster_status': 'cluster; independent'})
     assert sowing['cs_sowing_details'][0] == {
         'land_id': 'L1', 'commodity': 'CROP_TEFF', 'area_sown': 1.0, 'sowing_date': '2026-06-01', 'cluster_land_id': 'C1',
-        'cluster_season': 'SEASON_MEHER', 'cluster_status': ['CLUSTERED', 'INDEPENDENT'], 'season': 'SEASON_MEHER'}
+        'cluster_season': 'SEASON_MEHER', 'cluster_status': ['CLUSTERED', 'INDEPENDENT'], 'season': 'SEASON_MEHER',
+        'sync_id': 'INGESTED'}
     harvest = render('harvesting', {**BASE, **NEEDED['harvesting'], 'land_id': 'L1', 'qty_harvested': '12'})
     assert harvest['cs_harvest_details'][0] == {
-        'land_id': 'L1', 'commodity': 'CROP_TEFF', 'harvest_date': '2026-10-01', 'qty_harvested': 12.0}
+        'land_id': 'L1', 'commodity': 'CROP_TEFF', 'harvest_date': '2026-10-01', 'qty_harvested': 12.0,
+        'sync_id': 'INGESTED'}
 
 
 @pytest.mark.parametrize('form,change,message', [
