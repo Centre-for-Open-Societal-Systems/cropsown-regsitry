@@ -39,3 +39,8 @@ installCalendarPopupPlacement();
 // fields marked "oan-farmer-lookup" / "oan-plan-pick"; every other text field renders as before.
 import { OanTextWidget } from './OanTextWidget';
 widgetRegistry.register({ widget: 'text', component: OanTextWidget as never });
+
+// Replaces the native multi-select with a pass-through that closes its list after a tick and keeps the
+// list under its field when the row dialog grows (Cluster / non cluster status, Land preparation method).
+import { OanMultiSelectWidget } from './OanMultiSelectWidget';
+widgetRegistry.register({ widget: 'multi-select', component: OanMultiSelectWidget as never });
