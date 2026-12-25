@@ -154,7 +154,7 @@ test('a corrected Farmer ID or FAN drops what was filled from the old one', () =
   // The last fill went the other way (from the FAN), so the Farmer ID field drops nothing.
   assert.equal(stale({ ...filled, source: 'fayda_fan_id' }, '', '9000000000000001'), false);
   const component = read('ui/staff-ui/overrides/src/oan/widgets/OanTextWidget.tsx');
-  assert.match(component, /if \(isStaleFill\(lookupFills\.get\(pair\)[\s\S]*?dispatch\(setValues\(\{ \[mark\.other\]: '' \}/);
+  assert.match(component, /if \(isStaleFill\(lookupFills\.get\(pair\)[\s\S]*?fieldWrite\(valuesRef\.current, path, mark\.other, ''\)/);
   assert.match(component, /const filled = \{ source: widgetId, from: normalizeId\(mark\.kind, value\), value: fill \};\s*lookupFills\.set\(pair, filled\);/);
 });
 
@@ -265,4 +265,31 @@ test('the not-found note says when the Farmer Registry is asked: at Submit, not 
     'cropsown-extension/src/openg2p_registry_cropsown_extension/meta_data/registry-configurations/registry_languages.sql',
   ];
   for (const file of files) assert.doesNotMatch(read(file), /at the next step/, file);
+});
+
+test('a filled or cleared identifier is written where the field is shown and saved from', async () => {
+  const { shownValue, fieldWrite, isStaleFill } = await import('../ui/staff-ui/overrides/src/oan/widgets/lookups.ts');
+  // A saved section holds its values under the field's data path as well as under the field id.
+  const values = { sec: { farmer_id: 'FR-9000000002', fayda_fan_id: '9000000000000001' }, fayda_fan_id: '' };
+  assert.equal(shownValue(values, 'sec.farmer_id', 'fayda_fan_id'), '9000000000000001');
+  assert.deepEqual(fieldWrite(values, 'sec.farmer_id', 'fayda_fan_id', ''),
+    { fayda_fan_id: '', sec: { farmer_id: 'FR-9000000002', fayda_fan_id: '' } });
+  assert.deepEqual(fieldWrite({}, 'sec.farmer_id', 'fayda_fan_id', 'x'), { fayda_fan_id: 'x', sec: { fayda_fan_id: 'x' } });
+  assert.deepEqual(fieldWrite({}, '', 'fayda_fan_id', 'x'), { fayda_fan_id: 'x' });
+  assert.equal(shownValue({ fayda_fan_id: 'x' }, '', 'fayda_fan_id'), 'x');
+  // A field not loaded yet is not a corrected one: the saved identifier beside it stays.
+  const filled = { source: 'farmer_id', from: 'FR-9000000001', value: '9000000000000001' };
+  assert.equal(isStaleFill(filled, 'farmer_id', 'farmer_id', undefined, '9000000000000001'), false);
+  const widget = read('ui/staff-ui/overrides/src/oan/widgets/OanTextWidget.tsx');
+  assert.equal(widget.match(/fieldWrite\(valuesRef\.current, path, mark\.other/g)?.length, 2);
+});
+
+test('the hectare unit and the season and crop names of a plan are in the words of the screen', () => {
+  assert.equal(planLabel(plans[0], { SEASON_MEHER: 'መኸር' }, 'Land', 'ሄክታር'), 'Land DEMO-LAND-0002 · መኸር · CROP_MAIZE · 2 ሄክታር');
+  const widget = read('ui/staff-ui/overrides/src/oan/widgets/OanTextWidget.tsx');
+  assert.match(widget, /say\(t, 'oan_unit_hectare', 'ha'\)/);
+  assert.match(widget, /\[code, say\(t, name, name\)\]/);
+  const sql = read('cropsown-extension/src/openg2p_registry_cropsown_extension/meta_data/registry-configurations/registry_languages.sql');
+  assert.equal(sql.match(/"oan_unit_hectare":/g).length, 4);
+  assert.equal(JSON.parse(read('translation/domain.json')).oan_unit_hectare, 'ha');
 });

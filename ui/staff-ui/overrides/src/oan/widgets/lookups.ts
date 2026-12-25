@@ -113,10 +113,24 @@ export function writeFill(storage: StorageLike | undefined, key: string, filled:
     }
 }
 
+// A field of the same section as dataPath ("<section>.<field>"): the screen shows it, and Next saves it,
+// from under that path once the section holds it, else from the field's own id.
+export function shownValue(values: Row, dataPath: string, name: string): unknown {
+    const section = dataPath.split('.').slice(0, -1).join('.');
+    return values[section]?.[name] ?? values[name];
+}
+
+// The change that sets such a field, in both places.
+export function fieldWrite(values: Row, dataPath: string, name: string, value: unknown): Row {
+    const section = dataPath.split('.').slice(0, -1).join('.');
+    return section ? { [name]: value, [section]: { ...values[section], [name]: value } } : { [name]: value };
+}
+
 // The filled identifier no longer belongs once the one it came from changes. Only while the
 // field still holds what the look-up put there: a value typed over it is the user's.
 export function isStaleFill(filled: Filled | undefined, source: string, kind: IdKind, value: unknown, other: unknown): boolean {
-    return filled?.source === source && normalizeId(kind, value) !== filled.from && text(other) === filled.value;
+    // undefined: the field has not loaded its value yet.
+    return value !== undefined && filled?.source === source && normalizeId(kind, value) !== filled.from && text(other) === filled.value;
 }
 
 // A Crop sown record of the intake's crop year and season (either may be unknown yet).
@@ -129,25 +143,25 @@ export function sameSeason(record: Row, cropYear: unknown, season: unknown): boo
 export type Labels = Record<string, string>;
 
 // "Land LAND-1 · Meher · Maize · 1.5 ha": what tells one plan of the farmer from another.
-export function planLabel(plan: Row, labels: Labels = {}, landWord = 'Land'): string {
+export function planLabel(plan: Row, labels: Labels = {}, landWord = 'Land', unit = 'ha'): string {
     const named = (code: string) => (code ? labels[code] || code : '');
     const area = field(plan, 'planned_area') || field(plan, 'land_area');
     return [
         field(plan, 'land_id') ? `${landWord} ${field(plan, 'land_id')}` : '',
         named(field(plan, 'season')),
         named(field(plan, 'commodity')),
-        area ? `${area} ha` : '',
+        area ? `${area} ${unit}` : '',
     ]
         .filter(Boolean)
         .join(' · ');
 }
 
 // The active plans, with a key each, in the order the register gives them.
-export function planChoices(plans: Row[], labels: Labels = {}, landWord?: string): { key: string; label: string; plan: Row }[] {
+export function planChoices(plans: Row[], labels: Labels = {}, landWord?: string, unit?: string): { key: string; label: string; plan: Row }[] {
     return plans
         .filter((plan) => !field(plan, 'record_status') || field(plan, 'record_status') === 'ACTIVE')
         .filter((plan) => field(plan, 'land_id'))
-        .map((plan, index) => ({ key: field(plan, 'internal_record_id') || `plan-${index}`, label: planLabel(plan, labels, landWord), plan }));
+        .map((plan, index) => ({ key: field(plan, 'internal_record_id') || `plan-${index}`, label: planLabel(plan, labels, landWord, unit), plan }));
 }
 
 // The row cells the chosen plan sets: each named column the plan has a value for. The actual

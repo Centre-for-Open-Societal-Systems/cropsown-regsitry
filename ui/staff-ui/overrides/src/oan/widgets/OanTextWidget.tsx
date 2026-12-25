@@ -22,6 +22,7 @@ import {
     PLAN_PICK,
     cellsToClear,
     farmerDetails,
+    fieldWrite,
     fillKey,
     heldPlan,
     pageOf,
@@ -36,6 +37,7 @@ import {
     planCells,
     planChoices,
     rowPrefix,
+    shownValue,
     type FarmerDetails,
     farmerPlans,
     findFarmer,
@@ -73,13 +75,17 @@ function FarmerLookupField({ config }: { config: Config }) {
     const request = useHandler();
     const mark = config[FARMER_LOOKUP] as { kind: IdKind; other: string };
     const widgetId = String(config['widget-id'] ?? '');
-    const value = useSelector((state: WidgetRootState) => (state.widget.values as Record<string, unknown>)[widgetId]);
-    const other = useSelector((state: WidgetRootState) => (state.widget.values as Record<string, unknown>)[mark.other]);
+    const path = String(config['widget-data-path'] ?? '');
+    const values = useSelector((state: WidgetRootState) => state.widget.values as Record<string, unknown>);
+    const value = shownValue(values, path, widgetId);
+    const other = shownValue(values, path, mark.other);
     const [state, setState] = useState<{ status: 'idle' | 'looking' | 'found' | 'missing'; details?: FarmerDetails }>({ status: 'idle' });
 
     const pair = [widgetId, mark.other].sort().join('|');
     const otherRef = useRef(other);
     otherRef.current = other;
+    const valuesRef = useRef(values);
+    valuesRef.current = values;
     useEffect(() => {
         // A corrected identifier empties what was filled from the old one, then looks up again.
         const stored = fillKey(pageKey(), pair);
@@ -91,7 +97,7 @@ function FarmerLookupField({ config }: { config: Config }) {
             lookupFills.delete(pair);
             writeFill(session(), stored, undefined);
             otherRef.current = '';
-            dispatch(setValues({ [mark.other]: '' } as never));
+            dispatch(setValues(fieldWrite(valuesRef.current, path, mark.other, '') as never));
         }
         // Looked up only when this identifier is complete and the other one is still empty, i.e.
         // when the user enters one of them; the identifier the look-up fills does not look up again.
@@ -112,7 +118,7 @@ function FarmerLookupField({ config }: { config: Config }) {
                         const filled = { source: widgetId, from: normalizeId(mark.kind, value), value: fill };
                         lookupFills.set(pair, filled);
                         writeFill(session(), fillKey(pageKey(), pair), filled);
-                        dispatch(setValues({ [mark.other]: fill } as never));
+                        dispatch(setValues(fieldWrite(valuesRef.current, path, mark.other, fill) as never));
                     }
                     setState({ status: 'found', details });
                 })
@@ -202,7 +208,11 @@ function PlanPickField({ config }: { config: Config }) {
     }, [request, wanted, kind, String(id ?? ''), String(cropYear ?? ''), String(season ?? '')]);
 
     const landWord = say(t, 'Land ID', 'Land');
-    const choices = useMemo(() => planChoices(plans ?? [], labels, landWord), [plans, labels, landWord]);
+    const unit = say(t, 'oan_unit_hectare', 'ha');
+    const choices = useMemo(() => {
+        const names = Object.fromEntries(Object.entries(labels).map(([code, name]) => [code, say(t, name, name)]));
+        return planChoices(plans ?? [], names, landWord, unit);
+    }, [plans, labels, landWord, unit, t]);
     const [chosen, setChosen] = useState('');
     const label = say(t, 'oan_plan_pick', "The farmer's plans");
 
