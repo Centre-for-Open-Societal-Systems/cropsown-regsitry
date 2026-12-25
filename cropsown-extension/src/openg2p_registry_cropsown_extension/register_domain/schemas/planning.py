@@ -31,6 +31,7 @@ class G2PSchemaPlanning:
     zone: Optional[str] = None
     woreda: Optional[str] = None
     kebele: Optional[str] = None
+    other_kebele: Optional[str] = None
     gps_coordinate: Optional[str] = None
     latitude: Optional[str] = None
     longitude: Optional[str] = None

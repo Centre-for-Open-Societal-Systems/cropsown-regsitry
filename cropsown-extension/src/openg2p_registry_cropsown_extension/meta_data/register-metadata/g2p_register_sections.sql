@@ -1341,7 +1341,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         {
          "widget": "text",
          "column-key": "land_id",
-         "oan-plan-pick": {"when": "is_planning_record_created", "farmer": "farmer_id", "fan": "fayda_fan_id", "year": "crop_year", "season": "production_season", "fill": ["land_id", "commodity", "plot_category", "ownership_type", "land_area", "soil_fertility_type", "region", "zone", "woreda", "kebele", "latitude", "longitude", "season", "start_gc", "end_gc", "crop_category", "local_name", "scientific_name", "cropping_system", "crop_latitude", "crop_longitude", "seed_variety", "water_source", "water_source_method", "water_source_frequency"]},
+         "oan-plan-pick": {"when": "is_planning_record_created", "farmer": "farmer_id", "fan": "fayda_fan_id", "year": "crop_year", "season": "production_season", "fill": ["land_id", "commodity", "plot_category", "ownership_type", "land_area", "soil_fertility_type", "region", "zone", "woreda", "kebele", "other_kebele", "latitude", "longitude", "season", "start_gc", "end_gc", "crop_category", "local_name", "scientific_name", "cropping_system", "crop_latitude", "crop_longitude", "seed_variety", "water_source", "water_source_method", "water_source_frequency"]},
          "widget-type": "input",
          "column-group": "Land details",
          "widget-label": "Land ID",
@@ -1492,6 +1492,16 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "valueKey": "level_value_id",
           "dependsOn": "oan-parent-cell"
          }
+        },
+        {
+         "widget": "text",
+         "oan-fill": "land",
+         "column-key": "other_kebele",
+         "widget-type": "input",
+         "column-group": "Land details",
+         "widget-label": "Kebele (other)",
+         "widget-readonly": true,
+         "widget-data-path": "other_kebele"
         },
         {
          "widget": "oan-geo-point",
@@ -2490,6 +2500,20 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "valueKey": "level_value_id",
           "dependsOn": "oan-parent-cell"
          },
+         "widget-data-options": {
+          "action": "show",
+          "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}
+         }
+        },
+        {
+         "widget": "text",
+         "oan-fill": "land",
+         "column-key": "other_kebele",
+         "widget-type": "input",
+         "column-group": "Land details",
+         "widget-label": "Kebele (other)",
+         "widget-readonly": true,
+         "widget-data-path": "other_kebele",
          "widget-data-options": {
           "action": "show",
           "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}
@@ -3683,6 +3707,16 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          }
         },
         {
+         "widget": "text",
+         "oan-fill": "land",
+         "column-key": "other_kebele",
+         "widget-type": "input",
+         "column-group": "Land details",
+         "widget-label": "Kebele (other)",
+         "widget-readonly": true,
+         "widget-data-path": "other_kebele"
+        },
+        {
          "widget": "oan-geo-point",
          "oan-fill": "land",
          "column-key": "map_location",
@@ -4697,6 +4731,20 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "valueKey": "level_value_id",
           "dependsOn": "oan-parent-cell"
          },
+         "widget-data-options": {
+          "action": "show",
+          "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}
+         }
+        },
+        {
+         "widget": "text",
+         "oan-fill": "land",
+         "column-key": "other_kebele",
+         "widget-type": "input",
+         "column-group": "Land details",
+         "widget-label": "Kebele (other)",
+         "widget-readonly": true,
+         "widget-data-path": "other_kebele",
          "widget-data-options": {
           "action": "show",
           "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}
