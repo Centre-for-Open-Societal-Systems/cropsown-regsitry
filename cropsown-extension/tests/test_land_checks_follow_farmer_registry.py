@@ -189,7 +189,7 @@ def test_a_clustered_harvest_finds_the_sowing_by_its_cluster_land_id():
 
     record = {"is_cluster_land_recorded": True, "cluster_land_id": "C1", "cluster_area_harvested": 4}
     recorded(record, Asked(), harvest=True)
-    assert ":land IN (TRIM(land_id), TRIM(cluster_land_id))" in next(q for q in queries if "_sowings" in q)
+    assert "TRIM(cluster_land_id) = :land" in next(q for q in queries if "_sowings" in q)
     with pytest.raises(G2PRegistryException) as error:
         recorded(record, Asked())
     assert "No cluster planning or cultivation cluster record found" in error.value.message
