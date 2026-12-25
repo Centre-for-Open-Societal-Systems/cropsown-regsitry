@@ -65,6 +65,9 @@ the git log and the pull requests.
 
 ### Added
 
+- Enumeration tab on the crop record, read-only: for each stage and cluster table who entered it and when, who
+  approved it and when, and who collected it. An ODK form's sender becomes the surveyor when none was typed and the
+  account name is a name (letters only).
 - A production release from `main`: `ci/deploy/oan-chart-prod.json` pins the staging rc UAT ran with ATI's values from
   oan-helm `environments/ati`, and the operator actions `prod-dry-run` and `prod-deploy` on `main` deploy it to ATI
   (`ci/pipelines/prod.groovy`, `ci/deploy/deploy-prod.sh`): `--atomic`, a database backup reference required, and only
