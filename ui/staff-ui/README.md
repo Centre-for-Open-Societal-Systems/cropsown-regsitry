@@ -47,7 +47,7 @@ read-only.
 
 ## Staff UI overrides kept as debt
 
-The six overrides below compensate for gaps in the pinned OpenG2P platform staff UI (`deps.json`: `29d2a23`, `@openg2p/registry-widgets` `1.1.9-dev.17`). Each is kept as technical debt until OpenG2P ships the upstream fix.
+The seven overrides below compensate for gaps in the pinned OpenG2P platform staff UI (`deps.json`: `29d2a23`, `@openg2p/registry-widgets` `1.1.9-dev.17`). Each is kept as technical debt until OpenG2P ships the upstream fix.
 
 1. **Intake form Cancel returns to the registry (#332, G2R-259)**
    - **Why it exists:** Cancelling a new Planning, Cultivation, Sowing, or Harvesting intake form navigated to the submissions list (`/intake-form/<type>`) and ran `window.location.reload()`, leaving staff on the form instead of returning to `/<locale>/register/<type>`.
@@ -84,6 +84,12 @@ The six overrides below compensate for gaps in the pinned OpenG2P platform staff
    - **Files:** `ui/staff-ui/overrides/src/oan/widgets/`: `rowRules.ts` (the rules and the column marks), `farmRows.ts` (what is read), `RowFill.tsx`, `RowFields.tsx`, `useRowsGuard.tsx`, `varietyFilter.ts`, `useVarietyFilter.ts`, `useOptions.ts`, `OanDateWidget.tsx`, `useRecordContext.ts`; `overrides/src/shared/widgets/RegistryWidgetProvider.tsx` hands the rows the season of their crop record (tests: `test/row-rules.test.mjs`, `test/farm-rows.test.mjs`, `test/variety-filter.test.mjs`).
    - **Change vs. `29d2a23`:** Registers `dialog-table` and `date` as pass-throughs. In a table whose columns carry `oan-fill` marks, the row window reads the farmer's lands and earlier records, writes what is picked into the row and shows it grey. The window's Save checks static settings only, so these rules inform; the server decides.
    - **Upstream change to delete it:** Enable and disable conditions, and filling from a picked record, inside `DialogTableWidget`.
+
+7. **Multi-select list closes after a tick and stays under its field**
+   - **Why it exists:** In Add sowing and Add harvest a tick on Cluster / non cluster status shows the rest of the row; the centred dialog grows, the field moves up, and the list stayed open where the field had been, over other fields. Land preparation method used the same list.
+   - **Files:** `ui/staff-ui/overrides/src/oan/widgets/OanMultiSelectWidget.tsx`, `ui/staff-ui/overrides/src/oan/widgets/multiSelectPopup.ts`, `ui/staff-ui/overrides/src/oan/widgets/register.ts` (test: `test/multi-select-popup.test.mjs`).
+   - **Change vs. `29d2a23`:** Registers `multi-select` as a pass-through around `MultiSelectWidget`. Upstream portals the list to `document.body` with fixed coordinates taken when it opens, recomputes them only on a window resize, and closes only on an outside mousedown or a scroll outside the list. The wrapper sends a `scroll` event from the field when the value changes, which closes the list, and while the list is open it checks the field's place each frame and sends a window `resize` when the field has moved.
+   - **Upstream change to delete it:** In `MultiSelectWidget`, close the list after a toggle (or make it configurable) and place it again when its trigger moves (`ResizeObserver` or anchored positioning).
 
 ## Lands from the Farmer Registry
 

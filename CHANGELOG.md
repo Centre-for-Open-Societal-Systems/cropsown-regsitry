@@ -59,6 +59,9 @@ the git log and the pull requests.
 
 ### Fixed
 
+- Cluster / non cluster status in Add sowing and Add harvest, and every other multi-select: the list closes after
+  a tick, Select all or Clear all, and while it is open it stays under its field. It used to stay open where the
+  field had been when the tick showed the rest of the row and the dialog grew.
 - A Farmer Registry update that changes a farmer's name now changes the Farmer name and the record title too.
 - A farmer who is Inactive in the Farmer Registry and new to Crop is added as Inactive, with the reason if the message
   has one.
