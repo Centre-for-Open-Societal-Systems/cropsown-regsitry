@@ -5691,5 +5691,629 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
  "section-id": "cropsown_farmer_crop_records_section_01",
  "section-title": "Crop records",
  "section-editable": false
+}',FALSE,FALSE,FALSE,FALSE),
+('6b06a95a-9a6c-5a33-a33d-c1625716c59c','cropsown_planning_enumeration_section_01','0c0343ca-bac1-5c41-ae5d-72476fa21033',FALSE,'cs_planning_enumeration','Planning enumeration',FALSE,0,TRUE,0,'{
+ "panels": [
+  {
+   "panels": [
+    {
+     "widgets": [
+      {
+       "widget": "dialog-table",
+       "widget-id": "cs_planning_enumeration_table",
+       "widget-type": "dialog-table",
+       "widget-label": "",
+       "widget-readonly": true,
+       "widget-required": false,
+       "widget-data-path": "0c0343ca-bac1-5c41-ae5d-72476fa21033.records",
+       "widget-data-columns": [
+        {
+         "widget": "select",
+         "column-key": "created_by",
+         "widget-type": "input",
+         "widget-label": "Entered by",
+         "widget-readonly": true,
+         "widget-data-path": "created_by",
+         "widget-data-source": {
+          "type": "static",
+          "options": [
+           {
+            "label": "Automatic import",
+            "value": "system"
+           }
+          ]
+         }
+        },
+        {
+         "widget": "date",
+         "column-key": "created_at",
+         "widget-type": "input",
+         "widget-label": "Entered on",
+         "widget-readonly": true,
+         "widget-data-path": "created_at",
+         "widget-data-format": {
+          "calendar": "gregory",
+          "dateFormat": "DD/MM/YYYY",
+          "inputMethod": "picker"
+         }
+        },
+        {
+         "widget": "select",
+         "column-key": "last_approved_by",
+         "widget-type": "input",
+         "widget-label": "Approved by",
+         "widget-readonly": true,
+         "widget-data-path": "last_approved_by",
+         "widget-data-source": {
+          "type": "static",
+          "options": [
+           {
+            "label": "Automatic approval",
+            "value": "system"
+           }
+          ]
+         }
+        },
+        {
+         "widget": "date",
+         "column-key": "last_approved_at",
+         "widget-type": "input",
+         "widget-label": "Approved on",
+         "widget-readonly": true,
+         "widget-data-path": "last_approved_at",
+         "widget-data-format": {
+          "calendar": "gregory",
+          "dateFormat": "DD/MM/YYYY",
+          "inputMethod": "picker"
+         }
+        },
+        {
+         "widget": "text",
+         "column-key": "da_name",
+         "widget-type": "input",
+         "widget-label": "Collected by",
+         "widget-readonly": true,
+         "widget-data-path": "da_name"
+        }
+       ],
+       "widget-data-operations": {
+        "add": false,
+        "edit": false,
+        "remove": false
+       }
+      }
+     ],
+     "panel-id": "vertical_panel_cs_planning_enumeration",
+     "panel-column-span": 3,
+     "panel-orientation": "vertical"
+    }
+   ],
+   "panel-id": "horizontal_panel_cs_planning_enumeration",
+   "panel-orientation": "horizontal"
+  }
+ ],
+ "section-id": "cropsown_planning_enumeration_section_01",
+ "section-title": "Planning",
+ "section-editable": false
+}',FALSE,FALSE,FALSE,FALSE),
+('6b06a95a-9a6c-5a33-a33d-c1625716c59c','cropsown_cluster_enumeration_section_01','62098187-a3f7-517a-be6d-b25da981153e',FALSE,'cs_cluster_enumeration','Planning cluster enumeration',FALSE,0,TRUE,0,'{
+ "panels": [
+  {
+   "panels": [
+    {
+     "widgets": [
+      {
+       "widget": "dialog-table",
+       "widget-id": "cs_cluster_enumeration_table",
+       "widget-type": "dialog-table",
+       "widget-label": "",
+       "widget-readonly": true,
+       "widget-required": false,
+       "widget-data-path": "62098187-a3f7-517a-be6d-b25da981153e.records",
+       "widget-data-columns": [
+        {
+         "widget": "select",
+         "column-key": "created_by",
+         "widget-type": "input",
+         "widget-label": "Entered by",
+         "widget-readonly": true,
+         "widget-data-path": "created_by",
+         "widget-data-source": {
+          "type": "static",
+          "options": [
+           {
+            "label": "Automatic import",
+            "value": "system"
+           }
+          ]
+         }
+        },
+        {
+         "widget": "date",
+         "column-key": "created_at",
+         "widget-type": "input",
+         "widget-label": "Entered on",
+         "widget-readonly": true,
+         "widget-data-path": "created_at",
+         "widget-data-format": {
+          "calendar": "gregory",
+          "dateFormat": "DD/MM/YYYY",
+          "inputMethod": "picker"
+         }
+        },
+        {
+         "widget": "select",
+         "column-key": "last_approved_by",
+         "widget-type": "input",
+         "widget-label": "Approved by",
+         "widget-readonly": true,
+         "widget-data-path": "last_approved_by",
+         "widget-data-source": {
+          "type": "static",
+          "options": [
+           {
+            "label": "Automatic approval",
+            "value": "system"
+           }
+          ]
+         }
+        },
+        {
+         "widget": "date",
+         "column-key": "last_approved_at",
+         "widget-type": "input",
+         "widget-label": "Approved on",
+         "widget-readonly": true,
+         "widget-data-path": "last_approved_at",
+         "widget-data-format": {
+          "calendar": "gregory",
+          "dateFormat": "DD/MM/YYYY",
+          "inputMethod": "picker"
+         }
+        },
+        {
+         "widget": "text",
+         "column-key": "da_name",
+         "widget-type": "input",
+         "widget-label": "Collected by",
+         "widget-readonly": true,
+         "widget-data-path": "da_name"
+        }
+       ],
+       "widget-data-operations": {
+        "add": false,
+        "edit": false,
+        "remove": false
+       }
+      }
+     ],
+     "panel-id": "vertical_panel_cs_cluster_enumeration",
+     "panel-column-span": 3,
+     "panel-orientation": "vertical"
+    }
+   ],
+   "panel-id": "horizontal_panel_cs_cluster_enumeration",
+   "panel-orientation": "horizontal"
+  }
+ ],
+ "section-id": "cropsown_cluster_enumeration_section_01",
+ "section-title": "Planning clusters",
+ "section-editable": false
+}',FALSE,FALSE,FALSE,FALSE),
+('6b06a95a-9a6c-5a33-a33d-c1625716c59c','cropsown_cultivation_enumeration_section_01','c9ee1d48-93b5-52d5-a8fc-280266a39c10',FALSE,'cs_cultivation_enumeration','Cultivation enumeration',FALSE,0,TRUE,0,'{
+ "panels": [
+  {
+   "panels": [
+    {
+     "widgets": [
+      {
+       "widget": "dialog-table",
+       "widget-id": "cs_cultivation_enumeration_table",
+       "widget-type": "dialog-table",
+       "widget-label": "",
+       "widget-readonly": true,
+       "widget-required": false,
+       "widget-data-path": "c9ee1d48-93b5-52d5-a8fc-280266a39c10.records",
+       "widget-data-columns": [
+        {
+         "widget": "select",
+         "column-key": "created_by",
+         "widget-type": "input",
+         "widget-label": "Entered by",
+         "widget-readonly": true,
+         "widget-data-path": "created_by",
+         "widget-data-source": {
+          "type": "static",
+          "options": [
+           {
+            "label": "Automatic import",
+            "value": "system"
+           }
+          ]
+         }
+        },
+        {
+         "widget": "date",
+         "column-key": "created_at",
+         "widget-type": "input",
+         "widget-label": "Entered on",
+         "widget-readonly": true,
+         "widget-data-path": "created_at",
+         "widget-data-format": {
+          "calendar": "gregory",
+          "dateFormat": "DD/MM/YYYY",
+          "inputMethod": "picker"
+         }
+        },
+        {
+         "widget": "select",
+         "column-key": "last_approved_by",
+         "widget-type": "input",
+         "widget-label": "Approved by",
+         "widget-readonly": true,
+         "widget-data-path": "last_approved_by",
+         "widget-data-source": {
+          "type": "static",
+          "options": [
+           {
+            "label": "Automatic approval",
+            "value": "system"
+           }
+          ]
+         }
+        },
+        {
+         "widget": "date",
+         "column-key": "last_approved_at",
+         "widget-type": "input",
+         "widget-label": "Approved on",
+         "widget-readonly": true,
+         "widget-data-path": "last_approved_at",
+         "widget-data-format": {
+          "calendar": "gregory",
+          "dateFormat": "DD/MM/YYYY",
+          "inputMethod": "picker"
+         }
+        },
+        {
+         "widget": "text",
+         "column-key": "da_name",
+         "widget-type": "input",
+         "widget-label": "Collected by",
+         "widget-readonly": true,
+         "widget-data-path": "da_name"
+        }
+       ],
+       "widget-data-operations": {
+        "add": false,
+        "edit": false,
+        "remove": false
+       }
+      }
+     ],
+     "panel-id": "vertical_panel_cs_cultivation_enumeration",
+     "panel-column-span": 3,
+     "panel-orientation": "vertical"
+    }
+   ],
+   "panel-id": "horizontal_panel_cs_cultivation_enumeration",
+   "panel-orientation": "horizontal"
+  }
+ ],
+ "section-id": "cropsown_cultivation_enumeration_section_01",
+ "section-title": "Cultivation",
+ "section-editable": false
+}',FALSE,FALSE,FALSE,FALSE),
+('6b06a95a-9a6c-5a33-a33d-c1625716c59c','cropsown_cultivation_cluster_enumeration_section_01','3392fa94-39fa-5eb7-891d-e593ab973e21',FALSE,'cs_cultivation_cluster_enumeration','Cultivation cluster enumeration',FALSE,0,TRUE,0,'{
+ "panels": [
+  {
+   "panels": [
+    {
+     "widgets": [
+      {
+       "widget": "dialog-table",
+       "widget-id": "cs_cultivation_cluster_enumeration_table",
+       "widget-type": "dialog-table",
+       "widget-label": "",
+       "widget-readonly": true,
+       "widget-required": false,
+       "widget-data-path": "3392fa94-39fa-5eb7-891d-e593ab973e21.records",
+       "widget-data-columns": [
+        {
+         "widget": "select",
+         "column-key": "created_by",
+         "widget-type": "input",
+         "widget-label": "Entered by",
+         "widget-readonly": true,
+         "widget-data-path": "created_by",
+         "widget-data-source": {
+          "type": "static",
+          "options": [
+           {
+            "label": "Automatic import",
+            "value": "system"
+           }
+          ]
+         }
+        },
+        {
+         "widget": "date",
+         "column-key": "created_at",
+         "widget-type": "input",
+         "widget-label": "Entered on",
+         "widget-readonly": true,
+         "widget-data-path": "created_at",
+         "widget-data-format": {
+          "calendar": "gregory",
+          "dateFormat": "DD/MM/YYYY",
+          "inputMethod": "picker"
+         }
+        },
+        {
+         "widget": "select",
+         "column-key": "last_approved_by",
+         "widget-type": "input",
+         "widget-label": "Approved by",
+         "widget-readonly": true,
+         "widget-data-path": "last_approved_by",
+         "widget-data-source": {
+          "type": "static",
+          "options": [
+           {
+            "label": "Automatic approval",
+            "value": "system"
+           }
+          ]
+         }
+        },
+        {
+         "widget": "date",
+         "column-key": "last_approved_at",
+         "widget-type": "input",
+         "widget-label": "Approved on",
+         "widget-readonly": true,
+         "widget-data-path": "last_approved_at",
+         "widget-data-format": {
+          "calendar": "gregory",
+          "dateFormat": "DD/MM/YYYY",
+          "inputMethod": "picker"
+         }
+        },
+        {
+         "widget": "text",
+         "column-key": "da_name",
+         "widget-type": "input",
+         "widget-label": "Collected by",
+         "widget-readonly": true,
+         "widget-data-path": "da_name"
+        }
+       ],
+       "widget-data-operations": {
+        "add": false,
+        "edit": false,
+        "remove": false
+       }
+      }
+     ],
+     "panel-id": "vertical_panel_cs_cultivation_cluster_enumeration",
+     "panel-column-span": 3,
+     "panel-orientation": "vertical"
+    }
+   ],
+   "panel-id": "horizontal_panel_cs_cultivation_cluster_enumeration",
+   "panel-orientation": "horizontal"
+  }
+ ],
+ "section-id": "cropsown_cultivation_cluster_enumeration_section_01",
+ "section-title": "Cultivation clusters",
+ "section-editable": false
+}',FALSE,FALSE,FALSE,FALSE),
+('6b06a95a-9a6c-5a33-a33d-c1625716c59c','cropsown_sowing_enumeration_section_01','ee41a5f0-a5b6-5a9c-a853-f5c728e4d4b2',FALSE,'cs_sowing_enumeration','Sowing enumeration',FALSE,0,TRUE,0,'{
+ "panels": [
+  {
+   "panels": [
+    {
+     "widgets": [
+      {
+       "widget": "dialog-table",
+       "widget-id": "cs_sowing_enumeration_table",
+       "widget-type": "dialog-table",
+       "widget-label": "",
+       "widget-readonly": true,
+       "widget-required": false,
+       "widget-data-path": "ee41a5f0-a5b6-5a9c-a853-f5c728e4d4b2.records",
+       "widget-data-columns": [
+        {
+         "widget": "select",
+         "column-key": "created_by",
+         "widget-type": "input",
+         "widget-label": "Entered by",
+         "widget-readonly": true,
+         "widget-data-path": "created_by",
+         "widget-data-source": {
+          "type": "static",
+          "options": [
+           {
+            "label": "Automatic import",
+            "value": "system"
+           }
+          ]
+         }
+        },
+        {
+         "widget": "date",
+         "column-key": "created_at",
+         "widget-type": "input",
+         "widget-label": "Entered on",
+         "widget-readonly": true,
+         "widget-data-path": "created_at",
+         "widget-data-format": {
+          "calendar": "gregory",
+          "dateFormat": "DD/MM/YYYY",
+          "inputMethod": "picker"
+         }
+        },
+        {
+         "widget": "select",
+         "column-key": "last_approved_by",
+         "widget-type": "input",
+         "widget-label": "Approved by",
+         "widget-readonly": true,
+         "widget-data-path": "last_approved_by",
+         "widget-data-source": {
+          "type": "static",
+          "options": [
+           {
+            "label": "Automatic approval",
+            "value": "system"
+           }
+          ]
+         }
+        },
+        {
+         "widget": "date",
+         "column-key": "last_approved_at",
+         "widget-type": "input",
+         "widget-label": "Approved on",
+         "widget-readonly": true,
+         "widget-data-path": "last_approved_at",
+         "widget-data-format": {
+          "calendar": "gregory",
+          "dateFormat": "DD/MM/YYYY",
+          "inputMethod": "picker"
+         }
+        },
+        {
+         "widget": "text",
+         "column-key": "da_name",
+         "widget-type": "input",
+         "widget-label": "Collected by",
+         "widget-readonly": true,
+         "widget-data-path": "da_name"
+        }
+       ],
+       "widget-data-operations": {
+        "add": false,
+        "edit": false,
+        "remove": false
+       }
+      }
+     ],
+     "panel-id": "vertical_panel_cs_sowing_enumeration",
+     "panel-column-span": 3,
+     "panel-orientation": "vertical"
+    }
+   ],
+   "panel-id": "horizontal_panel_cs_sowing_enumeration",
+   "panel-orientation": "horizontal"
+  }
+ ],
+ "section-id": "cropsown_sowing_enumeration_section_01",
+ "section-title": "Sowing",
+ "section-editable": false
+}',FALSE,FALSE,FALSE,FALSE),
+('6b06a95a-9a6c-5a33-a33d-c1625716c59c','cropsown_harvest_enumeration_section_01','c40d0a7c-9f31-5c89-9743-e83d6d6c7683',FALSE,'cs_harvest_enumeration','Harvest enumeration',FALSE,0,TRUE,0,'{
+ "panels": [
+  {
+   "panels": [
+    {
+     "widgets": [
+      {
+       "widget": "dialog-table",
+       "widget-id": "cs_harvest_enumeration_table",
+       "widget-type": "dialog-table",
+       "widget-label": "",
+       "widget-readonly": true,
+       "widget-required": false,
+       "widget-data-path": "c40d0a7c-9f31-5c89-9743-e83d6d6c7683.records",
+       "widget-data-columns": [
+        {
+         "widget": "select",
+         "column-key": "created_by",
+         "widget-type": "input",
+         "widget-label": "Entered by",
+         "widget-readonly": true,
+         "widget-data-path": "created_by",
+         "widget-data-source": {
+          "type": "static",
+          "options": [
+           {
+            "label": "Automatic import",
+            "value": "system"
+           }
+          ]
+         }
+        },
+        {
+         "widget": "date",
+         "column-key": "created_at",
+         "widget-type": "input",
+         "widget-label": "Entered on",
+         "widget-readonly": true,
+         "widget-data-path": "created_at",
+         "widget-data-format": {
+          "calendar": "gregory",
+          "dateFormat": "DD/MM/YYYY",
+          "inputMethod": "picker"
+         }
+        },
+        {
+         "widget": "select",
+         "column-key": "last_approved_by",
+         "widget-type": "input",
+         "widget-label": "Approved by",
+         "widget-readonly": true,
+         "widget-data-path": "last_approved_by",
+         "widget-data-source": {
+          "type": "static",
+          "options": [
+           {
+            "label": "Automatic approval",
+            "value": "system"
+           }
+          ]
+         }
+        },
+        {
+         "widget": "date",
+         "column-key": "last_approved_at",
+         "widget-type": "input",
+         "widget-label": "Approved on",
+         "widget-readonly": true,
+         "widget-data-path": "last_approved_at",
+         "widget-data-format": {
+          "calendar": "gregory",
+          "dateFormat": "DD/MM/YYYY",
+          "inputMethod": "picker"
+         }
+        },
+        {
+         "widget": "text",
+         "column-key": "da_name",
+         "widget-type": "input",
+         "widget-label": "Collected by",
+         "widget-readonly": true,
+         "widget-data-path": "da_name"
+        }
+       ],
+       "widget-data-operations": {
+        "add": false,
+        "edit": false,
+        "remove": false
+       }
+      }
+     ],
+     "panel-id": "vertical_panel_cs_harvest_enumeration",
+     "panel-column-span": 3,
+     "panel-orientation": "vertical"
+    }
+   ],
+   "panel-id": "horizontal_panel_cs_harvest_enumeration",
+   "panel-orientation": "horizontal"
+  }
+ ],
+ "section-id": "cropsown_harvest_enumeration_section_01",
+ "section-title": "Harvest",
+ "section-editable": false
 }',FALSE,FALSE,FALSE,FALSE)
 ON CONFLICT ("section_id") DO UPDATE SET "register_id" = EXCLUDED."register_id", "section_register_id" = EXCLUDED."section_register_id", "is_core_section" = EXCLUDED."is_core_section", "section_mnemonic" = EXCLUDED."section_mnemonic", "section_description" = EXCLUDED."section_description", "documents_required" = EXCLUDED."documents_required", "no_of_verifications_required" = EXCLUDED."no_of_verifications_required", "is_list" = EXCLUDED."is_list", "section_weightage" = EXCLUDED."section_weightage", "section_ui_schema" = EXCLUDED."section_ui_schema", "cr_auto_approve_for_bene_portal" = EXCLUDED."cr_auto_approve_for_bene_portal", "cr_auto_approve_for_agent_portal" = EXCLUDED."cr_auto_approve_for_agent_portal", "cr_auto_approve_for_staff_portal" = EXCLUDED."cr_auto_approve_for_staff_portal", "cr_auto_approve_for_partner" = EXCLUDED."cr_auto_approve_for_partner";
