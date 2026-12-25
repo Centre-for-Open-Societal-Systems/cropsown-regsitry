@@ -14,6 +14,11 @@ the git log and the pull requests.
 
 ### Changed
 
+- The four crop forms ask in one order: the same in Planning and Cultivation, and the same in Sowing and Harvest, with
+  Variety next to Crop. Land details always show and are read-only, no land field is required, "Plot Category" is
+  "Land use" and sits with the crop, the question reads "Is there an approved plan?" or "Is there an earlier record?",
+  and Harvest shows the Season. The development agent and supervisor are no longer asked; what is stored stays, and ODK
+  and file import still send them.
 - Crop by category (G2R-921): in Add crop planning and Add cultivation the Crop list shows only the crops of the
   chosen Crop category in Master Data. Choosing a crop fills Scientific name (and Local name and, in Planning, Growth
   duration once Master Data has them) and clears those Master Data has none for; Cropping system is filled only when
