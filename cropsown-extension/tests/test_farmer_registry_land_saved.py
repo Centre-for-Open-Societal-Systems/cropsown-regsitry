@@ -51,8 +51,15 @@ FORMS = {
 ANSWER = {"cultivation": "is_planning_record_created", "sowing": "is_land_recorded", "harvest": "is_land_recorded"}
 
 
-@unittest.skipUnless(os.environ.get("FARMER_TEST_DATABASE_URL"), "Requires disposable PostgreSQL")
-class FarmerRegistryLandSavedTests(unittest.IsolatedAsyncioTestCase):
+def form_row(stage, **values):
+    """What the form saves for a land taken with Yes; `values` replace or add."""
+    return {"commodity": "faba_bean", "plot_category": "ANNUAL_CROP", "is_plot_not_registered": False, **WORDS,
+            **({ANSWER[stage]: True} if stage in ANSWER else {}), **FORMS[stage][1], **values}
+
+
+class CropFormsCase(unittest.IsolatedAsyncioTestCase):
+    """The four forms of the register metadata on a PostgreSQL schema of its own, with one farmer."""
+
     async def asyncSetUp(self):
         from openg2p_fastapi_common.context import async_session_maker, dbengine
         from sqlalchemy.ext.asyncio import async_sessionmaker
@@ -116,29 +123,38 @@ class FarmerRegistryLandSavedTests(unittest.IsolatedAsyncioTestCase):
             patched.start()
             self.addCleanup(patched.stop)
 
-    async def approved(self, stage, land):
-        """The stage's form filled with this land, saved, validated, submitted, approved and ingested."""
-        worker = importlib.import_module("openg2p_registry_celery_worker.tasks.intake_form_register_ingest_worker")
+    async def save(self, stage, rows, source=None, submission_id=None):
+        """An intake of the stage, saved section by section: by a person in the portal, or, with a source, by the
+        ingest worker, which creates the submission first."""
         form_id, sections = self.sections[stage]
         season = next(name for name in sections if name.endswith("intake_season"))
-        _, values = FORMS[stage]
-        row = {"commodity": "faba_bean", "plot_category": "ANNUAL_CROP", "is_plot_not_registered": False, **WORDS, **land, **values}
-        if stage in ANSWER:
-            row[ANSWER[stage]] = True
-        submission_id, record_id = None, str(uuid4())
-        for name, payload in (("crop_farmer_lookup", {"farmer_id": FARMER, "fayda_fan_id": FAN,
-                                                      "internal_record_id": record_id}),
-                              (season, {**SEASON, "internal_record_id": record_id}), (f"cs_{stage}_details", row)):
-            async with self.sessions.begin() as session:
+        record_id = str(uuid4())
+        async with self.sessions.begin() as session:
+            if source:
+                submission_id = (await self.service.create_submission_with_session(
+                    form_id, CROP_SOWN, source, "partner", None, "system", session)).submission_id
+            for name, payload in (("crop_farmer_lookup", [{"farmer_id": FARMER, "fayda_fan_id": FAN,
+                                                           "internal_record_id": record_id}]),
+                                  (season, [{**SEASON, "internal_record_id": record_id}]),
+                                  (f"cs_{stage}_details", rows)):
                 submission = await self.service.save_intake_form_submission_with_session(
-                    submission_id, sections[name].section_id, [dict(payload)], sections[name].section_register_id,
-                    form_id, CROP_SOWN, "test", session)
+                    submission_id, sections[name].section_id, [dict(row) for row in payload],
+                    sections[name].section_register_id, form_id, CROP_SOWN, "test", session)
                 # The platform's own is the second and one random digit: two in one second can be the same.
                 submission.application_reference = "land-" + uuid4().hex
                 submission_id = submission.submission_id
+        return submission_id
+
+    async def problems(self, submission_id):
         async with self.sessions() as session:
             checked = await self.service.validate_submission_for_approval_with_session(submission_id, session)
-            self.assertEqual([issue.message for issue in checked.issues], [])
+        return [issue.message for issue in checked.issues]
+
+    async def approved(self, stage, land):
+        """The stage's form filled with this land, saved, validated, submitted, approved and ingested."""
+        worker = importlib.import_module("openg2p_registry_celery_worker.tasks.intake_form_register_ingest_worker")
+        submission_id = await self.save(stage, [form_row(stage, **land)])
+        self.assertEqual(await self.problems(submission_id), [])
         async with self.sessions.begin() as session:
             await self.service.finalize_submission_with_session(submission_id, session, bearer_token="test")
         async with self.sessions.begin() as session:
@@ -151,6 +167,9 @@ class FarmerRegistryLandSavedTests(unittest.IsolatedAsyncioTestCase):
         model = getattr(self.models, prefix + FORMS[stage][0])
         return (await session.execute(select(model).filter_by(**where))).scalars().all()
 
+
+@unittest.skipUnless(os.environ.get("FARMER_TEST_DATABASE_URL"), "Requires disposable PostgreSQL")
+class FarmerRegistryLandSavedTests(CropFormsCase):
     async def check_kind(self, kind):
         land = LANDS[kind]
         expected = {**WORDS, **land}
