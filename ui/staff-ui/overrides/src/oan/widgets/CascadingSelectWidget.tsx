@@ -103,7 +103,7 @@ export function CascadingSelectWidget({ config: given }: { config: Config }) {
     }
     // A crop without varieties: nothing to choose, and nothing required.
     if (variety.none) {
-        return <Field config={config}><Note>{say('oan_variety_none', 'No variety is listed for this crop. You can go on without one.')}</Note></Field>;
+        return <Field config={config}><Note>{say('oan_variety_none', 'No variety is listed for this crop; you can go on without one.')}</Note></Field>;
     }
     return <>{select}{guard.question}</>;
 }

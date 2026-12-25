@@ -41,7 +41,7 @@ export function useRowsGuard(config: Record<string, any>): { asking: boolean; qu
                 title={say('oan_rows_change_title', 'Empty the rows?')}
                 subtitle={say(
                     'oan_rows_change_text',
-                    'The rows belong to the farmer, crop year and season entered before. If you change this, all rows are emptied.',
+                    'The rows belong to the farmer, crop year and season entered before; if you change this, all rows are emptied.',
                 )}
                 confirmText={say('oan_rows_change_yes', 'Change and empty')}
                 cancelText={say('oan_rows_change_no', 'Keep as it was')}

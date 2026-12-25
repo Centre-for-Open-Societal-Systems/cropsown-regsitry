@@ -93,7 +93,7 @@ function useWords(cell: string, missing?: string): Words {
     return {
         landId: say('Land ID', 'Land'),
         noLandId: say('oan_land_no_id', 'No Land ID'),
-        unit: say('oan_unit_hectare', 'ha'),
+        unit: say('oan_land_hectares', 'hectares'),
         name: (code) => say(wordOf(list, code) ?? code),
     };
 }
@@ -126,12 +126,12 @@ function Choices({ config, value, choices, prompt, onPick }: { config: Config; v
 
 const LAND_NOTES: Partial<Record<LandsState, [string, string]>> = {
     loading: ['oan_land_loading', "Looking for the farmer's lands…"],
-    NO_FARMER: ['oan_land_no_farmer', "Enter the Farmer ID first. The farmer's lands are then listed here."],
-    BAD_FARMER_ID: ['oan_land_no_farmer', "Enter the Farmer ID first. The farmer's lands are then listed here."],
-    OTHER_FARMER: ['oan_farmer_mismatch', 'The Farmer ID and the FAN belong to different farmers. No lands are shown.'],
-    FARMER_NOT_FOUND: ['oan_land_farmer_not_found', 'The Farmer Registry shows you no active farmer with this Farmer ID. Check the Farmer ID, or ask your supervisor.'],
+    NO_FARMER: ['oan_land_no_farmer', "Enter the Farmer ID first; the farmer's lands are then listed here."],
+    BAD_FARMER_ID: ['oan_land_no_farmer', "Enter the Farmer ID first; the farmer's lands are then listed here."],
+    OTHER_FARMER: ['oan_farmer_mismatch', 'The Farmer ID and the FAN belong to different farmers, so no lands are shown.'],
+    FARMER_NOT_FOUND: ['oan_land_farmer_not_found', 'The Farmer Registry shows you no active farmer with this Farmer ID; check the Farmer ID, or ask your supervisor.'],
     NO_ACCESS: ['oan_land_no_access', 'You have no access to the Farmer Registry.'],
-    SIGN_IN: ['oan_land_sign_in', 'You are signed out. Sign in again in a new tab, then try again. What you entered stays here.'],
+    SIGN_IN: ['oan_land_sign_in', 'You are signed out; sign in again in a new tab, then try again; what you entered stays here.'],
     UNAVAILABLE: ['oan_land_unavailable', 'The Farmer Registry does not answer.'],
 };
 const CAN_RETRY: LandsState[] = ['UNAVAILABLE', 'SIGN_IN', 'NO_ACCESS', 'FARMER_NOT_FOUND'];
@@ -195,7 +195,7 @@ export function EarlierNote({ part }: { part: PartView }) {
         case 'need':
             return <Note>{say('oan_earlier_need_season', 'Choose the farmer, crop year and season first.')}</Note>;
         case 'OTHER_FARMER':
-            return <Note alert>{say('oan_farmer_mismatch', 'The Farmer ID and the FAN belong to different farmers. No lands are shown.')}</Note>;
+            return <Note alert>{say('oan_farmer_mismatch', 'The Farmer ID and the FAN belong to different farmers, so no lands are shown.')}</Note>;
         case 'error':
             return (
                 <>
@@ -206,7 +206,7 @@ export function EarlierNote({ part }: { part: PartView }) {
         case 'ready':
             if (part.records.length) return null;
             return part.yes ? (
-                <Note alert>{say('oan_earlier_none_yes', 'There is no approved record for this crop year and season. Answer No to go on.')}</Note>
+                <Note alert>{say('oan_earlier_none_yes', 'There is no approved record for this crop year and season; change the answer to go on.')}</Note>
             ) : (
                 <Note>{say('oan_earlier_none', 'There is no approved record for this crop year and season.')}</Note>
             );
@@ -243,7 +243,7 @@ export function OverlookedNote({ part }: { part: PartView }) {
     if (!part.overlooked) return null;
     return (
         <>
-            <Note alert>{say('oan_earlier_exists', 'An approved record exists for this land and crop. Answer Yes to use it.')}</Note>
+            <Note alert>{say('oan_earlier_exists', 'An approved record exists for this land and crop; change the answer to use it.')}</Note>
             <NoteButton onClick={part.takeEarlier}>{say('oan_earlier_use', 'Use the earlier record')}</NoteButton>
         </>
     );

@@ -268,7 +268,7 @@ function IdentifierField({ config }: { config: Config }) {
         <>
             {guard.asking ? <TextInputWidget config={config as never} /> : <FarmerLookupField config={config} />}
             {otherFarmer && (
-                <Note alert>{say('oan_farmer_mismatch', 'The Farmer ID and the FAN belong to different farmers. No lands are shown.')}</Note>
+                <Note alert>{say('oan_farmer_mismatch', 'The Farmer ID and the FAN belong to different farmers, so no lands are shown.')}</Note>
             )}
             {guard.question}
         </>
