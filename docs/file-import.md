@@ -92,7 +92,7 @@ Import configuration: `file_import_to_crop_planning_intake`.
 | `da_mobile_number` | `cs_planning_details` | No | Text |
 | `supervisor_name` | `cs_planning_details` | No | Text |
 | `supervisor_mobile_number` | `cs_planning_details` | No | Text |
-| `land_area` | `cs_planning_details` | No | Number, digits and an optional decimal point. Limits `planned_area` when given. |
+| `land_area` | `cs_planning_details` | No | Number, digits and an optional decimal point. Required when `planned_area` is given, unless `is_plot_not_registered` is. |
 | `planned_area` | `cs_planning_details` | No | Number, digits and an optional decimal point |
 | `expected_yield` | `cs_planning_details` | No | Number, digits and an optional decimal point |
 | `crop_latitude` | `cs_planning_details` | No | The crop's latitude in decimal degrees. |
@@ -177,7 +177,7 @@ Import configuration: `file_import_to_crop_cultivation_intake`.
 | `da_mobile_number` | `cs_cultivation_details` | No | Text |
 | `supervisor_name` | `cs_cultivation_details` | No | Text |
 | `supervisor_mobile_number` | `cs_cultivation_details` | No | Text |
-| `land_area` | `cs_cultivation_details` | No | Number, digits and an optional decimal point. Limits `actual_crop_area` when given; it may differ from the Total land area of an earlier stage. |
+| `land_area` | `cs_cultivation_details` | No | Number, digits and an optional decimal point. Required when `actual_crop_area` is given, unless `is_plot_not_registered` is. Must equal the Total land area an earlier stage holds for the same Land ID. Not compared when `is_plot_not_registered` is given. |
 | `actual_crop_area` | `cs_cultivation_details` | No | Number, digits and an optional decimal point |
 | `actual_yield` | `cs_cultivation_details` | No | Number, digits and an optional decimal point |
 | `actual_seed_qty` | `cs_cultivation_details` | No | Number, digits and an optional decimal point |
@@ -267,8 +267,8 @@ Import configuration: `file_import_to_crop_sowing_intake`.
 | `supervisor_mobile_number` | `cs_sowing_details` | No | Text |
 | `area_sown` | `cs_sowing_details` | Yes | Number, digits and an optional decimal point. Not more than the land's Total land area; the rows of one Land ID together not more than it either. Required on an Independent row (`cluster_status` blank or with INDEPENDENT). |
 | `fertilizer_qty` | `cs_sowing_details` | No | Number, digits and an optional decimal point |
-| `cluster_area_hectare` | `cs_sowing_details` | No | Number, digits and an optional decimal point. Limits `cluster_area_sown` when given. It may differ from the Total cultivated area of an earlier cluster. |
-| `cluster_area_sown` | `cs_sowing_details` | No | Number, digits and an optional decimal point. Not more than `cluster_area_hectare` or, with `is_cluster_land_recorded` yes, the earlier Total cultivated area when that is larger. |
+| `cluster_area_hectare` | `cs_sowing_details` | No | Number, digits and an optional decimal point. Required when `cluster_area_sown` is given on a Clustered row. With `is_cluster_land_recorded` yes, not more than the Total cultivated area of the land's Cultivation cluster, else Planning cluster. |
+| `cluster_area_sown` | `cs_sowing_details` | No | Number, digits and an optional decimal point. Not more than `cluster_area_hectare`, nor, with `is_cluster_land_recorded` yes, the earlier Total cultivated area. |
 | `sowing_date` | `cs_sowing_details` | Yes | YYYY-MM-DD (a future date is allowed). Required on an Independent row (`cluster_status` blank or with INDEPENDENT). |
 | `has_pest_disease` | `cs_sowing_details` | No | yes or no (also true/false, 1/0) |
 | `cluster_has_pest_disease` | `cs_sowing_details` | No | yes or no (also true/false, 1/0) |
@@ -279,7 +279,7 @@ Import configuration: `file_import_to_crop_sowing_intake`.
 | `is_plot_not_registered` | `cs_sowing_details` | No | yes or no (also true/false, 1/0). Read when `is_land_recorded` is not yes. |
 | `plot_category` | `cs_sowing_details` | No | Code from the PLOT_CATEGORY list. Read when `is_land_recorded` is not yes. |
 | `ownership_type` | `cs_sowing_details` | No | Code from the LAND_OWNERSHIP_TYPE list. Read when `is_land_recorded` is not yes. |
-| `land_area` | `cs_sowing_details` | No | Number, digits and an optional decimal point. Read when `is_land_recorded` is not yes. It may differ from the Total land area of an earlier stage. |
+| `land_area` | `cs_sowing_details` | No | Number, digits and an optional decimal point. Read when `is_land_recorded` is not yes. Must equal the Total land area an earlier stage holds for the same Land ID. Not compared when `is_plot_not_registered` is given. |
 | `soil_fertility_type` | `cs_sowing_details` | No | Code from the SOIL_FERTILITY list. Read when `is_land_recorded` is not yes. |
 | `region` | `cs_sowing_details` | No | The land's Region: Master Data geo unit id (Gen1 code), for example ET04. Read when `is_land_recorded` is not yes. Location code; a name is refused. |
 | `zone` | `cs_sowing_details` | No | The land's Zone: Gen1 code, for example ET0404. Read when `is_land_recorded` is not yes. Location code; a name is refused. |
@@ -362,7 +362,7 @@ Import configuration: `file_import_to_crop_harvesting_intake`.
 | `is_plot_not_registered` | `cs_harvest_details` | No | yes or no (also true/false, 1/0). Read when `is_land_recorded` is not yes. |
 | `plot_category` | `cs_harvest_details` | No | Code from the PLOT_CATEGORY list. Read when `is_land_recorded` is not yes. |
 | `ownership_type` | `cs_harvest_details` | No | Code from the LAND_OWNERSHIP_TYPE list. Read when `is_land_recorded` is not yes. |
-| `land_area` | `cs_harvest_details` | No | Number, digits and an optional decimal point. Read when `is_land_recorded` is not yes. It may differ from the Total land area of an earlier stage. |
+| `land_area` | `cs_harvest_details` | No | Number, digits and an optional decimal point. Read when `is_land_recorded` is not yes. Must equal the Total land area an earlier stage holds for the same Land ID. Not compared when `is_plot_not_registered` is given. |
 | `soil_fertility_type` | `cs_harvest_details` | No | Code from the SOIL_FERTILITY list. Read when `is_land_recorded` is not yes. |
 | `region` | `cs_harvest_details` | No | The land's Region: Master Data geo unit id (Gen1 code), for example ET04. Read when `is_land_recorded` is not yes. Location code; a name is refused. |
 | `zone` | `cs_harvest_details` | No | The land's Zone: Gen1 code, for example ET0404. Read when `is_land_recorded` is not yes. Location code; a name is refused. |
