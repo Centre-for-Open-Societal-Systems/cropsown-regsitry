@@ -84,8 +84,8 @@ def test_each_land_id_shows_for_its_status():
         columns = {c["column-key"]: c for w in widgets(sections()[section_id])
                    for c in w.get("widget-data-columns", [])}
         assert columns["cluster_land_id"]["widget-label"] == "Land ID (cluster)"
-        for key in ("land_id", "cluster_land_id"):
+        for key, status in (("land_id", "INDEPENDENT"), ("cluster_land_id", "CLUSTERED")):
             column = columns[key]
-            actions = {a["action"] for a in column["widget-data-options"]["actions"]}
-            assert {"show", "require"} <= actions, (section_id, key)  # required while shown, on both channels
-            assert not column.get("widget-required"), (section_id, key)  # a hidden column is never asked for
+            assert column["widget-data-options"] == {"action": "show", "condition": {
+                "field": "cluster_status", "operator": "contains", "value": status}}, (section_id, key)
+            assert not column.get("widget-required"), (section_id, key)  # a farmer may have no land
