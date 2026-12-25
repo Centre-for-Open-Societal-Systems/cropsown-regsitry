@@ -4,11 +4,11 @@
  * The cells of a crop row that is filled (RowFill.tsx): a grey field, the list of lands, the crops of
  * the earlier record, and the short notes under them.
  */
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useSelector } from 'react-redux';
-import { formatValue, owtFieldInputClass, useBaseWidget, type WidgetRootState } from '@openg2p/registry-widgets';
-import { rowPrefix } from './lookups';
-import { cropLabel, earlierLands, landLabel, recordsOn, type Words } from './rowRules';
+import { formatValue, owtFieldInputClass, useBaseWidget, useWidgetContext, type WidgetRootState } from '@openg2p/registry-widgets';
+import { listLabels, rowPrefix, type Handler } from './lookups';
+import { cropLabel, earlierLands, landLabel, recordsOn, wordOf, type Words } from './rowRules';
 import { useSay, type LandsState, type PartView } from './RowFill';
 
 type Config = Record<string, any>;
@@ -38,14 +38,14 @@ export function Field({ config, required, children }: { config: Config; required
 const inputClass = (disabled: boolean) =>
     owtFieldInputClass({ disabled, className: 'w-full sm:w-[180px] max-w-full h-[30px] px-3 owt-shadow-sm' });
 
-/** A value the user may not type: grey, and empty when there is none. A code without a name is shown as it is. */
+/** A value the user may not type: grey, and empty when there is none. A value no list names is shown as it is. */
 export function GreyField({ config }: { config: Config }) {
     const say = useSay();
     const { value, dataSourceOptions, loading } = useBaseWidget({ config: config as never });
     const code = value === null || value === undefined ? '' : String(value);
-    const option = dataSourceOptions.find((item: { value: unknown }) => String(item.value) === code);
-    const shown = option
-        ? say(String(option.label))
+    const word = wordOf(dataSourceOptions, code);
+    const shown = word
+        ? say(word)
         : config.widget === 'select'
           ? loading ? '' : say(code)
           : String(formatValue(value, config['widget-data-format'], config.widget) ?? '');
@@ -72,15 +72,29 @@ export function NoteButton({ onClick, children }: { onClick: () => void; childre
     );
 }
 
-// The words of a land or crop; its codes are named by the list of the given cell.
-function useWords(cell: string): Words {
+// The words of a land or crop; its codes are named by the list of the given cell, or by the Master
+// Data list named when the row has no such cell.
+function useWords(cell: string, missing?: string): Words {
     const say = useSay();
-    const list = useSelector((state: WidgetRootState) => state.widget.dataSources[cell]) as { value: unknown; label: string }[] | undefined;
+    const { dataSourceRequestHandler: request } = useWidgetContext() as { dataSourceRequestHandler?: Handler };
+    const own = useSelector((state: WidgetRootState) => state.widget.dataSources[cell]) as { value: unknown; label: string }[] | undefined;
+    const [read, setRead] = useState<{ value: unknown; label: string }[]>([]);
+    useEffect(() => {
+        if (!missing || !request) return;
+        let current = true;
+        listLabels(request, missing)
+            .then((labels) => current && setRead(Object.entries(labels).map(([value, label]) => ({ value, label }))))
+            .catch(() => undefined);
+        return () => {
+            current = false;
+        };
+    }, [missing, request]);
+    const list = missing ? read : own;
     return {
         landId: say('Land ID', 'Land'),
         noLandId: say('oan_land_no_id', 'No Land ID'),
         unit: say('oan_unit_hectare', 'ha'),
-        name: (code) => say(String(list?.find((option) => String(option.value) === code)?.label ?? code)),
+        name: (code) => say(wordOf(list, code) ?? code),
     };
 }
 
@@ -122,7 +136,8 @@ const signIn = () => window.open(`/api/login?redirect_uri=${encodeURIComponent(w
 /** Land ID: picked from the farmer's lands, or with Yes from the lands of the earlier records. Never typed. */
 export function LandPicker({ config, part }: { config: Config; part: PartView }) {
     const say = useSay();
-    const words = useWords(`${rowPrefix(config)}${part.part.prefix}ownership_type`);
+    const ownership = `${part.part.prefix}ownership_type`;
+    const words = useWords(`${rowPrefix(config)}${ownership}`, part.part.land.includes(ownership) ? undefined : 'LAND_OWNERSHIP_TYPE');
     const heldLabel = part.land || Object.values(part.held).some((value) => value !== null && value !== undefined && value !== '')
         ? landLabel(part.held, words) : '';
     const again = <NoteButton onClick={part.retry}>{say('oan_try_again', 'Try again')}</NoteButton>;

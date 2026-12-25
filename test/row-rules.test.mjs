@@ -30,7 +30,9 @@ import {
   rowParts,
   rowsWithSeason,
   tablesWithRows,
+  wordOf,
 } from '../ui/staff-ui/overrides/src/oan/widgets/rowRules.ts';
+import { overLimitMessage } from '../ui/staff-ui/overrides/src/oan/widgets/rowLimit.ts';
 
 const col = (key, more = {}) => ({ 'column-key': key, ...more });
 const fill = (key, mark, more = {}) => col(key, { 'oan-fill': mark, ...more });
@@ -45,7 +47,7 @@ const cultivation = [
   fill('start_gc', 'earlier'),
   fill('end_gc', 'earlier'),
   fill('crop_category', 'earlier'),
-  fill('plot_category', 'land-use'),
+  fill('plot_category', 'earlier'),
   col('commodity'),
   fill('seed_variety', 'earlier'),
   fill('crop_map', 'earlier', { 'oan-row-paths': { latitude: 'crop_latitude' } }),
@@ -94,13 +96,12 @@ test('the marks name the columns of the land, the question, the crop and what is
   assert.deepEqual(part.stages, ['planning']);
   assert.equal(part.crop, 'commodity');
   assert.equal(part.registered, 'is_plot_not_registered');
-  assert.equal(part.landUse, 'plot_category');
   assert.ok(part.land.includes('kebele') && !part.land.includes('season'));
   assert.deepEqual(rowParts([col('land_id')]), [], 'a table without marks');
 });
 
 test('actual date, area, duration, yield, seed and fertilizer are never filled, whatever is marked', () => {
-  assert.deepEqual(part.earlier, ['start_gc', 'end_gc', 'crop_category', 'seed_variety', 'crop_map', 'crop_latitude']);
+  assert.deepEqual(part.earlier, ['start_gc', 'end_gc', 'crop_category', 'plot_category', 'seed_variety', 'crop_map', 'crop_latitude']);
   for (const key of ['actual_cultivation_date', 'planned_date', 'sowing_date', 'harvest_date', 'cluster_harvest_date', 'planned_area', 'actual_crop_area',
     'area_sown', 'cluster_area_sown', 'area_harvested', 'growth_duration_days', 'actual_yield', 'expected_yield', 'planned_seed_qty', 'actual_seed_class',
     'seed_source', 'fertilizer_type', 'planned_fertilizer_qty', 'qty_harvested']) assert.ok(!mayFill(key), key);
@@ -132,7 +133,7 @@ test('a land with all codes fills region to kebele at once; no point is made up'
   assert.equal(cells.latitude, null);
   assert.equal(cells.longitude, null);
   assert.equal(cells.is_plot_not_registered, false);
-  assert.equal(cells.plot_category, 'CROPLAND');
+  assert.ok(!('plot_category' in cells), 'the crop life cycle is not land data');
   assert.ok(!('commodity' in cells) && !('season' in cells));
 });
 
@@ -140,19 +141,20 @@ test('a land with a kebele name only: the levels above stay empty, the name stay
   const cells = landCells(NAME_ONLY, part);
   assert.deepEqual([cells.region, cells.zone, cells.woreda, cells.kebele], [null, null, null, 'Made-up kebele']);
   assert.equal(cells.soil_fertility_type, 'rather good');
-  assert.equal(cells.plot_category, 'mixed');
   // The next form gets it from this row.
-  const [earlier] = records(plan('p1', { land_id: 'LAND-2', region: null, kebele: 'Made-up kebele', plot_category: 'mixed' }));
+  const [earlier] = records(plan('p1', { land_id: 'LAND-2', region: null, kebele: 'Made-up kebele', plot_category: 'ANNUAL_CROP' }));
   const next = earlierCells(earlier, part);
-  assert.deepEqual([next.region, next.kebele, next.plot_category], [null, 'Made-up kebele', 'mixed']);
+  assert.deepEqual([next.region, next.kebele, next.plot_category], [null, 'Made-up kebele', 'ANNUAL_CROP']);
 });
 
 test('a changed land leaves nothing of the one before', () => {
-  const change = changeFill(landCells(LAND, part), landCells({ ...NAME_ONLY, land_use: null }, part), landCells(LAND, part));
+  const change = changeFill(landCells(LAND, part), landCells(NAME_ONLY, part), landCells(LAND, part));
   assert.equal(change.region, null);
-  assert.equal(change.plot_category, null, 'the land use of the first land goes');
-  const typed = changeFill(landCells(LAND, part), noLandCells(part), { ...landCells(LAND, part), plot_category: 'OTHER' });
-  assert.ok(!('plot_category' in typed), 'a value the user changed stays');
+  assert.equal(change.land_id, 'LAND-2');
+  // From a record to one that lacks a value: that value goes, unless the user changed it.
+  const first = { ...landCells(LAND, part), plot_category: 'ANNUAL_CROP' };
+  assert.equal(changeFill(first, landCells(LAND, part), first).plot_category, null);
+  assert.ok(!('plot_category' in changeFill(first, landCells(LAND, part), { ...first, plot_category: 'PERENNIAL_CROP' })));
 });
 
 test('lands are listed with Land ID, size and ownership; those without Land ID can be told apart', () => {
@@ -225,11 +227,13 @@ test('the crop map is grey with the coordinates it sets', () => {
   assert.ok(!isGrey(map, {}, null));
 });
 
-test('land use is grey when the land gave it, else picked', () => {
-  const use = cultivation.find((c) => c['column-key'] === 'plot_category');
-  const given = { source: 'land', key: 'land:x1', cells: landCells(LAND, part) };
-  assert.ok(isGrey(use, given.cells, given));
-  assert.ok(!isGrey(use, { plot_category: 'CROPLAND' }, { ...given, cells: landCells({ ...LAND, land_use: null }, part) }));
+test('the crop life cycle is grey when the earlier record gave it, never from the land', () => {
+  const cycle = cultivation.find((c) => c['column-key'] === 'plot_category');
+  const [item] = records(plan('p1', { plot_category: 'ANNUAL_CROP' }));
+  const cells = earlierCells(item, part);
+  assert.ok(isGrey(cycle, cells, { source: 'earlier', key: item.key, cells }));
+  const land = { source: 'land', key: 'land:x1', cells: landCells(LAND, part) };
+  assert.ok(!isGrey(cycle, { ...land.cells, plot_category: 'ANNUAL_CROP' }, land));
 });
 
 test('the names Master Data gives a crop are grey', () => {
@@ -328,4 +332,26 @@ test('Harvest rows show the season of the crop record, single and clustered', ()
   assert.equal(rowsWithSeason(data, 'harvest', null), null);
   assert.equal(rowsWithSeason({}, 'harvest', 'MEHER'), null);
   assert.ok(!('season' in data.harvest.records[0]), 'the given data is not changed');
+});
+
+test('a code is shown by its word, however it is written, and stored as it came; an unknown one as it is', () => {
+  const list = [{ value: 'SF_MEDIUM', label: 'Medium' }, { value: 'crop_share', label: 'Crop sharing' }];
+  assert.equal(wordOf(list, 'SF_MEDIUM'), 'Medium');
+  assert.equal(wordOf(list, 'CROP_SHARE'), 'Crop sharing');
+  assert.equal(wordOf(list, 'SOMETHING_NEW'), undefined);
+  assert.equal(wordOf(undefined, 'SF_MEDIUM'), undefined);
+  assert.equal(landCells({ ...LAND, ownership_type: 'crop_share' }, part).ownership_type, 'crop_share');
+  assert.match(landLabel({ ...LAND, ownership_type: 'NEW_KIND' }, words), /NEW_KIND$/);
+  assert.ok(!landLabel(LAND, words).includes('CROPLAND'), 'the land use is not shown');
+});
+
+test('a land without area and soil: empty cells, and no limit from the area', () => {
+  const bare = { ...LAND, land_area: null, soil_fertility_type: null, land_use: null };
+  const cells = landCells(bare, part);
+  assert.equal(cells.land_area, null);
+  assert.equal(cells.soil_fertility_type, null);
+  assert.equal(landLabel(bare, words), 'Land ID LAND-1 · Owned');
+  const limited = { 'widget-id': 't-dlg-1-planned_area', 'column-key': 'planned_area', 'oan-max-column': 'land_area' };
+  assert.equal(overLimitMessage(limited, 5, cells.land_area), null);
+  assert.ok(overLimitMessage(limited, 5, 1.5));
 });

@@ -9,7 +9,6 @@
 //   "oan-fill": "land"                 always grey: the picked land, or the earlier record
 //               "earlier"              grey when the earlier record gave a value, else typed
 //               "season"               always grey: the season at the top
-//               "land-use"             grey when the land gave a value, else picked
 //               "registered"           always grey: Yes when the land came from the Farmer Registry
 // A Sowing or Harvest row can hold a clustered land as well, in the columns named "cluster_..." or
 // shown only for clustered land; they follow the same rules, but have no crop of their own.
@@ -32,6 +31,14 @@ export const isNo = (value: unknown) => value === false || ['false', 'no'].inclu
 const NEVER_FILLED = /(^|_)(date|area_sown|crop_area|planned_area|area_harvested|growth_duration_days|yield|seed_qty|seed_class|seed_source|fertilizer_type|fertilizer_qty|qty_harvested)$/;
 export const mayFill = (column: string) => !NEVER_FILLED.test(column) && column !== 'expected_yield';
 
+// The word for a code, however it is written (OWNER, owner); undefined when the list does not have it.
+export function wordOf(list: { value: unknown; label: unknown }[] | undefined, code: unknown): string | undefined {
+    const wanted = text(code);
+    const found = list?.find((option) => text(option.value) === wanted)
+        ?? list?.find((option) => text(option.value).toLowerCase() === wanted.toLowerCase());
+    return wanted && found ? text(found.label) || undefined : undefined;
+}
+
 // --- the columns of a row -----------------------------------------------------------------
 
 export type Part = {
@@ -42,7 +49,6 @@ export type Part = {
     crop: string | null;
     land: string[];
     earlier: string[];
-    landUse: string | null;
     registered: string | null;
 };
 
@@ -70,7 +76,6 @@ export function rowParts(columns: Column[]): Part[] {
                 crop: crop ? keyOf(crop) : null,
                 land: marked('land'),
                 earlier: marked('earlier').filter((key) => key !== (crop && keyOf(crop))),
-                landUse: marked('land-use')[0] ?? null,
                 registered: marked('registered')[0] ?? null,
             };
         });
@@ -137,7 +142,6 @@ const orNull = (value: unknown) => (filled(value) ? value : null);
 export function landCells(land: Land, part: Part): Cells {
     const cells: Cells = { [part.landId]: orNull(land.land_id) };
     for (const column of part.land) cells[column] = orNull(land[baseName(column, part)]);
-    if (part.landUse && filled(land.land_use)) cells[part.landUse] = land.land_use;
     if (part.registered) cells[part.registered] = false; // the column asks "not registered"
     return cells;
 }
@@ -217,7 +221,6 @@ export function earlierLandCells(row: Row, part: Part): Cells {
 export function earlierCells(item: Earlier, part: Part): Cells {
     const cells = earlierLandCells(item.row, part);
     if (part.crop) cells[part.crop] = item.row.commodity;
-    if (part.landUse && filled(item.row.plot_category)) cells[part.landUse] = item.row.plot_category;
     for (const column of part.earlier) {
         const value = item.row[column] ?? item.row[baseName(column, part)];
         if (filled(value)) cells[column] = value;
@@ -247,7 +250,7 @@ export function changeFill(previous: Cells, next: Cells, row: Row): Cells {
 // The columns to empty when the question is answered anew: the last pick and, with Yes, what the
 // user chose from the full lists. The dates of the season stay until a record brings its own.
 export function answerCells(yes: boolean, fill: RowFill | null, row: Row, part: Part): Cells {
-    const columns = [part.landId, ...part.land, part.registered, part.landUse];
+    const columns = [part.landId, ...part.land, part.registered];
     if (yes) columns.push(part.crop, ...part.earlier.filter((column) => !/(^|_)(start|end)_gc$/.test(column)));
     const cells: Cells = Object.fromEntries(columns.filter(Boolean).map((column) => [column as string, null]));
     return changeFill(fill?.cells ?? {}, cells, row);
@@ -278,7 +281,7 @@ export function isGrey(column: Column, row: Row, fill: RowFill | null, names: Ce
     if (!mayFill(key)) return false;
     const holds = (cells: Cells | undefined) => !!cells && filled(cells[key]) && same(cells[key], row[key]);
     if (holds(names)) return true;
-    return ['earlier', 'land-use'].includes(mark) && holds(fill?.cells);
+    return mark === 'earlier' && holds(fill?.cells);
 }
 
 const FILLS_KEPT = 60;
