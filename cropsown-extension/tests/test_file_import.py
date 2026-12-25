@@ -79,8 +79,16 @@ def section_columns():
     return found
 
 
+# Fields whose checks a plain sample of their widget would not pass.
+CHECKED = {'da_mobile_number': '0911234567', 'supervisor_mobile_number': '0911234567', 'qty_harvested': '6',
+           'cluster_qty_harvested': '6', 'cluster_area_timad': '40', 'number_of_smallholders': '3', 'start_month': '6',
+           'start_day': '1', 'end_month': '6', 'end_day': '1'}
+
+
 def sample(column):
     """A value the column accepts, by the kind of widget the register shows for it."""
+    if column.get('column-key') in CHECKED:
+        return CHECKED[column['column-key']]
     widget = column['widget']
     source = column.get('widget-data-source', {})
     if widget == 'number':
@@ -150,7 +158,7 @@ def full_row(form):
                      'is_planning_record_created': 'no', 'plot_category': 'ANNUAL_CROP', 'ownership_type': 'OWNER',
                      'soil_fertility_type': 'SF_HIGH', 'cluster_status': 'CLUSTER;INDEPENDENT', 'cluster_land_id': 'C1',
                      'is_land_recorded': 'no', 'is_cluster_land_recorded': 'no', 'is_plot_not_registered': 'no',
-                     'land_area': '2', 'cluster_region': 'ET04', 'cluster_zone': 'ET0404', 'cluster_woreda': 'ET040404',
+                     'land_area': '3', 'cluster_region': 'ET04', 'cluster_zone': 'ET0404', 'cluster_woreda': 'ET040404',
                      'cluster_kebele': 'ET040404888003', 'cluster_sub_kebele': 'Goro', 'cluster_latitude': '9.1',
                      'cluster_longitude': '38.8'}.get(name) or sample(details.get(name, {}))
     return row

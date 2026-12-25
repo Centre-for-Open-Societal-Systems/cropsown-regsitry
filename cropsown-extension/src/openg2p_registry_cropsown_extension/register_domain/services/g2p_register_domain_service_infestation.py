@@ -25,8 +25,6 @@ class G2PRegisterDomainServiceInfestation(G2PRegisterDomainService):
                 await self.validate_domain_attributes(i_records, session=session)
 
     async def validate_domain_attributes(self, records: list[dict], session=None, **kwargs):
-        from .field_rules import validate_record_fields
-        await validate_record_fields(records, table=True)
         from .domain_validation_utils import is_record_deleted
         active_records = [r for r in records if not is_record_deleted(r)]
         for record in active_records:
@@ -42,44 +40,13 @@ class G2PRegisterDomainServiceInfestation(G2PRegisterDomainService):
                 except Exception:
                     record["infestation_type"] = inf_type.replace("[", "").replace("]", "").replace('"', "").replace("'", "").strip()
 
-            from .domain_validation_utils import validate_alphabetical_name, validate_mobile_number
-            validate_alphabetical_name(record.get("farmer_name"), "Farmer name")
             self._validate_estimated_damage(record)
 
     def _validate_estimated_damage(self, record: dict) -> None:
-        """Validate Estimated Crop Damage and store it as the number the column holds.
-
-        The column is Numeric(5, 2), so "50%" is stored as 50 (and a blank as no value);
-        writing the text itself failed the save with SYS-ERR-001."""
-        raw_val = record.get("estimated_damage_pct")
-        if raw_val is None or str(raw_val).strip() == "":
-            record["estimated_damage_pct"] = None
-            return
-
-        val_str = str(raw_val).strip()
-
-        # Reject any alphabetic characters
-        if any(c.isalpha() for c in val_str):
-            validation_error("Estimated crop damage cannot contain letters. Enter a percentage with the % sign (for example 50%) or a number of hectares (for example 10.5)")
-
-        if "%" in val_str:
-            num_part = val_str.replace("%", "").strip()
-            try:
-                num = float(num_part)
-                if not (0 <= num <= 100):
-                    validation_error("Estimated crop damage as a percentage must be between 0% and 100%")
-            except ValueError:
-                validation_error("Estimated crop damage: enter a percentage such as 50%")
-        else:
-            try:
-                num = float(val_str)
-                if num < 0:
-                    validation_error("Estimated crop damage must not be negative")
-                if num > 999.99:
-                    validation_error("Estimated crop damage must be 999.99 or less")
-            except ValueError:
-                validation_error("Estimated crop damage must be a number, such as 10.5 hectares, or a percentage such as 50%")
-        record["estimated_damage_pct"] = num
+        """Store Estimated Crop Damage as the number its column holds: "50%" is 50, a blank is no value.
+        The web form, ODK, file import and partner settings refuse any other text."""
+        text = str(record.get("estimated_damage_pct") or "").replace("%", "").strip()
+        record["estimated_damage_pct"] = float(text) if text else None
 
     def construct_search_text(self, payload: dict, extra: list[str] = None) -> str:
         _logger.info("Constructing search text for infestation")

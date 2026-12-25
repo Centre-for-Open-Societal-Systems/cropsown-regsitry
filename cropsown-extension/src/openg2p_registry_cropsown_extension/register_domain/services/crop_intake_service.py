@@ -9,7 +9,7 @@ CropIntakeService adds to the platform's intake service:
 - the Farmer check: when the Farmer is not yet in this registry's Farmer register, Submit asks the Farmer
   Registry to send it: the notice that names a farmer only goes through the platform's ingest service, whose
   enricher fetches the details. The intake is submitted, and is not approved until the farmer has arrived. The record keeps the IDs it was submitted with as its link;
-- the required-field and direct-approval guards; a FAN with no Farmer ID takes its Farmer ID at Submit.
+- the direct-approval guard; a FAN with no Farmer ID takes its Farmer ID at Submit.
 """
 import asyncio
 import logging
@@ -30,7 +30,6 @@ from ...pipeline_change_request import CHANGED_MODEL
 from ...ingestion_pipeline.enricher_services.g2p_cropsown_enricher_services import (
     ACTIVE_STATUS, KNOWN_STATUSES, FarmerReferenceError, G2PFarmerRegistryEnricherService, explain, intake_identity,
     setting)
-from ...required_intake import RequiredFieldsMixin
 
 _logger = logging.getLogger("oan-crop-intake")
 
@@ -164,7 +163,7 @@ async def registry_identity_problem(farmer_id: str, fayda_fan_id: str | None = N
     return None
 
 
-class CropIntakeService(RequiredFieldsMixin, DirectApprovalClosed, G2PIntakeFormDataService):
+class CropIntakeService(DirectApprovalClosed, G2PIntakeFormDataService):
     async def save_intake_form_submission_with_session(self, submission_id, *args, **kwargs):
         session = kwargs.get("session", args[_SESSION_ARG] if len(args) > _SESSION_ARG else None)
         token = submission_ctx.set(submission_id)
@@ -258,7 +257,6 @@ class CropIntakeService(RequiredFieldsMixin, DirectApprovalClosed, G2PIntakeForm
 
     async def finalize_submission_with_session(self, submission_id, session, finalized_by=None,
                                                 bearer_token=None, requester_sub=None):
-        await self.ensure_form_complete(submission_id, session)
         try:
             row, sections = await self._crop_root(submission_id, session)
         except CropIntakeRowError:

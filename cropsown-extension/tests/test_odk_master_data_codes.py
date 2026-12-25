@@ -26,10 +26,10 @@ def render(**sections):
 
 
 PLAN = {
-    'land_info_id': 'L1', 'land_category': 'ANNUAL_CROP', 'ownership_type': 'OWNER',
+    'land_info_id': 'L1', 'crop_name_id': 'CROP_TEFF', 'land_category': 'ANNUAL_CROP', 'ownership_type': 'OWNER',
     'soil_fertility': 'SF_HIGH', 'water_resource_id': 'WS_RIVER', 'method_id': 'DRIP',
     'frequency': 'DAILY',
-    'crop_details': {'cropping_system': 'CSYS_PURE'},
+    'crop_details': {'crop_name_id': 'CROP_TEFF', 'cropping_system': 'CSYS_PURE'},
     'seed_planned_inputs': {'seed_planned': 'SEED_IMPROVED', 'seed_source': 'SEEDSRC_MARKET',
                             'seed_planned_fertilizer_type': 'FERT_DAP'},
 }
@@ -45,7 +45,7 @@ def test_planning_passes_the_master_data_codes_through():
 
 def test_cultivation_passes_machinery_seed_and_fertilizer_codes_through():
     row = render(cult_land_prep=[{
-        'land_info_id': 'L1', 'cultivated_by': 'OXEN_TILLAGE',
+        'land_info_id': 'L1', 'crop_name_id': 'CROP_TEFF', 'cultivated_by': 'OXEN_TILLAGE',
         'crop_actual_inputs': {'land_prep_method_ids': 'MANUAL_DIGGING SOIL_WATER_CONSERVATION_STRUCTURES'},
         'seed_actual_inputs': {'actual_seed_class': 'SEED_LOCAL', 'actual_seed_source': 'SEEDSRC_OWN_SAVED',
                                'actual_fertilizer_type': 'FERT_UREA'},
@@ -58,7 +58,7 @@ def test_cultivation_passes_machinery_seed_and_fertilizer_codes_through():
 @pytest.mark.parametrize('answer, not_registered', [('yes', False), ('no', True)])
 def test_is_plot_registered_is_stored_as_is_plot_not_registered(answer, not_registered):
     for section, key in (('planning', 'cs_planning_details'), ('cult_land_prep', 'cs_cultivation_details')):
-        row = render(**{section: [{'land_info_id': 'L1', 'is_plot_registered': answer}]})[key][0]
+        row = render(**{section: [{'land_info_id': 'L1', 'crop_name_id': 'CROP_TEFF', 'is_plot_registered': answer}]})[key][0]
         assert row['is_plot_not_registered'] is not_registered
 
 

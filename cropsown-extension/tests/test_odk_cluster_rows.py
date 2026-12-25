@@ -34,7 +34,7 @@ def picked(row, *keys):
 def test_planning_and_cultivation_keep_independent_and_clustered_answers(stage, section, clusters):
     # these two forms ask clusters in their own repeat inside the row
     cluster = {'cluster_land_info_id': 'C1', 'cluster_name': 'FPC', 'cluster_area_hectare': 4}
-    sent = render(**{stage: [{'land_info_id': 'L1', 'cluster_information': [cluster]}]})
+    sent = render(**{stage: [{'land_info_id': 'L1', 'crop_name_id': 'CROP_TEFF', 'cluster_information': [cluster]}]})
     assert sent[section][0]['land_id'] == 'L1'
     assert picked(sent[clusters][0], 'land_id', 'cluster_name', 'cluster_area_hectare') == ('C1', 'FPC', 4.0)
 

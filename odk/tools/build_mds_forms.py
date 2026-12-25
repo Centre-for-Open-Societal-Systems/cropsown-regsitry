@@ -82,7 +82,7 @@ REPO = Path(__file__).resolve().parents[2]
 SOURCE = REPO / "odk/source"
 FORMS = REPO / "odk/forms"
 MEDIA = REPO / "odk/media/mds"
-VERSION = "2026.12.22.6"
+VERSION = "2026.12.23"
 FORM_IDS = ("crop_sown_registry_plan", "crop_sown_registry_prep", "crop_sown_registry_sown", "crop_sown_registry_harvest")
 LEVELS = ("region", "zone", "woreda", "kebele")
 
@@ -219,7 +219,7 @@ ROW_LIMIT_DROPPED = {"crop_sown_registry_plan": {"remaining_land_area"},
 
 # Land ID and Land ID (cluster) are plain text, typed as on the land certificate (UPID or
 # Adjudication ID); there is no single format. Only a value of spaces alone, or of more than
-# 50 characters, is refused, as on the server (field_rules.LAND_ID_FIELDS). Whether the question must be answered stays with its
+# 50 characters, is refused, as in the other channels. Whether the question must be answered stays with its
 # own "required".
 LAND_ID_QUESTIONS = {
     "crop_sown_registry_plan": {"land_info_id", "cluster_land_info_id"},
@@ -236,11 +236,11 @@ NO_DATE_LIMIT = {"crop_sown_registry_sown": {"sowing_date_gc", "observation_date
 # Registry rules on a single question, on every form that asks it (name -> constraint, message).
 # A submission that breaks one is refused whole, and the person who sent it is not told.
 # Person names: letters, spaces, hyphens and apostrophes, with at least one letter
-# (field_rules.name_issue). The pattern is in double quotes because it holds an apostrophe, and
+# The pattern is in double quotes because it holds an apostrophe, and
 # writes the curly one as \u2019: the XLSForm converter turns a typed curly quote into a straight one.
 PERSON_NAME = (r"""regex(., "^[a-zA-Z\u1200-\u135F '\u2019\-]{1,100}$") and regex(., '.*[a-zA-Z\u1200-\u135A].*')""",
                "Use letters, spaces, hyphens and apostrophes only, at most 100 characters.")
-# Local and scientific name (domain_validation_utils.validate_alphabetical_name).
+# Local and scientific name.
 PLANT_NAME = (r"regex(., '^[a-zA-Z0-9\s.\-_]+$')",
               "Use English letters, numbers, spaces, dots, hyphens and underscores only.")
 # Irrigation (dry season) has no rain (validate_water_source_for_season). The season is the row's
@@ -463,7 +463,7 @@ def with_columns(columns: list[str], *extra: str) -> list[str]:
     return columns + [e for e in extra if e not in columns]
 
 
-# The registry stores Estimated crop damage as a percentage (field_rules.PERCENTAGE_FIELDS):
+# The registry stores Estimated crop damage as a percentage:
 # the published free-text "percent or hectares" question accepts only a number from 0 to 100.
 # It stays a text question: ODK Central never publishes a version that changes the type of a field.
 DAMAGE_QUESTION = {
@@ -635,6 +635,18 @@ def match_web_form(survey: list[dict], form_id: str, source: Path) -> None:
     survey[:] = out
 
 
+# Every date is in 1900 or later, and the Actual Cultivated Date is not after today.
+EARLIEST_DATE = (". >= date('1900-01-01')", "Enter a date in 1900 or later.")
+NOT_IN_FUTURE = {("crop_sown_registry_prep", "collected_gc"): (". <= today()", "The date cannot be in the future.")}
+
+
+def date_limits(row: dict, form_id: str) -> None:
+    for constraint, message in filter(None, (EARLIEST_DATE, NOT_IN_FUTURE.get((form_id, row["name"])))):
+        kept = row.get("constraint")
+        row["constraint"] = f"({kept}) and {constraint}" if kept else constraint
+        row["constraint_message"] = " ".join(filter(None, (row.get("constraint_message"), message)))
+
+
 def row_limits(survey: list[dict], form_id: str) -> None:
     """The web form's row limits (ROW_LIMITS), skipped when the other field is blank."""
     limits = ROW_LIMITS.get(form_id, {})
@@ -667,6 +679,8 @@ def row_limits(survey: list[dict], form_id: str) -> None:
                 row.pop("required_message", None)
         if row.get("name") in FIELD_RULES:
             row["constraint"], row["constraint_message"] = FIELD_RULES[row["name"]]
+        if row.get("type") == "date":
+            date_limits(row, form_id)
         if row.get("required") == "yes":
             name = row["name"]
             message = REQUIRED_MESSAGES.get((form_id, name), REQUIRED_MESSAGES.get(name))

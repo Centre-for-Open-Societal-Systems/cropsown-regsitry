@@ -28,12 +28,3 @@ def test_something_must_be_declared():
 def test_a_12_digit_number_is_not_a_fan(record, field):
     with pytest.raises(FarmerReferenceError, match=field):
         profile.intake_identity(record)
-
-
-def test_partial_drafts_are_normalised_in_place():
-    from openg2p_registry_cropsown_extension.register_domain.services.field_rules import clean_records
-
-    record = {"farmer_id": f" {FARMER10} ", "fayda_fan_id": ""}
-    assert clean_records([record]) == []
-    assert record == {"farmer_id": FARMER10, "fayda_fan_id": None}  # a blank identity is stored as nothing
-    assert [issue.field for issue in clean_records([{"farmer_id": "FR-" + "\u0661" * 10}])] == ["farmer_id"]

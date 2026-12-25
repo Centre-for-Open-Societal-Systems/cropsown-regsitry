@@ -21,11 +21,10 @@ _SEARCH_FIELDS = [
 class G2PRegisterDomainServiceFarmer(G2PRegisterDomainService):
 
     async def validate_domain_attributes(self, records: list[dict], session=None, **kwargs):
-        from .field_rules import validate_record_fields
-        await validate_record_fields(records)
         for rec in records or []:
             self._fill_farmer_name(rec)
-            if (not rec.get("registration_date")
+            if rec.get("registration_date") == "today" or (
+                    not rec.get("registration_date")
                     and rec.get("edit_action") != "UPDATE"
                     and not rec.get("internal_record_id")):
                 rec["registration_date"] = date.today().isoformat()

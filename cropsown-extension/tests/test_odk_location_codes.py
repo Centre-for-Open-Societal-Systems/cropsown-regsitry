@@ -23,6 +23,9 @@ def render(data):
     return json.loads(Environment().from_string(template).render(expanded=data))
 
 
+ROW = {'land_info_id': 'L1', 'crop_name_id': 'CROP_TEFF'}  # the answers every row needs
+
+
 def submission(address, planning):
     return {
         'farmer_identity': {'farmer_id': 'FR-0000000001', 'fayda_id': '0000123456789012'},
@@ -44,7 +47,7 @@ def submission(address, planning):
      'kebele_id': 'ET030303001001'},
 ])
 def test_record_address_is_master_data_pcodes(address):
-    result = render(submission(address, [{}]))
+    result = render(submission(address, [ROW]))
     assert 'cs_cropsown_location' not in result  # the Address comes from the Farmer Registry
     for section in ('crop_farmer_lookup',):
         row = result[section][0]
@@ -65,12 +68,12 @@ def test_record_address_is_master_data_pcodes(address):
 def test_a_gen1_kebele_id_is_kept_as_given(kebele):
     address = {'region_display_id': 'ET01', 'zone_display_id': 'ET0101', 'woreda_display_id': 'ET010101',
                'kebele_id': kebele}
-    row = render(submission(address, [{}]))['crop_farmer_lookup'][0]
+    row = render(submission(address, [ROW]))['crop_farmer_lookup'][0]
     assert row['kebele'] == row['geo_lowest_level_value_id'] == kebele
 
 
 def test_record_without_address_has_no_hierarchy():
-    row = render(submission({}, [{}]))['crop_farmer_lookup'][0]
+    row = render(submission({}, [ROW]))['crop_farmer_lookup'][0]
     assert row['region'] == '' and row['kebele'] == ''
     assert row['geo_lowest_level_value_id'] is None
     assert row['geo_code_hierarchy_json'] is None
@@ -78,10 +81,10 @@ def test_record_without_address_has_no_hierarchy():
 
 def test_plot_and_cluster_rows_carry_pcodes():
     planning = [{
-        'region_name_id': 'REGION_ET04', 'zone_name_id': 'ZONE_ET0404',
+        **ROW, 'region_name_id': 'REGION_ET04', 'zone_name_id': 'ZONE_ET0404',
         'woreda_name_id': 'ET040404', 'kebele_id': 'KEBELE_ET040404888003',
         'cluster_information': [{
-            'cluster_region_id': 'oromia', 'cluster_zone_id': 'ET0404',
+            'cluster_land_info_id': 'C1', 'cluster_region_id': 'oromia', 'cluster_zone_id': 'ET0404',
             'cluster_woreda_id': 'WOREDA_ET040404', 'cluster_kebele_id': '40404888003',
         }],
     }]

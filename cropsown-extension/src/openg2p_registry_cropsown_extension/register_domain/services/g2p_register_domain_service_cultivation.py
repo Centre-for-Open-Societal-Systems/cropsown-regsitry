@@ -28,21 +28,9 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
         await refresh_after_change(session, change_request.internal_record_id)
 
     async def validate_domain_attributes(self, records: list[dict], session=None, **kwargs):
-        from .field_rules import validate_record_fields
-        await validate_record_fields(records, table=True)
         from .domain_validation_utils import is_record_deleted
         active_records = [r for r in records if not is_record_deleted(r)]
         for record in active_records:
-            from .domain_validation_utils import validate_alphabetical_name, validate_mobile_number
-            validate_alphabetical_name(record.get("farmer_name"), "Farmer name")
-            validate_alphabetical_name(record.get("da_name"), "Development agent name")
-            validate_alphabetical_name(record.get("supervisor_name"), "Supervisor name")
-            validate_alphabetical_name(record.get("local_name"), "Local name")
-            validate_alphabetical_name(record.get("scientific_name"), "Scientific name")
-            validate_mobile_number(record.get("da_mobile_number"), "Development agent mobile number")
-            validate_mobile_number(record.get("supervisor_mobile_number"), "Supervisor mobile number")
-            if not str(record.get("land_id") or "").strip():
-                validation_error("Land ID is required in Cultivation / land preparation.")
             # The map can hand back numbers; the columns hold text, as in Planning.
             for key in ("latitude", "longitude", "crop_latitude", "crop_longitude"):
                 if isinstance(record.get(key), (int, float)) and not isinstance(record.get(key), bool):
@@ -52,10 +40,6 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
             from .domain_validation_utils import run_record_cross_validation
             await run_record_cross_validation(self._validate_planning_record_exists, record, session)
             # Season and Crop come from that Planning row when the row leaves them empty.
-            if not str(record.get("season") or "").strip():
-                validation_error("Season is required in Cultivation / land preparation.")
-            if not str(record.get("commodity") or "").strip():
-                validation_error("Crop is required in Cultivation / land preparation.")
             # The Total land area is the one Planning holds for this Land ID.
             from .cropsown_intake_validation_service import validate_land_total_unchanged
             await run_record_cross_validation(

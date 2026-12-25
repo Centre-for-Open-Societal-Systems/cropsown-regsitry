@@ -61,7 +61,7 @@ def test_every_shipped_farmer_id_pattern_takes_ten_digits(path):
 
 
 def test_the_messages_name_ten_digits():
-    for name in ("register_domain/services/field_rules.py", "ingestion_pipeline/enricher_services/g2p_cropsown_enricher_services.py",
+    for name in ("ingestion_pipeline/enricher_services/g2p_cropsown_enricher_services.py",
                  "register_domain/services/g2p_register_domain_service_crop_sown.py"):
         text = (PACKAGE / name).read_text(encoding="utf-8")
         assert "FR- followed by" in text and "FR- followed by 12 digits" not in text

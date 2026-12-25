@@ -111,19 +111,6 @@ def test_a_land_that_planning_does_not_hold_leaves_the_row_as_entered():
     assert record == {"is_planning_record_created": False, "land_id": "999"}
 
 
-def test_a_blank_season_and_crop_are_asked_for_once_planning_has_nothing_to_give():
-    service = G2PRegisterDomainServiceCultivation()
-    for message, row in (("Season is required", {"commodity": "CROP_MAIZE"}), ("Crop is required", {"season": "SEASON_MEHER"})):
-        record = {"is_planning_record_created": False, "land_id": "999", **row}
-
-        async def work(session):
-            await service.validate_domain_attributes([record])
-
-        with pytest.raises(G2PRegistryException) as error:
-            run_with_plannings([planning_row()], work)
-        assert message in error.value.message
-
-
 def test_whole_validation_fills_season_and_crop_before_asking_for_them():
     service = G2PRegisterDomainServiceCultivation()
     record = web_row()
@@ -151,7 +138,7 @@ def test_season_and_crop_are_asked_on_the_form_only_when_there_is_no_planning_ro
         assert not columns[key].get("widget-required"), key
         rule = columns[key]["widget-data-options"]
         assert rule["action"] == "require"
-        assert rule["condition"] == {"field": "is_planning_record_created", "value": False, "operator": "equals"}
+        assert rule["condition"] == {"field": "is_planning_record_created", "value": True, "operator": "notEquals"}
 
 
 def test_the_crop_location_comes_from_the_plan_of_the_same_crop():

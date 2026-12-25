@@ -117,8 +117,7 @@ def _mixins_without_a_direct_call():
 def test_every_installed_intake_and_change_request_service_carries_the_guard():
     # The guard must answer a direct approval before the platform class does. Only a mixin
     # that defines no direct call and no workflow method may come before it (the Fayda ID view
-    # and the required-fields mixin wrap reads, save and finalize); the extension's own tests
-    # pin their order (test_fayda_id_view.py, test_required_intake.py).
+    # wraps reads); the extension's own tests pin its order (test_fayda_id_view.py).
     safe = _mixins_without_a_direct_call()
     for path, names in GUARDED.items():
         classes = _classes(path)

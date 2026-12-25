@@ -58,7 +58,7 @@ def test_not_more_than_compares_only_given_values():
 
 
 @pytest.mark.parametrize("module,method", [
-    ("g2p_register_domain_service_planning", "self._validate_season_window(record)"),
+    ("g2p_register_domain_service_planning", "validate_season_window(record)"),
     ("g2p_register_domain_service_cultivation", "validate_season_window(record)"),
     ("g2p_register_domain_service_cluster", "validate_season_window(record)"),
     ("g2p_register_domain_service_cultivation_cluster", "validate_season_window(record)"),

@@ -22,8 +22,8 @@ intake (decision of 2026-10-28: Crop Sown and Livestock do not use eSignet). Pro
   intake tab. Its bindings are removed by their explicit ids each deploy, because the base
   binding file re-adds them.
 - The FAN field writes the stored column `fayda_fan_id` directly. Either one of the two fields is enough:
-  each is required while the other is empty (a `require` rule in the section metadata, checked on save and
-  submit by `required_fields.py`). A submission with a FAN and no Farmer
+  each is required while the other is empty (a `require` rule in the section metadata, checked by the
+  staff UI). A submission with a FAN and no Farmer
   ID takes the Farmer ID from the Farmer Registry's answer when it is submitted (`CropIntakeService`), and
   stores it as the link.
 - The ODK and DCI templates put the farmer identity block under `crop_farmer_lookup`.

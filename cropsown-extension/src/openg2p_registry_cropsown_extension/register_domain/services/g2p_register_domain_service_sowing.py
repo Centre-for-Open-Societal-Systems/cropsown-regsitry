@@ -13,26 +13,14 @@ _logger = logging.getLogger("g2p-register-domain-service")
 
 class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
     async def validate_domain_attributes(self, records: list[dict], session=None, **kwargs):
-        from .field_rules import validate_record_fields
-        await validate_record_fields(records, table=True)
         from .domain_validation_utils import is_record_deleted
         active_records = [r for r in records if not is_record_deleted(r)]
         for record in active_records:
 
-            from .domain_validation_utils import validate_alphabetical_name, validate_mobile_number
-            validate_alphabetical_name(record.get("farmer_name"), "Farmer name")
-            validate_alphabetical_name(record.get("da_name"), "Development agent name")
-            validate_alphabetical_name(record.get("supervisor_name"), "Supervisor name")
-            validate_mobile_number(record.get("da_mobile_number"), "Development agent mobile number")
-            validate_mobile_number(record.get("supervisor_mobile_number"), "Supervisor mobile number")
             # Clustered needs Land ID (cluster), Independent needs Land ID; both ticked
             # needs both. No Cluster status (ODK, file import): Land ID, as before.
             from .cropsown_intake_validation_service import cluster_sides
             clustered, independent = cluster_sides(record)
-            if clustered and not str(record.get("cluster_land_id") or "").strip():
-                validation_error("Land ID (cluster) is required in Sowing details.")
-            if (independent or not clustered) and not str(record.get("land_id") or "").strip():
-                validation_error("Land ID is required in Sowing details.")
             from .domain_validation_utils import resolve_production_season
             prod_season = await resolve_production_season(record, session)
             if prod_season and not record.get("production_season"):

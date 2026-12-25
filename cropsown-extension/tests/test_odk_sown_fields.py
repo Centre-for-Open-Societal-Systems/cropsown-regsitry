@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 
 import pytest
+from jinja2.exceptions import UndefinedError
 from jinja2 import Environment
 
 PACKAGE = os.environ.get('REGISTRY_EXTENSION_MODULE', 'openg2p_registry_cropsown_extension')
@@ -47,7 +48,7 @@ def test_clustered_row_without_pest_flag_stays_false():
 def test_independent_row_keeps_area_sown_and_has_pest_disease():
     row = render([{
         'land_info_id': 'L2', 'cluster_status_ids': 'independent',
-        'independant_details': {'area_sown': '0.75', 'has_pest_disease': 'yes', 'sowing_date_gc': '2026-07-01'},
+        'independant_details': {'crop_name_id': 'CROP_TEFF', 'area_sown': '0.75', 'has_pest_disease': 'yes', 'sowing_date_gc': '2026-07-01'},
     }])['cs_sowing_details'][0]
     assert row['area_sown'] == 0.75
     assert row['has_pest_disease'] is True
@@ -96,27 +97,17 @@ def damage(typed):
     return render([{'land_info_id': 'L1'}], [incident])['cs_infestation_details'][0]['estimated_damage_pct']
 
 
-def registry_refusals(value):
-    pytest.importorskip('openg2p_registry_core')
-    rules = importlib.import_module(PACKAGE + '.register_domain.services.field_rules')
-    return [rules.explain(issue) for issue in rules.clean_records([{'estimated_damage_pct': value}])]
-
-
 @pytest.mark.parametrize(('typed', 'sent'), [
     (20, 20), (0, 0), (12.5, 12.5), ('20', '20'), ('50%', '50'), (' 50 % ', '50'), (None, None), ('', None), ('  ', None),
 ])
 def test_estimated_damage_is_sent_as_typed_without_the_percent_sign(typed, sent):
-    value = damage(typed)
-    assert value == sent
-    assert registry_refusals(value) == []
+    assert damage(typed) == sent
 
 
 @pytest.mark.parametrize('typed', ['0.5 ha', '20 percent', 'half', '%', '50%%', 'ha%', '1,5', 101, '101%', -1])
-def test_bad_estimated_damage_reaches_the_registry_which_refuses_it(typed):
-    value = damage(typed)
-    assert value not in (0, None, '')
-    [message] = registry_refusals(value)
-    assert message.startswith('Estimated damage pct: enter a number')
+def test_bad_estimated_damage_is_refused(typed):
+    with pytest.raises(UndefinedError, match='Estimated crop damage'):
+        damage(typed)
 
 
 def test_incident_crop_and_type_are_sent_under_the_register_fields():

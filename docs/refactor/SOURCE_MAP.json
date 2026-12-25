@@ -436,7 +436,7 @@
     {
       "source": "cropsown-extension/src/openg2p_registry_cropsown_extension/register_domain/services/cropsown_intake_validation_service.py",
       "decision": "retired",
-      "reason": "Never imported; required fields are enforced by required_intake.py from the section metadata"
+      "reason": "Never imported; required fields are set in the section metadata and checked by the staff UI and the channel templates"
     },
     {
       "source": "cropsown-extension/src/openg2p_registry_cropsown_extension/register_domain/services/domain_compute_utils.py",

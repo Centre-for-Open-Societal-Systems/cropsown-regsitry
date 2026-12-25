@@ -313,7 +313,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-group": "Location details",
          "widget-label": "Plot latitude",
          "widget-readonly": false,
-         "widget-data-path": "latitude"
+         "widget-data-path": "latitude",
+         "widget-data-validation": {"pattern": "^\\s*-?(90(\\.0+)?|[1-8]?[0-9](\\.[0-9]+)?)\\s*$", "patternMessage": "validation_latitude"}
         },
         {
          "widget": "text",
@@ -322,7 +323,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-group": "Location details",
          "widget-label": "Plot longitude",
          "widget-readonly": false,
-         "widget-data-path": "longitude"
+         "widget-data-path": "longitude",
+         "widget-data-validation": {"pattern": "^\\s*-?(180(\\.0+)?|(1[0-7][0-9]|[1-9]?[0-9])(\\.[0-9]+)?)\\s*$", "patternMessage": "validation_longitude"}
         },
         {
          "widget": "text",
@@ -421,7 +423,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Total cultivated area (timad, a local unit of 0.25 hectares)",
          "widget-readonly": false,
          "widget-data-path": "cluster_area_timad",
-         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
+         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
+         "widget-data-validation": {"min": 0}
         },
         {
          "widget": "number",
@@ -441,7 +444,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Planned area (hectares)",
          "widget-readonly": false,
          "widget-data-path": "cluster_plan",
-         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
+         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
+         "widget-data-validation": {"min": 0}
         },
         {
          "widget": "number",
@@ -451,7 +455,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Collected land (hectares)",
          "widget-readonly": false,
          "widget-data-path": "collected_land",
-         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
+         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
+         "widget-data-validation": {"min": 0}
         },
         {
          "widget": "number",
@@ -461,7 +466,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Quantity collected (quintal)",
          "widget-readonly": false,
          "widget-data-path": "collected_quintal",
-         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
+         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
+         "widget-data-validation": {"min": 0}
         },
         {
          "widget": "number",
@@ -471,7 +477,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Area collected by combine harvester (hectares)",
          "widget-readonly": false,
          "widget-data-path": "collected_by_combiner",
-         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
+         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
+         "widget-data-validation": {"min": 0}
         },
         {
          "widget": "select",
@@ -534,7 +541,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Number of Smallholders",
          "widget-readonly": false,
          "widget-data-path": "number_of_smallholders",
-         "widget-data-format": {"textAlign": "right", "numericType": "integer", "thousandSeparator": ","}
+         "widget-data-format": {"textAlign": "right", "numericType": "integer", "thousandSeparator": ","},
+         "widget-data-validation": {"min": 0}
         },
         {
          "widget": "text",
@@ -556,7 +564,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-group": "Survey Personnel",
          "widget-label": "Development agent mobile number",
          "widget-readonly": false,
-         "widget-data-path": "da_mobile_number"
+         "widget-data-path": "da_mobile_number",
+         "widget-data-validation": {"pattern": "^\\s*(\\+251|0)[79][0-9]{8}\\s*$", "patternMessage": "validation_mobile"}
         },
         {
          "widget": "text",
@@ -578,7 +587,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-group": "Survey Personnel",
          "widget-label": "Supervisor Mobile Number",
          "widget-readonly": false,
-         "widget-data-path": "supervisor_mobile_number"
+         "widget-data-path": "supervisor_mobile_number",
+         "widget-data-validation": {"pattern": "^\\s*(\\+251|0)[79][0-9]{8}\\s*$", "patternMessage": "validation_mobile"}
         }
        ],
        "widget-data-add-label": "add_cluster_line",
@@ -1092,7 +1102,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-group": "Address details",
          "widget-label": "Plot latitude",
          "widget-readonly": false,
-         "widget-data-path": "latitude"
+         "widget-data-path": "latitude",
+         "widget-data-validation": {"pattern": "^\\s*-?(90(\\.0+)?|[1-8]?[0-9](\\.[0-9]+)?)\\s*$", "patternMessage": "validation_latitude"}
         },
         {
          "widget": "text",
@@ -1101,7 +1112,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-group": "Address details",
          "widget-label": "Plot longitude",
          "widget-readonly": false,
-         "widget-data-path": "longitude"
+         "widget-data-path": "longitude",
+         "widget-data-validation": {"pattern": "^\\s*-?(180(\\.0+)?|(1[0-7][0-9]|[1-9]?[0-9])(\\.[0-9]+)?)\\s*$", "patternMessage": "validation_longitude"}
         },
         {
          "widget": "text",
@@ -1200,7 +1212,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Total cultivated area (timad, a local unit of 0.25 hectares)",
          "widget-readonly": false,
          "widget-data-path": "cluster_area_timad",
-         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
+         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
+         "widget-data-validation": {"min": 0}
         },
         {
          "widget": "number",
@@ -1220,7 +1233,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Actual planned area (hectares)",
          "widget-readonly": false,
          "widget-data-path": "cluster_plan",
-         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
+         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
+         "widget-data-validation": {"min": 0}
         },
         {
          "widget": "number",
@@ -1230,7 +1244,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Actual collected land (hectares)",
          "widget-readonly": false,
          "widget-data-path": "collected_land",
-         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
+         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
+         "widget-data-validation": {"min": 0}
         },
         {
          "widget": "number",
@@ -1240,7 +1255,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Actual quantity collected (quintal)",
          "widget-readonly": false,
          "widget-data-path": "collected_quintal",
-         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
+         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
+         "widget-data-validation": {"min": 0}
         },
         {
          "widget": "number",
@@ -1250,7 +1266,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Actual area collected by combine harvester (hectares)",
          "widget-readonly": false,
          "widget-data-path": "collected_by_combiner",
-         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
+         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
+         "widget-data-validation": {"min": 0}
         },
         {
          "widget": "select",
@@ -1314,7 +1331,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Number of Smallholders",
          "widget-readonly": false,
          "widget-data-path": "number_of_smallholders",
-         "widget-data-format": {"textAlign": "right", "numericType": "integer", "thousandSeparator": ","}
+         "widget-data-format": {"textAlign": "right", "numericType": "integer", "thousandSeparator": ","},
+         "widget-data-validation": {"min": 0}
         },
         {
          "widget": "text",
@@ -1336,7 +1354,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-group": "Survey Personnel",
          "widget-label": "Development agent mobile number",
          "widget-readonly": false,
-         "widget-data-path": "da_mobile_number"
+         "widget-data-path": "da_mobile_number",
+         "widget-data-validation": {"pattern": "^\\s*(\\+251|0)[79][0-9]{8}\\s*$", "patternMessage": "validation_mobile"}
         },
         {
          "widget": "text",
@@ -1358,7 +1377,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-group": "Survey Personnel",
          "widget-label": "Supervisor Mobile Number",
          "widget-readonly": false,
-         "widget-data-path": "supervisor_mobile_number"
+         "widget-data-path": "supervisor_mobile_number",
+         "widget-data-validation": {"pattern": "^\\s*(\\+251|0)[79][0-9]{8}\\s*$", "patternMessage": "validation_mobile"}
         }
        ],
        "widget-data-add-label": "add_cluster_line",
@@ -1483,7 +1503,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Total land area (hectares)",
          "widget-readonly": false,
          "widget-data-path": "land_area",
-         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
+         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
+         "widget-data-validation": {"min": 0}
         },
         {
          "widget": "select",
@@ -1668,7 +1689,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "season",
          "oan-season-dates": {"start": "start_gc", "end": "end_gc", "year": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.crop_year"},
-         "widget-data-options": {"action": "require", "condition": {"field": "is_planning_record_created", "value": false, "operator": "equals"}},
+         "widget-data-options": {"action": "require", "condition": {"field": "is_planning_record_created", "value": true, "operator": "notEquals"}},
          "widget-data-source": {
           "type": "api",
           "method": "POST",
@@ -1726,7 +1747,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Crop",
          "widget-readonly": false,
          "widget-data-path": "commodity",
-         "widget-data-options": {"action": "require", "condition": {"field": "is_planning_record_created", "value": false, "operator": "equals"}},
+         "widget-data-options": {"action": "require", "condition": {"field": "is_planning_record_created", "value": true, "operator": "notEquals"}},
          "widget-data-source": {
           "type": "api",
           "method": "POST",
@@ -1744,7 +1765,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-group": "Crop details",
          "widget-label": "Local Name",
          "widget-readonly": false,
-         "widget-data-path": "local_name"
+         "widget-data-path": "local_name",
+         "widget-data-validation": {"pattern": "^[A-Za-z0-9\\s._\\-]*$", "patternMessage": "validation_plant_name"}
         },
         {
          "widget": "text",
@@ -1753,7 +1775,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-group": "Crop details",
          "widget-label": "Scientific Name",
          "widget-readonly": false,
-         "widget-data-path": "scientific_name"
+         "widget-data-path": "scientific_name",
+         "widget-data-validation": {"pattern": "^[A-Za-z0-9\\s._\\-]*$", "patternMessage": "validation_plant_name"}
         },
         {
          "widget": "select",
@@ -1792,7 +1815,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Actual Growth Duration (days)",
          "widget-readonly": false,
          "widget-data-path": "actual_growth_duration_days",
-         "widget-data-format": {"textAlign": "right", "numericType": "integer", "thousandSeparator": ","}
+         "widget-data-format": {"textAlign": "right", "numericType": "integer", "thousandSeparator": ","},
+         "widget-data-validation": {"min": 0}
         },
         {
          "widget": "number",
@@ -1801,7 +1825,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Actual crop area (hectares)",
          "widget-readonly": false,
          "widget-data-path": "actual_crop_area",
-         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
+         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
+         "widget-data-validation": {"min": 0}
         },
         {
          "widget": "oan-geo-point",
@@ -1839,7 +1864,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Actual Yield (quintal)",
          "widget-readonly": false,
          "widget-data-path": "actual_yield",
-         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
+         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
+         "widget-data-validation": {"min": 0}
         },
         {
          "widget": "select",
@@ -1937,7 +1963,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Actual Seed Quantity (kg)",
          "widget-readonly": false,
          "widget-data-path": "actual_seed_qty",
-         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
+         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
+         "widget-data-validation": {"min": 0}
         },
         {
          "widget": "select",
@@ -1965,7 +1992,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Actual Fertilizer Quantity (kg)",
          "widget-readonly": false,
          "widget-data-path": "actual_fertilizer_qty",
-         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
+         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
+         "widget-data-validation": {"min": 0}
         },
         {
          "widget": "select",
@@ -2041,7 +2069,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-group": "Survey Personnel",
          "widget-label": "Development agent mobile number",
          "widget-readonly": false,
-         "widget-data-path": "da_mobile_number"
+         "widget-data-path": "da_mobile_number",
+         "widget-data-validation": {"pattern": "^\\s*(\\+251|0)[79][0-9]{8}\\s*$", "patternMessage": "validation_mobile"}
         },
         {
          "widget": "text",
@@ -2063,7 +2092,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-group": "Survey Personnel",
          "widget-label": "Supervisor Mobile Number",
          "widget-readonly": false,
-         "widget-data-path": "supervisor_mobile_number"
+         "widget-data-path": "supervisor_mobile_number",
+         "widget-data-validation": {"pattern": "^\\s*(\\+251|0)[79][0-9]{8}\\s*$", "patternMessage": "validation_mobile"}
         }
        ],
        "widget-data-add-label": "add_cultivation_line",
@@ -2245,7 +2275,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Plot latitude",
          "widget-readonly": false,
          "widget-data-path": "cluster_latitude",
-         "widget-data-options": {"action": "show", "condition": {"field": "is_cluster_land_recorded", "value": false, "operator": "equals"}}
+         "widget-data-options": {"action": "show", "condition": {"field": "is_cluster_land_recorded", "value": false, "operator": "equals"}},
+         "widget-data-validation": {"pattern": "^\\s*-?(90(\\.0+)?|[1-8]?[0-9](\\.[0-9]+)?)\\s*$", "patternMessage": "validation_latitude"}
         },
         {
          "widget": "text",
@@ -2255,7 +2286,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Plot longitude",
          "widget-readonly": false,
          "widget-data-path": "cluster_longitude",
-         "widget-data-options": {"action": "show", "condition": {"field": "is_cluster_land_recorded", "value": false, "operator": "equals"}}
+         "widget-data-options": {"action": "show", "condition": {"field": "is_cluster_land_recorded", "value": false, "operator": "equals"}},
+         "widget-data-validation": {"pattern": "^\\s*-?(180(\\.0+)?|(1[0-7][0-9]|[1-9]?[0-9])(\\.[0-9]+)?)\\s*$", "patternMessage": "validation_longitude"}
         },
         {
          "widget": "text",
@@ -2309,7 +2341,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "cluster_area_harvested",
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
-         "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "CLUSTERED", "operator": "contains"}}
+         "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "CLUSTERED", "operator": "contains"}},
+         "widget-data-validation": {"min": 0}
         },
         {
          "widget": "number",
@@ -2320,7 +2353,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "cluster_qty_harvested",
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
-         "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "CLUSTERED", "operator": "contains"}}
+         "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "CLUSTERED", "operator": "contains"}},
+         "widget-data-validation": {"min": 0}
         },
         {
          "widget": "number",
@@ -2331,7 +2365,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "cluster_post_harvest_loss_pct",
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
-         "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "CLUSTERED", "operator": "contains"}}
+         "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "CLUSTERED", "operator": "contains"}},
+         "widget-data-validation": {"min": 0, "max": 100}
         },
         {
          "widget": "number",
@@ -2342,7 +2377,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "cluster_qty_stored",
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
-         "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "CLUSTERED", "operator": "contains"}}
+         "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "CLUSTERED", "operator": "contains"}},
+         "widget-data-validation": {"min": 0}
         },
         {
          "widget": "number",
@@ -2353,7 +2389,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "cluster_qty_sold",
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
-         "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "CLUSTERED", "operator": "contains"}}
+         "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "CLUSTERED", "operator": "contains"}},
+         "widget-data-validation": {"min": 0}
         },
         {
          "widget": "select",
@@ -2444,7 +2481,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "land_area",
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
-         "widget-data-options": {"action": "show", "condition": {"field": "is_land_recorded", "value": false, "operator": "equals"}}
+         "widget-data-options": {"action": "show", "condition": {"field": "is_land_recorded", "value": false, "operator": "equals"}},
+         "widget-data-validation": {"min": 0}
         },
         {
          "widget": "select",
@@ -2660,7 +2698,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "area_harvested",
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
-         "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}}
+         "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}},
+         "widget-data-validation": {"min": 0}
         },
         {
          "widget": "number",
@@ -2672,7 +2711,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-required": true,
          "widget-data-path": "qty_harvested",
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
-         "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}}
+         "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}},
+         "widget-data-validation": {"min": 0}
         },
         {
          "widget": "number",
@@ -2683,7 +2723,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "post_harvest_loss_pct",
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
-         "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}}
+         "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}},
+         "widget-data-validation": {"min": 0, "max": 100}
         },
         {
          "widget": "number",
@@ -2694,7 +2735,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "qty_stored",
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
-         "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}}
+         "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}},
+         "widget-data-validation": {"min": 0}
         },
         {
          "widget": "number",
@@ -2705,7 +2747,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "qty_sold",
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
-         "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}}
+         "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}},
+         "widget-data-validation": {"min": 0}
         },
         {
          "widget": "number",
@@ -2782,7 +2825,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-group": "Survey Personnel",
          "widget-label": "Development agent mobile number",
          "widget-readonly": false,
-         "widget-data-path": "da_mobile_number"
+         "widget-data-path": "da_mobile_number",
+         "widget-data-validation": {"pattern": "^\\s*(\\+251|0)[79][0-9]{8}\\s*$", "patternMessage": "validation_mobile"}
         },
         {
          "widget": "text",
@@ -2804,7 +2848,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-group": "Survey Personnel",
          "widget-label": "Supervisor Mobile Number",
          "widget-readonly": false,
-         "widget-data-path": "supervisor_mobile_number"
+         "widget-data-path": "supervisor_mobile_number",
+         "widget-data-validation": {"pattern": "^\\s*(\\+251|0)[79][0-9]{8}\\s*$", "patternMessage": "validation_mobile"}
         }
        ],
        "widget-data-add-label": "add_harvest_line",
@@ -3436,7 +3481,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Estimated Crop Damage (%)",
          "widget-readonly": false,
          "widget-data-path": "estimated_damage_pct",
-         "widget-data-placeholder": "A percentage from 0 to 100"
+         "widget-data-placeholder": "A percentage from 0 to 100",
+         "widget-data-validation": {"pattern": "^\\s*(100(\\.0+)?|[0-9]{1,2}(\\.[0-9]+)?)\\s*%?\\s*$", "patternMessage": "validation_damage"}
         }
        ],
        "widget-data-add-label": "add_infestation_line",
@@ -3631,7 +3677,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Total land area (hectares)",
          "widget-readonly": false,
          "widget-data-path": "land_area",
-         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
+         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
+         "widget-data-validation": {"min": 0}
         },
         {
          "widget": "select",
@@ -3860,7 +3907,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-group": "Crop details",
          "widget-label": "Local Name",
          "widget-readonly": false,
-         "widget-data-path": "local_name"
+         "widget-data-path": "local_name",
+         "widget-data-validation": {"pattern": "^[A-Za-z0-9\\s._\\-]*$", "patternMessage": "validation_plant_name"}
         },
         {
          "widget": "text",
@@ -3869,7 +3917,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-group": "Crop details",
          "widget-label": "Scientific Name",
          "widget-readonly": false,
-         "widget-data-path": "scientific_name"
+         "widget-data-path": "scientific_name",
+         "widget-data-validation": {"pattern": "^[A-Za-z0-9\\s._\\-]*$", "patternMessage": "validation_plant_name"}
         },
         {
          "widget": "select",
@@ -3909,7 +3958,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Average growth duration (days)",
          "widget-readonly": false,
          "widget-data-path": "growth_duration_days",
-         "widget-data-format": {"textAlign": "right", "numericType": "integer", "thousandSeparator": ","}
+         "widget-data-format": {"textAlign": "right", "numericType": "integer", "thousandSeparator": ","},
+         "widget-data-validation": {"min": 0}
         },
         {
          "widget": "number",
@@ -3921,7 +3971,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-path": "planned_area",
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
          "oan-max-column": "land_area",
-         "oan-max-message": "Planned crop area ({value} hectares) cannot be greater than Total land area ({max} hectares)."
+         "oan-max-message": "Planned crop area ({value} hectares) cannot be greater than Total land area ({max} hectares).",
+         "widget-data-validation": {"min": 0.01}
         },
         {
          "widget": "number",
@@ -3931,7 +3982,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Expected yield (quintals)",
          "widget-readonly": false,
          "widget-data-path": "expected_yield",
-         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
+         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
+         "widget-data-validation": {"min": 0}
         },
         {
          "widget": "oan-geo-point",
@@ -4024,7 +4076,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Planned Seed Quantity (kg)",
          "widget-readonly": false,
          "widget-data-path": "planned_seed_qty",
-         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
+         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
+         "widget-data-validation": {"min": 0}
         },
         {
          "widget": "select",
@@ -4052,7 +4105,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Planned Fertilizer Quantity (kg)",
          "widget-readonly": false,
          "widget-data-path": "planned_fertilizer_qty",
-         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
+         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
+         "widget-data-validation": {"min": 0}
         },
         {
          "widget": "number",
@@ -4062,7 +4116,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Planned Labour",
          "widget-readonly": false,
          "widget-data-path": "planned_labor",
-         "widget-data-format": {"textAlign": "right", "numericType": "integer", "thousandSeparator": ","}
+         "widget-data-format": {"textAlign": "right", "numericType": "integer", "thousandSeparator": ","},
+         "widget-data-validation": {"min": 0}
         },
         {
          "widget": "select",
@@ -4138,7 +4193,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-group": "Survey Personnel",
          "widget-label": "Development agent mobile number",
          "widget-readonly": false,
-         "widget-data-path": "da_mobile_number"
+         "widget-data-path": "da_mobile_number",
+         "widget-data-validation": {"pattern": "^\\s*(\\+251|0)[79][0-9]{8}\\s*$", "patternMessage": "validation_mobile"}
         },
         {
          "widget": "text",
@@ -4160,7 +4216,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-group": "Survey Personnel",
          "widget-label": "Supervisor Mobile Number",
          "widget-readonly": false,
-         "widget-data-path": "supervisor_mobile_number"
+         "widget-data-path": "supervisor_mobile_number",
+         "widget-data-validation": {"pattern": "^\\s*(\\+251|0)[79][0-9]{8}\\s*$", "patternMessage": "validation_mobile"}
         }
        ],
        "widget-data-add-label": "add_planning_line",
@@ -4414,7 +4471,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Plot latitude",
          "widget-readonly": false,
          "widget-data-path": "cluster_latitude",
-         "widget-data-options": {"action": "show", "condition": {"field": "is_cluster_land_recorded", "value": false, "operator": "equals"}}
+         "widget-data-options": {"action": "show", "condition": {"field": "is_cluster_land_recorded", "value": false, "operator": "equals"}},
+         "widget-data-validation": {"pattern": "^\\s*-?(90(\\.0+)?|[1-8]?[0-9](\\.[0-9]+)?)\\s*$", "patternMessage": "validation_latitude"}
         },
         {
          "widget": "text",
@@ -4424,7 +4482,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Plot longitude",
          "widget-readonly": false,
          "widget-data-path": "cluster_longitude",
-         "widget-data-options": {"action": "show", "condition": {"field": "is_cluster_land_recorded", "value": false, "operator": "equals"}}
+         "widget-data-options": {"action": "show", "condition": {"field": "is_cluster_land_recorded", "value": false, "operator": "equals"}},
+         "widget-data-validation": {"pattern": "^\\s*-?(180(\\.0+)?|(1[0-7][0-9]|[1-9]?[0-9])(\\.[0-9]+)?)\\s*$", "patternMessage": "validation_longitude"}
         },
         {
          "widget": "text",
@@ -4501,7 +4560,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "cluster_area_hectare",
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
-         "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "CLUSTERED", "operator": "contains"}}
+         "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "CLUSTERED", "operator": "contains"}},
+         "widget-data-validation": {"min": 0}
         },
         {
          "widget": "number",
@@ -4512,7 +4572,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "cluster_area_sown",
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
-         "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "CLUSTERED", "operator": "contains"}}
+         "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "CLUSTERED", "operator": "contains"}},
+         "widget-data-validation": {"min": 0}
         },
         {
          "widget": "radio",
@@ -4614,7 +4675,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "land_area",
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
-         "widget-data-options": {"action": "show", "condition": {"field": "is_land_recorded", "value": false, "operator": "equals"}}
+         "widget-data-options": {"action": "show", "condition": {"field": "is_land_recorded", "value": false, "operator": "equals"}},
+         "widget-data-validation": {"min": 0}
         },
         {
          "widget": "select",
@@ -4806,7 +4868,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-required": true,
          "widget-data-path": "area_sown",
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
-         "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}}
+         "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}},
+         "widget-data-validation": {"min": 0}
         },
         {
          "widget": "select",
@@ -4873,7 +4936,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "fertilizer_qty",
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
-         "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}}
+         "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}},
+         "widget-data-validation": {"min": 0}
         },
         {
          "widget": "radio",
@@ -4906,7 +4970,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-group": "Survey Personnel",
          "widget-label": "Development agent mobile number",
          "widget-readonly": false,
-         "widget-data-path": "da_mobile_number"
+         "widget-data-path": "da_mobile_number",
+         "widget-data-validation": {"pattern": "^\\s*(\\+251|0)[79][0-9]{8}\\s*$", "patternMessage": "validation_mobile"}
         },
         {
          "widget": "text",
@@ -4928,7 +4993,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-group": "Survey Personnel",
          "widget-label": "Supervisor Mobile Number",
          "widget-readonly": false,
-         "widget-data-path": "supervisor_mobile_number"
+         "widget-data-path": "supervisor_mobile_number",
+         "widget-data-validation": {"pattern": "^\\s*(\\+251|0)[79][0-9]{8}\\s*$", "patternMessage": "validation_mobile"}
         }
        ],
        "widget-data-add-label": "add_sowing_line",
