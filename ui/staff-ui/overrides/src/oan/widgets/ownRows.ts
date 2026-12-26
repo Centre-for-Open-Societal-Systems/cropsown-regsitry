@@ -6,8 +6,8 @@
 //    be saved over another one. Here a new row has its id from the start.
 // 2. The server overwrites only the fields it is sent, and the row window leaves out hidden ones. After a
 //    change of type (weed to pest, clustered to independent) the fields of the old type stayed. Those are
-//    sent as empty: the fields the row showed when it was last loaded or saved and hides now. A field that
-//    was hidden then too is left alone; it may hold what ODK, a file or iFarm brought.
+//    sent as empty: the fields the row showed when it was loaded or at a save, and hides now. A field that
+//    was always hidden is left alone; it may hold what ODK, a file or iFarm brought.
 type Row = Record<string, any>;
 type Column = Record<string, any>;
 
@@ -47,14 +47,17 @@ export function tableColumns(node: any): Column[] {
 
 export type Shows = (options: any, row: Row) => boolean;
 
-// The row with the fields of its former type emptied. before: the row as last loaded or saved.
-export function withoutFormerFields(row: Row, before: Row | undefined, columns: Column[], shows: Shows): Row {
-    if (!before || !['ADD', 'UPDATE'].includes(row.edit_action)) return row;
-    const former = columns
-        .filter((column) => column['widget-data-options'] && !(column['column-key'] in row))
-        .filter((column) => shows(column['widget-data-options'], before) && !shows(column['widget-data-options'], row))
-        .map((column) => [column['column-key'], null]);
-    return former.length ? { ...row, ...Object.fromEntries(former) } : row;
+// The columns with a show rule that the row shows.
+export const shownColumns = (row: Row, columns: Column[], shows: Shows): string[] =>
+    columns.filter((column) => column['widget-data-options'] && shows(column['widget-data-options'], row)).map((column) => column['column-key']);
+
+// The row with the fields of its former types emptied. once: the columns it showed when loaded or at any
+// save, also one that failed.
+export function withoutFormerFields(row: Row, once: Set<string>, columns: Column[], shows: Shows): Row {
+    if (!['ADD', 'UPDATE'].includes(row.edit_action)) return row;
+    const now = shownColumns(row, columns, shows);
+    const former = [...once].filter((key) => !(key in row) && !now.includes(key));
+    return former.length ? { ...row, ...Object.fromEntries(former.map((key) => [key, null])) } : row;
 }
 
 // The rows of the form by their ids, as the server gave them.

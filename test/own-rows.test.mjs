@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { rowsById, tableColumns, withOwnIds, withoutFormerFields } from '../ui/staff-ui/overrides/src/oan/widgets/ownRows.ts';
+import { rowsById, shownColumns, tableColumns, withOwnIds, withoutFormerFields } from '../ui/staff-ui/overrides/src/oan/widgets/ownRows.ts';
 
 const sql = readFileSync(new URL('../cropsown-extension/src/openg2p_registry_cropsown_extension/meta_data/register-metadata/g2p_register_sections.sql', import.meta.url), 'utf8');
 function schema(section) {
@@ -60,17 +60,22 @@ function form(columns, order, fixed, stored = []) {
   const db = server(order);
   let ids = stored.length ? db.save(stored) : undefined;
   let rows = stored.map((row) => ({ ...row, edit_action: 'NO_CHANGE' }));
-  const before = new Map(stored.map((row) => [row.internal_record_id, row]));
+  const shown = new Map(stored.map((row) => [row.internal_record_id, new Set(shownColumns(row, columns, shows))]));
   return {
     rows: () => rows,
     change(edit) {
       rows = edit(rows);
       if (fixed) rows = withOwnIds({ REG: { records: rows }, table: rows }, () => `own-${(count += 1)}`)?.REG.records ?? rows;
     },
-    save() {
-      const sent = fixed ? rows.map((row) => withoutFormerFields(row, before.get(row.internal_record_id), columns, shows)) : rows;
-      for (const row of sent) before.set(row.internal_record_id, row);
-      ids = db.save(portal(sent, ids));
+    save(fails = false) {
+      const sent = fixed ? rows.map((row) => {
+        const once = shown.get(row.internal_record_id) ?? new Set();
+        shown.set(row.internal_record_id, once);
+        const cleared = withoutFormerFields(row, once, columns, shows);
+        for (const key of shownColumns(row, columns, shows)) once.add(key);
+        return cleared;
+      }) : rows;
+      if (!fails) ids = db.save(portal(sent, ids));
     },
     // what is stored and is not on the screen, and the number of rows
     result() {
@@ -182,6 +187,20 @@ for (const [name, seen] of Object.entries(HIDDEN)) {
     }
   });
 }
+
+test('a save that failed does not make the form forget the former type', () => {
+  const columns = COLUMNS.infestation;
+  const f = form(columns, ORDERS.reversed, true);
+  f.change(() => [weed]);
+  f.save();
+  f.change(([row]) => [saveWindow(row, { ...pest, edit_action: row.edit_action }, columns)]);
+  f.save(true);
+  f.change(([row]) => [saveWindow(row, { infestation_type: 'INFT_DISEASE' }, columns)]);
+  f.save(true);
+  f.save();
+  assert.deepEqual(...f.result());
+  assert.equal(f.db.rows()[0].weed_name, null);
+});
 
 test('new rows get an id once, the same in both places of the table; other rows keep theirs', () => {
   let n = 0;
