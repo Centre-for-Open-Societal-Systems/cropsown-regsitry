@@ -84,6 +84,9 @@ the git log and the pull requests.
 
 ### Added
 
+- Kebele (other) in Add crop planning, cultivation, sowing and harvest, under Kebele: grey, filled from the
+  land's Kebele (other) in the Farmer Registry (`other_land_kebele`), and carried from the plan or the earlier record.
+  `POST /api/farmer-registry/lands` returns it as `other_kebele`.
 - Enumeration tab on the crop record, read-only: for each row of each stage and cluster table its land and
   crop, who entered it and when, who approved it and when, and who collected it. An ODK form's sender becomes the surveyor when none was typed and the
   account name is a name (letters only).
