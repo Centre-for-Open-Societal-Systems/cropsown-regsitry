@@ -3,7 +3,8 @@
 //
 // 1. A row added on the screen has no id, and the portal gives it one by its place among the ids of the
 //    server's last answer (intakeNormalisedRecords). The server answers in no fixed order, so a row could
-//    be saved over another one. Here a new row has its id from the start.
+//    be saved over another one. It does the same, id or not, to a row of a draft that was not edited: that
+//    one has no edit_action. Here a new row has its id from the start, and every row with an id says so.
 // 2. The server overwrites only the fields it is sent, and the row window leaves out hidden ones. After a
 //    change of type (weed to pest, clustered to independent) the fields of the old type stayed. Those are
 //    sent as empty: the fields the row showed when it was loaded or at a save, and hides now. A field that
@@ -37,6 +38,9 @@ export function withOwnIds(values: Row, newId: () => string): Row | null {
     }
     return Object.keys(change).length ? change : null;
 }
+
+// A row of the draft that was not edited, marked so that the portal leaves its id as it is.
+export const keepsId = (row: Row): Row => (text(row.internal_record_id) && !row.edit_action ? { ...row, edit_action: 'UPDATE' } : row);
 
 // The columns of the section's tables.
 export function tableColumns(node: any): Column[] {

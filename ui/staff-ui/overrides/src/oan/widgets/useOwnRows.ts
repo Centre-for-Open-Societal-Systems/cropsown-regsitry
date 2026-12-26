@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef } from 'react';
 import { setValues, shouldShowWidget, type SectionChanges } from '@openg2p/registry-widgets';
-import { rowsById, shownColumns, tableColumns, withOwnIds, withoutFormerFields } from './ownRows';
+import { keepsId, rowsById, shownColumns, tableColumns, withOwnIds, withoutFormerFields } from './ownRows';
 
 type Store = { getState(): { widget: { values: Record<string, any> } }; subscribe(listener: () => void): () => void; dispatch(action: any): unknown };
 type Save = (changes: SectionChanges) => unknown;
@@ -40,7 +40,7 @@ export function useOwnRows(sections: any[], loaded: Record<string, any> | undefi
             shown.current.set(id, once);
             const sent = withoutFormerFields(row, once, columns, shouldShowWidget as never);
             for (const key of shownColumns(row, columns, shouldShowWidget as never)) once.add(key);
-            return sent;
+            return keepsId(sent);
         });
         await save({ ...changes, records } as SectionChanges);
     }, [loaded, save, sections]);
