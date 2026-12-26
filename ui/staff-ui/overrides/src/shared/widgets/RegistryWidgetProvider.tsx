@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, type ComponentProps } from 'react';
+import { useEffect, useMemo, useRef, type ComponentProps } from 'react';
 import { WidgetProvider, createWidgetStore } from '@openg2p/registry-widgets';
 import { useTranslations } from 'next-intl';
 import { useRuntimeConfig } from '@/context/RuntimeConfigContext';
@@ -13,6 +13,8 @@ import '@/oan/widgets/register';
 import { nextIntlLookup, translatingStore } from '@/oan/validationMessages';
 // OAN: crop rows know the season, crop year and farmer of their crop record.
 import { useRecordContext } from '@/oan/widgets/useRecordContext';
+// OAN: the intake page checks the form's values at Submit.
+import { keepOpenIntake } from '@/oan/openIntake';
 
 type RegistryWidgetProviderProps = ComponentProps<typeof WidgetProvider>;
 
@@ -40,6 +42,9 @@ export function RegistryWidgetProvider({
     () => translatingStore(store ?? createWidgetStore(), (key) => lookup.current(key)),
     [store],
   );
+
+  const isIntake = !!props.hostContext && 'form_register_id' in props.hostContext;
+  useEffect(() => (isIntake ? keepOpenIntake(widgetStore) : undefined), [isIntake, widgetStore]);
 
   const data = useRecordContext(schemaData, props.hostContext, handler ?? dataSourceRequestHandler);
 

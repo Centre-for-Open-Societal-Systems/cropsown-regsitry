@@ -2826,6 +2826,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": false,
        "widget-data-path": "17cab427-590c-5db2-b6dc-5e224de97f65.records",
+       "oan-sowing-register": "ee41a5f0-a5b6-5a9c-a853-f5c728e4d4b2",
        "widget-data-columns": [
         {
          "widget": "text",
@@ -2843,6 +2844,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-required": true,
          "widget-data-path": "land_id",
+         "oan-sowing": "land",
          "widget-data-validation": {"pattern": "\\S", "patternMessage": "validation_land_id", "maxLength": 50}
         },
         {
@@ -2852,6 +2854,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Cluster / non cluster status",
          "widget-readonly": false,
          "widget-data-path": "cluster_status",
+         "oan-sowing": "cluster_status",
          "widget-data-source": {
           "type": "api",
           "method": "POST",
@@ -2869,6 +2872,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Farmer production cluster name",
          "widget-readonly": false,
          "widget-data-path": "cluster_name",
+         "oan-sowing": "cluster_name",
          "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "CLUSTERED", "operator": "contains"}}
         },
         {
@@ -2878,6 +2882,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Crop type affected",
          "widget-readonly": false,
          "widget-data-path": "commodity",
+         "oan-sowing": "commodity",
          "widget-data-source": {
           "type": "api",
           "method": "POST",
@@ -2886,8 +2891,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "endpoint": "values",
           "labelKey": "value_display",
           "valueKey": "value_code"
-         },
-         "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}}
+         }
         },
         {
          "widget": "select",
@@ -2896,6 +2900,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Type of infestation",
          "widget-readonly": false,
          "widget-data-path": "infestation_type",
+         "oan-row-validation": {"required": true},
          "widget-data-source": {
           "type": "api",
           "method": "POST",
@@ -3393,6 +3398,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Date of observation",
          "widget-readonly": false,
          "widget-data-path": "observation_date",
+         "oan-row-validation": {"required": true},
          "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_observation_date_min"},
          "widget-data-placeholder": "Day/month/year"
@@ -3404,6 +3410,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Severity Level",
          "widget-readonly": false,
          "widget-data-path": "severity_level",
+         "oan-row-validation": {"required": true},
          "widget-data-source": {
           "type": "api",
           "method": "POST",
@@ -3422,6 +3429,12 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Estimated Crop Damage (%)",
          "widget-readonly": false,
          "widget-data-path": "estimated_damage_pct",
+         "oan-row-validation": {
+          "max": 100,
+          "min": 0,
+          "pattern": "^\\s*(100([.]0*)?|[0-9]{1,2}([.][0-9]*)?|[.][0-9]+)\\s*%?\\s*$",
+          "patternMessage": "validation_damage_percent"
+         },
          "widget-data-placeholder": "A percentage from 0 to 100"
         }
        ],
