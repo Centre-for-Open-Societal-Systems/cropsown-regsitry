@@ -68,6 +68,8 @@ the git log and the pull requests.
 - A Farmer Registry update that changes a farmer's name now changes the Farmer name and the record title too.
 - A farmer who is Inactive in the Farmer Registry and new to Crop is added as Inactive, with the reason if the message
   has one.
+- A harvest row saved from the staff portal now gets its Ethiopian harvest date when the change is approved. It was
+  left blank: the form does not carry the field, and the approval step that fills it ran only for Crop Sown changes.
 - Submissions ID column (G2R-913): a Planning file import row with only the FAN, and a DCI submission, now show the
   Farmer ID, or the FAN when there is no Farmer ID. They showed a blank ID and the farmer's name with the year.
 - File import accepts negative latitude and longitude and refuses values outside -90..90 and -180..180 in plain words; it used to refuse every negative coordinate. Coordinates are kept exactly as written.
