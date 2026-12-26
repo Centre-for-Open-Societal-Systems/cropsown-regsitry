@@ -16,11 +16,19 @@ the git log and the pull requests.
 
 ### Changed
 
+- The headers of the crop record and of the Crop farmer record no longer carry who created and who last approved the
+  record, nor when: a change request could alter it there. The values stay in the database, and for the rows of a crop
+  record they are in the read-only Enumeration tab.
 - Crop rows fill themselves on the screen: Land ID is picked from the farmer's lands in the Farmer Registry or, with Yes
   to the question about an earlier record, from the approved rows of the earlier stages; what comes from there is grey.
   A land without a Land ID is listed but cannot be picked: add it in the Farmer Registry first.
   Varieties are listed for the chosen crop only, the season comes from the top of the form, and changing the farmer,
   crop year or season asks before it empties the rows.
+- Infestation incidents in Sowing name a land of the Sowing details: Land ID is picked from the lands and crops entered
+  there (on the record page, from the approved ones), and cluster status, cluster name and crop come with it and are
+  grey. Type of infestation, date of observation and severity are required when a row is entered on the screen. The form
+  cannot be submitted while a land with Pest / Disease Occurrence Yes has no incident; the message names the land. If a
+  Sowing row changes later, the section names the incidents that no longer agree. ODK, file import and iFarm are as before.
 - Crop by category (G2R-921): in Add crop planning and Add cultivation the Crop list shows only the crops of the
   chosen Crop category in Master Data. Choosing a crop fills Scientific name (and Local name and, in Planning, Growth
   duration once Master Data has them) and clears those Master Data has none for; Cropping system is filled only when
@@ -61,6 +69,8 @@ the git log and the pull requests.
 
 ### Fixed
 
+- Infestation incidents of the types Nutrient deficiency and Climate shock show their own fields (nutrient type, shock
+  type, control method and so on). The form tested for codes that Master Data does not have, so they never appeared.
 - Add sowing and Add harvest: a row for clustered land only can be submitted, corrected, and added to an approved
   record. Actual crop name, the date and the area or quantity were asked for although they are hidden for such a row,
   and one such row also stopped the correction of every other row. They are now required only where they are shown.
@@ -92,12 +102,16 @@ the git log and the pull requests.
   labels and master data options follow Amharic, Afaan Oromoo and Tigrinya. Pesticide and variety names stay in
   Latin script. Wording that was not already used in the registry needs a native speaker's confirmation.
 - A Farmer deactivated (or reactivated) in the Farmer Registry now changes the Farmer's status here: the Farmer profile notice asks for a change on the Farmer record status section, which follows the same approval policy as the identity update from the notice.
+- The lists of lands, crops and plans in the four crop forms show an area as it was entered: 10.13, not
+  10.1300000000000007815970093361102044582366943359375, which is how the database keeps it. Real decimals (0.125) stay.
 
 ### Added
 
 - Kebele (other) in Add crop planning, cultivation, sowing and harvest, under Kebele: grey, filled from the
   land's Kebele (other) in the Farmer Registry (`other_land_kebele`), and carried from the plan or the earlier record.
   `POST /api/farmer-registry/lands` returns it as `other_kebele`.
+- Infestation incidents in the Enumeration tab, read-only: for each incident its Land ID, crop and type of infestation,
+  who entered it and when, and who approved it and when.
 - Enumeration tab on the crop record, read-only: for each row of each stage and cluster table its land and
   crop, who entered it and when, who approved it and when, and who collected it. An ODK form's sender becomes the surveyor when none was typed and the
   account name is a name (letters only).

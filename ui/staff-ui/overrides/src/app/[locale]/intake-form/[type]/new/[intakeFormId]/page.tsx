@@ -11,9 +11,11 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useIntakeFormSectionAction } from '@/features/intake-form/hooks/useIntakeFormSectionAction';
 import { buildIntakeSectionsDataMap } from '@/features/shared/utils/intakeFormSectionDataMap';
 import { leaveIntakeFormToRegistry } from '@/oan/intakeCancel';
+import { useIncidentStop } from '@/oan/widgets/useIncidentStop';
 
 // OAN: same as the platform page except Cancel, which returns to the registry records
-// (/register/<type>) instead of the form submissions list (see oan/intakeCancel.ts).
+// (/register/<type>) instead of the form submissions list (see oan/intakeCancel.ts), and Submit, which
+// stops while a sown land with a pest or disease has no infestation incident (see oan/widgets/incidentRules.ts).
 export default function NewIntakeFormSubmissionPage() {
     const t = useTranslations();
     const locale = useLocale();
@@ -46,6 +48,8 @@ export default function NewIntakeFormSubmissionPage() {
         submissionId: sidFromParams,
         initialSectionPayloads: section_payloads ?? null,
     });
+
+    const onAction = useIncidentStop(sections, handleAction);
 
     useEffect(() => {
         if (activeSubmissionId && !sidFromParams) {
@@ -82,7 +86,7 @@ export default function NewIntakeFormSubmissionPage() {
                         sections={sections || []}
                         form_description={form_description}
                         schemaData={schemaData}
-                        onAction={handleAction}
+                        onAction={onAction}
                         onCancel={() => leaveIntakeFormToRegistry(window, locale, registerType)}
                         registerType={registerType}
                         submissionId={activeSubmissionId || undefined}

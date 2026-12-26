@@ -15,12 +15,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-data-path": {
         "name": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.record_name",
         "status": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.record_status",
-        "createdAt": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.created_at",
-        "createdBy": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.created_by",
         "functionalId": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.functional_record_id",
-        "statusReason": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.record_status_reason",
-        "lastApprovedAt": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.last_approved_at",
-        "lastApprovedBy": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.last_approved_by"
+        "statusReason": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.record_status_reason"
        },
        "widget-data-format": {"nameColor": "#ED7C22", "statusColors": {"ACTIVE": "#16A34A", "ARCHIVED": "#6B7280", "INACTIVE": "#D97706"}},
        "widget-field-config": {
@@ -2783,6 +2779,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-readonly": false,
        "widget-required": false,
        "widget-data-path": "17cab427-590c-5db2-b6dc-5e224de97f65.records",
+       "oan-sowing-register": "ee41a5f0-a5b6-5a9c-a853-f5c728e4d4b2",
        "widget-data-columns": [
         {
          "widget": "text",
@@ -2800,6 +2797,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-required": true,
          "widget-data-path": "land_id",
+         "oan-sowing": "land",
          "widget-data-validation": {"pattern": "\\S", "patternMessage": "validation_land_id", "maxLength": 50}
         },
         {
@@ -2809,6 +2807,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Cluster / non cluster status",
          "widget-readonly": false,
          "widget-data-path": "cluster_status",
+         "oan-sowing": "cluster_status",
          "widget-data-source": {
           "type": "api",
           "method": "POST",
@@ -2826,6 +2825,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Farmer production cluster name",
          "widget-readonly": false,
          "widget-data-path": "cluster_name",
+         "oan-sowing": "cluster_name",
          "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "CLUSTERED", "operator": "contains"}}
         },
         {
@@ -2835,6 +2835,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Crop type affected",
          "widget-readonly": false,
          "widget-data-path": "commodity",
+         "oan-sowing": "commodity",
          "widget-data-source": {
           "type": "api",
           "method": "POST",
@@ -2843,8 +2844,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "endpoint": "values",
           "labelKey": "value_display",
           "valueKey": "value_code"
-         },
-         "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}}
+         }
         },
         {
          "widget": "select",
@@ -2853,6 +2853,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Type of infestation",
          "widget-readonly": false,
          "widget-data-path": "infestation_type",
+         "oan-row-validation": {"required": true},
          "widget-data-source": {
           "type": "api",
           "method": "POST",
@@ -3149,7 +3150,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          },
          "widget-data-options": {
           "action": "show",
-          "condition": {"field": "infestation_type", "value": "INFESTATION_TYPE_NUTRIENT", "operator": "contains"}
+          "condition": {"field": "infestation_type", "value": "INFT_NUTRIENT_DEFICIENCY", "operator": "contains"}
          }
         },
         {
@@ -3161,7 +3162,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-path": "nutrient_name",
          "widget-data-options": {
           "action": "show",
-          "condition": {"field": "infestation_type", "value": "INFESTATION_TYPE_NUTRIENT", "operator": "contains"}
+          "condition": {"field": "infestation_type", "value": "INFT_NUTRIENT_DEFICIENCY", "operator": "contains"}
          }
         },
         {
@@ -3182,7 +3183,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          },
          "widget-data-options": {
           "action": "show",
-          "condition": {"field": "infestation_type", "value": "INFESTATION_TYPE_NUTRIENT", "operator": "contains"}
+          "condition": {"field": "infestation_type", "value": "INFT_NUTRIENT_DEFICIENCY", "operator": "contains"}
          }
         },
         {
@@ -3198,7 +3199,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          },
          "widget-data-options": {
           "action": "show",
-          "condition": {"field": "infestation_type", "value": "INFESTATION_TYPE_NUTRIENT", "operator": "contains"}
+          "condition": {"field": "infestation_type", "value": "INFT_NUTRIENT_DEFICIENCY", "operator": "contains"}
          }
         },
         {
@@ -3210,7 +3211,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-path": "nutrient_fertilizer_name",
          "widget-data-options": {
           "action": "show",
-          "condition": {"field": "infestation_type", "value": "INFESTATION_TYPE_NUTRIENT", "operator": "contains"}
+          "condition": {"field": "infestation_type", "value": "INFT_NUTRIENT_DEFICIENCY", "operator": "contains"}
          }
         },
         {
@@ -3222,7 +3223,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-path": "nutrient_frequency_of_application",
          "widget-data-options": {
           "action": "show",
-          "condition": {"field": "infestation_type", "value": "INFESTATION_TYPE_NUTRIENT", "operator": "contains"}
+          "condition": {"field": "infestation_type", "value": "INFT_NUTRIENT_DEFICIENCY", "operator": "contains"}
          }
         },
         {
@@ -3243,7 +3244,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          },
          "widget-data-options": {
           "action": "show",
-          "condition": {"field": "infestation_type", "value": "INFESTATION_TYPE_CLIMATE", "operator": "contains"}
+          "condition": {"field": "infestation_type", "value": "INFT_CLIMATIC_SHOCK", "operator": "contains"}
          }
         },
         {
@@ -3255,7 +3256,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-path": "shock_event_name",
          "widget-data-options": {
           "action": "show",
-          "condition": {"field": "infestation_type", "value": "INFESTATION_TYPE_CLIMATE", "operator": "contains"}
+          "condition": {"field": "infestation_type", "value": "INFT_CLIMATIC_SHOCK", "operator": "contains"}
          }
         },
         {
@@ -3278,7 +3279,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          },
          "widget-data-options": {
           "action": "show",
-          "condition": {"field": "infestation_type", "value": "INFESTATION_TYPE_CLIMATE", "operator": "contains"}
+          "condition": {"field": "infestation_type", "value": "INFT_CLIMATIC_SHOCK", "operator": "contains"}
          }
         },
         {
@@ -3299,7 +3300,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          },
          "widget-data-options": {
           "action": "show",
-          "condition": {"field": "infestation_type", "value": "INFESTATION_TYPE_CLIMATE", "operator": "contains"}
+          "condition": {"field": "infestation_type", "value": "INFT_CLIMATIC_SHOCK", "operator": "contains"}
          }
         },
         {
@@ -3311,7 +3312,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-path": "recovery_input_name",
          "widget-data-options": {
           "action": "show",
-          "condition": {"field": "infestation_type", "value": "INFESTATION_TYPE_CLIMATE", "operator": "contains"}
+          "condition": {"field": "infestation_type", "value": "INFT_CLIMATIC_SHOCK", "operator": "contains"}
          }
         },
         {
@@ -3323,7 +3324,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-path": "climate_frequency_of_application",
          "widget-data-options": {
           "action": "show",
-          "condition": {"field": "infestation_type", "value": "INFESTATION_TYPE_CLIMATE", "operator": "contains"}
+          "condition": {"field": "infestation_type", "value": "INFT_CLIMATIC_SHOCK", "operator": "contains"}
          }
         },
         {
@@ -3350,6 +3351,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Date of observation",
          "widget-readonly": false,
          "widget-data-path": "observation_date",
+         "oan-row-validation": {"required": true},
          "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_observation_date_min"},
          "widget-data-placeholder": "Day/month/year"
@@ -3361,6 +3363,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Severity Level",
          "widget-readonly": false,
          "widget-data-path": "severity_level",
+         "oan-row-validation": {"required": true},
          "widget-data-source": {
           "type": "api",
           "method": "POST",
@@ -3379,6 +3382,12 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Estimated Crop Damage (%)",
          "widget-readonly": false,
          "widget-data-path": "estimated_damage_pct",
+         "oan-row-validation": {
+          "max": 100,
+          "min": 0,
+          "pattern": "^\\s*(100([.]0*)?|[0-9]{1,2}([.][0-9]*)?|[.][0-9]+)\\s*%?\\s*$",
+          "patternMessage": "validation_damage_percent"
+         },
          "widget-data-placeholder": "A percentage from 0 to 100"
         }
        ],
@@ -5207,12 +5216,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         "image": "fa120001-0000-4000-8000-000000000001.record_image_document_id",
         "status": "fa120001-0000-4000-8000-000000000001.record_status",
         "imageUrl": "fa120001-0000-4000-8000-000000000001.record_image_url",
-        "createdAt": "fa120001-0000-4000-8000-000000000001.created_at",
-        "createdBy": "fa120001-0000-4000-8000-000000000001.created_by",
         "functionalId": "fa120001-0000-4000-8000-000000000001.functional_record_id",
-        "statusReason": "fa120001-0000-4000-8000-000000000001.record_status_reason",
-        "lastApprovedAt": "fa120001-0000-4000-8000-000000000001.last_approved_at",
-        "lastApprovedBy": "fa120001-0000-4000-8000-000000000001.last_approved_by"
+        "statusReason": "fa120001-0000-4000-8000-000000000001.record_status_reason"
        },
        "widget-data-format": {"nameColor": "#ED7C22", "statusColors": {"ACTIVE": "#16A34A", "ARCHIVED": "#6B7280", "INACTIVE": "#D97706"}},
        "widget-field-config": {
@@ -6345,6 +6350,150 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
  ],
  "section-id": "cropsown_sowing_enumeration_section_01",
  "section-title": "Sowing",
+ "section-editable": false
+}',FALSE,FALSE,FALSE,FALSE),
+('6b06a95a-9a6c-5a33-a33d-c1625716c59c','cropsown_infestation_enumeration_section_01','17cab427-590c-5db2-b6dc-5e224de97f65',FALSE,'cs_infestation_enumeration','Infestation enumeration',FALSE,0,TRUE,0,'{
+ "panels": [
+  {
+   "panels": [
+    {
+     "widgets": [
+      {
+       "widget": "dialog-table",
+       "widget-id": "cs_infestation_enumeration_table",
+       "widget-type": "dialog-table",
+       "widget-label": "",
+       "widget-readonly": true,
+       "widget-required": false,
+       "widget-data-path": "17cab427-590c-5db2-b6dc-5e224de97f65.records",
+       "widget-data-columns": [
+        {
+         "widget": "text",
+         "column-key": "land_id",
+         "widget-type": "input",
+         "widget-label": "Land ID",
+         "widget-readonly": true,
+         "widget-data-path": "land_id"
+        },
+        {
+         "widget": "select",
+         "column-key": "commodity",
+         "widget-type": "input",
+         "widget-label": "Crop",
+         "widget-readonly": true,
+         "widget-data-path": "commodity",
+         "widget-data-source": {
+          "type": "api",
+          "method": "POST",
+          "params": {
+           "page_size": 300,
+           "attribute_id": "CROP_COMMODITY"
+          },
+          "service": "attributes",
+          "endpoint": "values",
+          "labelKey": "value_display",
+          "valueKey": "value_code"
+         }
+        },
+        {
+         "widget": "select",
+         "column-key": "infestation_type",
+         "widget-type": "input",
+         "widget-label": "Type of infestation",
+         "widget-readonly": true,
+         "widget-data-path": "infestation_type",
+         "widget-data-source": {
+          "type": "api",
+          "method": "POST",
+          "params": {
+           "page_size": 200,
+           "attribute_id": "INFESTATION_TYPE"
+          },
+          "service": "attributes",
+          "endpoint": "values",
+          "labelKey": "value_display",
+          "valueKey": "value_code"
+         }
+        },
+        {
+         "widget": "select",
+         "column-key": "created_by",
+         "widget-type": "input",
+         "widget-label": "Entered by",
+         "widget-readonly": true,
+         "widget-data-path": "created_by",
+         "widget-data-source": {
+          "type": "static",
+          "options": [
+           {
+            "label": "Automatic import",
+            "value": "system"
+           }
+          ]
+         }
+        },
+        {
+         "widget": "date",
+         "column-key": "created_at",
+         "widget-type": "input",
+         "widget-label": "Entered on",
+         "widget-readonly": true,
+         "widget-data-path": "created_at",
+         "widget-data-format": {
+          "calendar": "gregory",
+          "dateFormat": "DD/MM/YYYY",
+          "inputMethod": "picker"
+         }
+        },
+        {
+         "widget": "select",
+         "column-key": "last_approved_by",
+         "widget-type": "input",
+         "widget-label": "Approved by",
+         "widget-readonly": true,
+         "widget-data-path": "last_approved_by",
+         "widget-data-source": {
+          "type": "static",
+          "options": [
+           {
+            "label": "Automatic approval",
+            "value": "system"
+           }
+          ]
+         }
+        },
+        {
+         "widget": "date",
+         "column-key": "last_approved_at",
+         "widget-type": "input",
+         "widget-label": "Approved on",
+         "widget-readonly": true,
+         "widget-data-path": "last_approved_at",
+         "widget-data-format": {
+          "calendar": "gregory",
+          "dateFormat": "DD/MM/YYYY",
+          "inputMethod": "picker"
+         }
+        }
+       ],
+       "widget-data-operations": {
+        "add": false,
+        "edit": false,
+        "remove": false
+       }
+      }
+     ],
+     "panel-id": "vertical_panel_cs_infestation_enumeration",
+     "panel-column-span": 3,
+     "panel-orientation": "vertical"
+    }
+   ],
+   "panel-id": "horizontal_panel_cs_infestation_enumeration",
+   "panel-orientation": "horizontal"
+  }
+ ],
+ "section-id": "cropsown_infestation_enumeration_section_01",
+ "section-title": "Infestation Incidents",
  "section-editable": false
 }',FALSE,FALSE,FALSE,FALSE),
 ('6b06a95a-9a6c-5a33-a33d-c1625716c59c','cropsown_harvest_enumeration_section_01','c40d0a7c-9f31-5c89-9743-e83d6d6c7683',FALSE,'cs_harvest_enumeration','Harvest enumeration',FALSE,0,TRUE,0,'{
