@@ -102,6 +102,8 @@ the git log and the pull requests.
   labels and master data options follow Amharic, Afaan Oromoo and Tigrinya. Pesticide and variety names stay in
   Latin script. Wording that was not already used in the registry needs a native speaker's confirmation.
 - A Farmer deactivated (or reactivated) in the Farmer Registry now changes the Farmer's status here: the Farmer profile notice asks for a change on the Farmer record status section, which follows the same approval policy as the identity update from the notice.
+- The lists of lands, crops and plans in the four crop forms show an area as it was entered: 10.13, not
+  10.1300000000000007815970093361102044582366943359375, which is how the database keeps it. Real decimals (0.125) stay.
 
 ### Added
 
