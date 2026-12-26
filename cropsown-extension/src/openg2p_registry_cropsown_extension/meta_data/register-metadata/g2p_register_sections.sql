@@ -1504,35 +1504,6 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-path": "other_kebele"
         },
         {
-         "widget": "oan-geo-point",
-         "oan-fill": "land",
-         "column-key": "map_location",
-         "widget-type": "input",
-         "column-group": "Land details",
-         "widget-label": "Map location",
-         "oan-row-paths": {
-          "levels": {"l1": "region", "l2": "zone", "l3": "woreda", "l4": "kebele"},
-          "latitude": "latitude",
-          "longitude": "longitude"
-         },
-         "widget-readonly": true,
-         "widget-data-format": {
-          "bounds": [[-90, -180], [90, 180]],
-          "height": 320,
-          "minZoom": 5,
-          "boundaries": {
-           "url": "/api/master-data/geo-boundary?level=woreda",
-           "geoSource": {
-            "method": "POST",
-            "service": "master-data",
-            "levelsEndpoint": "get-all-g2p-geo-levels",
-            "valuesEndpoint": "geo-level-values"
-           }
-          }
-         },
-         "column-visible-in-table": false
-        },
-        {
          "widget": "text",
          "oan-fill": "land",
          "column-key": "latitude",
@@ -2518,39 +2489,6 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "action": "show",
           "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}
          }
-        },
-        {
-         "widget": "oan-geo-point",
-         "oan-fill": "land",
-         "column-key": "map_location",
-         "widget-type": "input",
-         "column-group": "Land details",
-         "widget-label": "Map location",
-         "oan-row-paths": {
-          "levels": {"l1": "region", "l2": "zone", "l3": "woreda", "l4": "kebele"},
-          "latitude": "latitude",
-          "longitude": "longitude"
-         },
-         "widget-readonly": true,
-         "widget-data-format": {
-          "bounds": [[-90, -180], [90, 180]],
-          "height": 320,
-          "minZoom": 5,
-          "boundaries": {
-           "url": "/api/master-data/geo-boundary?level=woreda",
-           "geoSource": {
-            "method": "POST",
-            "service": "master-data",
-            "levelsEndpoint": "get-all-g2p-geo-levels",
-            "valuesEndpoint": "geo-level-values"
-           }
-          }
-         },
-         "widget-data-options": {
-          "action": "show",
-          "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}
-         },
-         "column-visible-in-table": false
         },
         {
          "widget": "text",
@@ -3717,35 +3655,6 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-path": "other_kebele"
         },
         {
-         "widget": "oan-geo-point",
-         "oan-fill": "land",
-         "column-key": "map_location",
-         "widget-type": "input",
-         "column-group": "Land details",
-         "widget-label": "Map location",
-         "oan-row-paths": {
-          "levels": {"l1": "region", "l2": "zone", "l3": "woreda", "l4": "kebele"},
-          "latitude": "latitude",
-          "longitude": "longitude"
-         },
-         "widget-readonly": true,
-         "widget-data-format": {
-          "bounds": [[-90, -180], [90, 180]],
-          "height": 320,
-          "minZoom": 5,
-          "boundaries": {
-           "url": "/api/master-data/geo-boundary?level=woreda",
-           "geoSource": {
-            "method": "POST",
-            "service": "master-data",
-            "levelsEndpoint": "get-all-g2p-geo-levels",
-            "valuesEndpoint": "geo-level-values"
-           }
-          }
-         },
-         "column-visible-in-table": false
-        },
-        {
          "widget": "text",
          "oan-fill": "land",
          "column-key": "latitude",
@@ -4749,39 +4658,6 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "action": "show",
           "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}
          }
-        },
-        {
-         "widget": "oan-geo-point",
-         "oan-fill": "land",
-         "column-key": "map_location",
-         "widget-type": "input",
-         "column-group": "Land details",
-         "widget-label": "Map location",
-         "oan-row-paths": {
-          "levels": {"l1": "region", "l2": "zone", "l3": "woreda", "l4": "kebele"},
-          "latitude": "latitude",
-          "longitude": "longitude"
-         },
-         "widget-readonly": true,
-         "widget-data-format": {
-          "bounds": [[-90, -180], [90, 180]],
-          "height": 320,
-          "minZoom": 5,
-          "boundaries": {
-           "url": "/api/master-data/geo-boundary?level=woreda",
-           "geoSource": {
-            "method": "POST",
-            "service": "master-data",
-            "levelsEndpoint": "get-all-g2p-geo-levels",
-            "valuesEndpoint": "geo-level-values"
-           }
-          }
-         },
-         "widget-data-options": {
-          "action": "show",
-          "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}
-         },
-         "column-visible-in-table": false
         },
         {
          "widget": "text",
