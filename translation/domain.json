@@ -1616,6 +1616,7 @@
   "cs_cultivation_enumeration": "Cultivation enumeration",
   "cs_cultivation_cluster_enumeration": "Cultivation cluster enumeration",
   "cs_sowing_enumeration": "Sowing enumeration",
+  "cs_infestation_enumeration": "Infestation enumeration",
   "cs_harvest_enumeration": "Harvest enumeration",
   "oan_sign_in": "Sign in",
   "oan_farmer_mismatch": "The Farmer ID and the FAN belong to different farmers, so no lands are shown.",
