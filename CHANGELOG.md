@@ -19,6 +19,11 @@ the git log and the pull requests.
   A land without a Land ID is listed but cannot be picked: add it in the Farmer Registry first.
   Varieties are listed for the chosen crop only, the season comes from the top of the form, and changing the farmer,
   crop year or season asks before it empties the rows.
+- Infestation incidents in Sowing name a land of the Sowing details: Land ID is picked from the lands and crops entered
+  there (on the record page, from the approved ones), and cluster status, cluster name and crop come with it and are
+  grey. Type of infestation, date of observation and severity are required when a row is entered on the screen. The form
+  cannot be submitted while a land with Pest / Disease Occurrence Yes has no incident; the message names the land. If a
+  Sowing row changes later, the section names the incidents that no longer agree. ODK, file import and iFarm are as before.
 - Crop by category (G2R-921): in Add crop planning and Add cultivation the Crop list shows only the crops of the
   chosen Crop category in Master Data. Choosing a crop fills Scientific name (and Local name and, in Planning, Growth
   duration once Master Data has them) and clears those Master Data has none for; Cropping system is filled only when
