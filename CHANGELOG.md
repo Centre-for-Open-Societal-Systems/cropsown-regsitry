@@ -14,6 +14,9 @@ the git log and the pull requests.
 
 ### Changed
 
+- The headers of the crop record and of the Crop farmer record no longer carry who created and who last approved the
+  record, nor when: a change request could alter it there. The values stay in the database, and for the rows of a crop
+  record they are in the read-only Enumeration tab.
 - Crop rows fill themselves on the screen: Land ID is picked from the farmer's lands in the Farmer Registry or, with Yes
   to the question about an earlier record, from the approved rows of the earlier stages; what comes from there is grey.
   A land without a Land ID is listed but cannot be picked: add it in the Farmer Registry first.
