@@ -2633,7 +2633,6 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-group": "Crop details",
          "widget-label": "Actual crop name",
          "widget-readonly": false,
-         "widget-required": true,
          "widget-data-path": "commodity",
          "widget-data-source": {
           "type": "api",
@@ -2644,7 +2643,15 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "labelKey": "value_display",
           "valueKey": "value_code"
          },
-         "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}}
+         "widget-data-options": {
+          "actions": [
+           {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}},
+           {
+            "action": "require",
+            "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}
+           }
+          ]
+         }
         },
         {
          "widget": "date",
@@ -2653,13 +2660,17 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-group": "Crop details",
          "widget-label": "Harvest Date",
          "widget-readonly": false,
-         "widget-required": true,
          "widget-data-path": "harvest_date",
          "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-data-options": {
-          "action": "show",
           "minDate": "1900-01-01",
-          "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"},
+          "actions": [
+           {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}},
+           {
+            "action": "require",
+            "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}
+           }
+          ],
           "minDateMessage": "validation_harvest_date_min"
          },
          "widget-data-placeholder": "Day/month/year"
@@ -2699,10 +2710,17 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-group": "Crop details",
          "widget-label": "Quantity Harvested (quintal)",
          "widget-readonly": false,
-         "widget-required": true,
          "widget-data-path": "qty_harvested",
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
-         "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}}
+         "widget-data-options": {
+          "actions": [
+           {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}},
+           {
+            "action": "require",
+            "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}
+           }
+          ]
+         }
         },
         {
          "widget": "number",
@@ -4872,7 +4890,6 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-group": "Sowing Details",
          "widget-label": "Actual crop name",
          "widget-readonly": false,
-         "widget-required": true,
          "widget-data-path": "commodity",
          "widget-data-source": {
           "type": "api",
@@ -4883,7 +4900,15 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "labelKey": "value_display",
           "valueKey": "value_code"
          },
-         "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}}
+         "widget-data-options": {
+          "actions": [
+           {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}},
+           {
+            "action": "require",
+            "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}
+           }
+          ]
+         }
         },
         {
          "widget": "date",
@@ -4892,13 +4917,17 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-group": "Sowing Details",
          "widget-label": "Sowing date",
          "widget-readonly": false,
-         "widget-required": true,
          "widget-data-path": "sowing_date",
          "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
          "widget-data-options": {
-          "action": "show",
           "minDate": "1900-01-01",
-          "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"},
+          "actions": [
+           {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}},
+           {
+            "action": "require",
+            "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}
+           }
+          ],
           "minDateMessage": "validation_sowing_date_min"
          }
         },
@@ -4909,10 +4938,17 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-group": "Sowing Details",
          "widget-label": "Area sown (hectares)",
          "widget-readonly": false,
-         "widget-required": true,
          "widget-data-path": "area_sown",
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
-         "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}}
+         "widget-data-options": {
+          "actions": [
+           {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}},
+           {
+            "action": "require",
+            "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}
+           }
+          ]
+         }
         },
         {
          "widget": "select",

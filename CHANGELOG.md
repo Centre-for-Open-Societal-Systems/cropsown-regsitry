@@ -59,6 +59,9 @@ the git log and the pull requests.
 
 ### Fixed
 
+- Add sowing and Add harvest: a row for clustered land only can be submitted, corrected, and added to an approved
+  record. Actual crop name, the date and the area or quantity were asked for although they are hidden for such a row,
+  and one such row also stopped the correction of every other row. They are now required only where they are shown.
 - Saving an intake on an existing database failed with SYS-ERR-001 ("column other_kebele does not exist"). The staff
   API again adds the columns a table lacks when it starts, and converts Land preparation method and Disease type
   from text to lists, as OpenG2P's farmer registry does (1.4.2). Upgrade SQL goes in `meta_data/zz-upgrades/`.
