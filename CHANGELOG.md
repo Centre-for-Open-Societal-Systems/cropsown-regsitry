@@ -59,6 +59,9 @@ the git log and the pull requests.
 
 ### Fixed
 
+- Saving an intake on an existing database failed with SYS-ERR-001 ("column other_kebele does not exist"). The staff
+  API again adds the columns a table lacks when it starts, and converts Land preparation method and Disease type
+  from text to lists, as OpenG2P's farmer registry does (1.4.2). Upgrade SQL goes in `meta_data/zz-upgrades/`.
 - Cluster / non cluster status in Add sowing and Add harvest, and every other multi-select: the list closes after
   a tick, Select all or Clear all, and while it is open it stays under its field. It used to stay open where the
   field had been when the tick showed the rest of the row and the dialog grew.
