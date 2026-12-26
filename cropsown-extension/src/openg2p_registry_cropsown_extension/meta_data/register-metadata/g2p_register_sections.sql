@@ -1997,6 +1997,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Cluster / non cluster status",
          "widget-readonly": false,
          "widget-data-path": "cluster_status",
+         "widget-data-validation": {"required": true},
          "widget-data-source": {
           "type": "api",
           "method": "POST",
@@ -4265,6 +4266,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Cluster / non cluster status",
          "widget-readonly": false,
          "widget-data-path": "cluster_status",
+         "widget-data-validation": {"required": true},
          "widget-data-source": {
           "type": "api",
           "method": "POST",

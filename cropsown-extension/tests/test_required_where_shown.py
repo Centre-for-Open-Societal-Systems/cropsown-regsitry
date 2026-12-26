@@ -38,3 +38,10 @@ def test_a_row_needs_the_fields_of_its_own_land(section_id, status, kinds):
         assert problems == []  # Land ID is then asked for by the land check, see test_sowing_harvest_land_ids
         return
     assert len(problems) == 1 and problems[0].split("fill in ")[1].split(", ") == needed
+
+
+@pytest.mark.parametrize("section_id", [SOWING, HARVEST])
+def test_the_portal_asks_for_the_cluster_status_and_other_channels_do_not(section_id):
+    status = next(w for w in widgets(sections()[section_id]) if w.get("column-key") == "cluster_status")
+    assert status["widget-data-validation"] == {"required": True}  # read by the portal only
+    assert not status.get("widget-required")  # read by the server too: would refuse an ODK row without a status
