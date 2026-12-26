@@ -135,6 +135,25 @@ def test_the_server_refuses_who_entered_a_row_through_the_section_of_its_stage(n
         assert f"fields not allowed by section '{section['section_id']}': row 0: {field}" in refused.value.message
 
 
+@pytest.mark.parametrize("header", ["cs_record_header", "cs_farmer_record_header"])
+def test_a_record_header_changes_the_status_and_not_who_entered_or_approved_the_record(header):
+    """The server allows what the header binds, read-only on the screen or not, so the header binds none of the four."""
+    errors = pytest.importorskip("openg2p_registry_core.errors")
+    [section] = [r for r in rows("g2p_register_sections") if r["section_mnemonic"] == header]
+    [found] = widgets(json.loads(section["section_ui_schema"]))
+    status = {"record_status": "INACTIVE", "record_status_reason": "Moved away"}
+    # What the screen sends on a status change: every field that the header binds, under its column name.
+    sent = {path.split(".")[1]: "as stored" for path in found["widget-data-path"].values()
+            if not path.endswith(".record_image_url")}
+    change_request(section, **{**sent, **status})
+    change_request(section, **status)
+    for field, value in {"created_by": "Hana Tesfaye", "created_at": "2020-01-01T00:00:00",
+                         "last_approved_by": "Hana Tesfaye", "last_approved_at": "2020-01-01T00:00:00"}.items():
+        with pytest.raises(errors.G2PRegistryException) as refused:
+            change_request(section, **{**sent, **status, field: value})
+        assert f"fields not allowed by section '{section['section_id']}': row 0: {field}" in refused.value.message
+
+
 def test_nothing_in_the_tab_can_be_edited():
     """section-editable false makes the server refuse a change request for the section, too."""
     for section in bound(TAB):

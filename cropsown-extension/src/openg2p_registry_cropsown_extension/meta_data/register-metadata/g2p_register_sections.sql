@@ -15,12 +15,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-data-path": {
         "name": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.record_name",
         "status": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.record_status",
-        "createdAt": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.created_at",
-        "createdBy": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.created_by",
         "functionalId": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.functional_record_id",
-        "statusReason": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.record_status_reason",
-        "lastApprovedAt": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.last_approved_at",
-        "lastApprovedBy": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.last_approved_by"
+        "statusReason": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.record_status_reason"
        },
        "widget-data-format": {"nameColor": "#ED7C22", "statusColors": {"ACTIVE": "#16A34A", "ARCHIVED": "#6B7280", "INACTIVE": "#D97706"}},
        "widget-field-config": {
@@ -5293,12 +5289,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         "image": "fa120001-0000-4000-8000-000000000001.record_image_document_id",
         "status": "fa120001-0000-4000-8000-000000000001.record_status",
         "imageUrl": "fa120001-0000-4000-8000-000000000001.record_image_url",
-        "createdAt": "fa120001-0000-4000-8000-000000000001.created_at",
-        "createdBy": "fa120001-0000-4000-8000-000000000001.created_by",
         "functionalId": "fa120001-0000-4000-8000-000000000001.functional_record_id",
-        "statusReason": "fa120001-0000-4000-8000-000000000001.record_status_reason",
-        "lastApprovedAt": "fa120001-0000-4000-8000-000000000001.last_approved_at",
-        "lastApprovedBy": "fa120001-0000-4000-8000-000000000001.last_approved_by"
+        "statusReason": "fa120001-0000-4000-8000-000000000001.record_status_reason"
        },
        "widget-data-format": {"nameColor": "#ED7C22", "statusColors": {"ACTIVE": "#16A34A", "ARCHIVED": "#6B7280", "INACTIVE": "#D97706"}},
        "widget-field-config": {
