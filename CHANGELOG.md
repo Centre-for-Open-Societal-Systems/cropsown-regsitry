@@ -16,6 +16,7 @@ the git log and the pull requests.
 
 ### Changed
 
+- Concurrent Crop API starts serialize the legacy text-to-JSONB column conversion.
 - Crop rows fill themselves on the screen: Land ID is picked from the farmer's lands in the Farmer Registry or, with Yes
   to the question about an earlier record, from the approved rows of the earlier stages; what comes from there is grey.
   A land without a Land ID is listed but cannot be picked: add it in the Farmer Registry first.
