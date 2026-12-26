@@ -3192,7 +3192,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          },
          "widget-data-options": {
           "action": "show",
-          "condition": {"field": "infestation_type", "value": "INFESTATION_TYPE_NUTRIENT", "operator": "contains"}
+          "condition": {"field": "infestation_type", "value": "INFT_NUTRIENT_DEFICIENCY", "operator": "contains"}
          }
         },
         {
@@ -3204,7 +3204,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-path": "nutrient_name",
          "widget-data-options": {
           "action": "show",
-          "condition": {"field": "infestation_type", "value": "INFESTATION_TYPE_NUTRIENT", "operator": "contains"}
+          "condition": {"field": "infestation_type", "value": "INFT_NUTRIENT_DEFICIENCY", "operator": "contains"}
          }
         },
         {
@@ -3225,7 +3225,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          },
          "widget-data-options": {
           "action": "show",
-          "condition": {"field": "infestation_type", "value": "INFESTATION_TYPE_NUTRIENT", "operator": "contains"}
+          "condition": {"field": "infestation_type", "value": "INFT_NUTRIENT_DEFICIENCY", "operator": "contains"}
          }
         },
         {
@@ -3241,7 +3241,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          },
          "widget-data-options": {
           "action": "show",
-          "condition": {"field": "infestation_type", "value": "INFESTATION_TYPE_NUTRIENT", "operator": "contains"}
+          "condition": {"field": "infestation_type", "value": "INFT_NUTRIENT_DEFICIENCY", "operator": "contains"}
          }
         },
         {
@@ -3253,7 +3253,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-path": "nutrient_fertilizer_name",
          "widget-data-options": {
           "action": "show",
-          "condition": {"field": "infestation_type", "value": "INFESTATION_TYPE_NUTRIENT", "operator": "contains"}
+          "condition": {"field": "infestation_type", "value": "INFT_NUTRIENT_DEFICIENCY", "operator": "contains"}
          }
         },
         {
@@ -3265,7 +3265,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-path": "nutrient_frequency_of_application",
          "widget-data-options": {
           "action": "show",
-          "condition": {"field": "infestation_type", "value": "INFESTATION_TYPE_NUTRIENT", "operator": "contains"}
+          "condition": {"field": "infestation_type", "value": "INFT_NUTRIENT_DEFICIENCY", "operator": "contains"}
          }
         },
         {
@@ -3286,7 +3286,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          },
          "widget-data-options": {
           "action": "show",
-          "condition": {"field": "infestation_type", "value": "INFESTATION_TYPE_CLIMATE", "operator": "contains"}
+          "condition": {"field": "infestation_type", "value": "INFT_CLIMATIC_SHOCK", "operator": "contains"}
          }
         },
         {
@@ -3298,7 +3298,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-path": "shock_event_name",
          "widget-data-options": {
           "action": "show",
-          "condition": {"field": "infestation_type", "value": "INFESTATION_TYPE_CLIMATE", "operator": "contains"}
+          "condition": {"field": "infestation_type", "value": "INFT_CLIMATIC_SHOCK", "operator": "contains"}
          }
         },
         {
@@ -3321,7 +3321,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          },
          "widget-data-options": {
           "action": "show",
-          "condition": {"field": "infestation_type", "value": "INFESTATION_TYPE_CLIMATE", "operator": "contains"}
+          "condition": {"field": "infestation_type", "value": "INFT_CLIMATIC_SHOCK", "operator": "contains"}
          }
         },
         {
@@ -3342,7 +3342,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          },
          "widget-data-options": {
           "action": "show",
-          "condition": {"field": "infestation_type", "value": "INFESTATION_TYPE_CLIMATE", "operator": "contains"}
+          "condition": {"field": "infestation_type", "value": "INFT_CLIMATIC_SHOCK", "operator": "contains"}
          }
         },
         {
@@ -3354,7 +3354,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-path": "recovery_input_name",
          "widget-data-options": {
           "action": "show",
-          "condition": {"field": "infestation_type", "value": "INFESTATION_TYPE_CLIMATE", "operator": "contains"}
+          "condition": {"field": "infestation_type", "value": "INFT_CLIMATIC_SHOCK", "operator": "contains"}
          }
         },
         {
@@ -3366,7 +3366,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-path": "climate_frequency_of_application",
          "widget-data-options": {
           "action": "show",
-          "condition": {"field": "infestation_type", "value": "INFESTATION_TYPE_CLIMATE", "operator": "contains"}
+          "condition": {"field": "infestation_type", "value": "INFT_CLIMATIC_SHOCK", "operator": "contains"}
          }
         },
         {

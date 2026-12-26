@@ -59,6 +59,8 @@ the git log and the pull requests.
 
 ### Fixed
 
+- Infestation incidents of the types Nutrient deficiency and Climate shock show their own fields (nutrient type, shock
+  type, control method and so on). The form tested for codes that Master Data does not have, so they never appeared.
 - Saving an intake on an existing database failed with SYS-ERR-001 ("column other_kebele does not exist"). The staff
   API again adds the columns a table lacks when it starts, and converts Land preparation method and Disease type
   from text to lists, as OpenG2P's farmer registry does (1.4.2). Upgrade SQL goes in `meta_data/zz-upgrades/`.
