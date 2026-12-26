@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef } from 'react';
 import { setValues, shouldShowWidget, type SectionChanges } from '@openg2p/registry-widgets';
-import { rowsById, tableColumns, withOwnIds, withoutFormerFields } from './ownRows';
+import { keepsId, rowsById, shownColumns, tableColumns, withOwnIds, withoutFormerFields } from './ownRows';
 
 type Store = { getState(): { widget: { values: Record<string, any> } }; subscribe(listener: () => void): () => void; dispatch(action: any): unknown };
 type Save = (changes: SectionChanges) => unknown;
@@ -15,11 +15,7 @@ const newId = () =>
 
 /** The intake form's section save, with rows that keep their own id and fields (see ownRows.ts). */
 export function useOwnRows(sections: any[], loaded: Record<string, any> | undefined, store: Store, save: Save): (changes: SectionChanges) => Promise<void> {
-    const before = useRef(new Map<string, Record<string, any>>());
-
-    useEffect(() => {
-        for (const [id, row] of rowsById(loaded)) before.current.set(id, row);
-    }, [loaded]);
+    const shown = useRef(new Map<string, Set<string>>()); // by row id: the columns shown so far
 
     useEffect(() => {
         const give = () => {
@@ -36,9 +32,16 @@ export function useOwnRows(sections: any[], loaded: Record<string, any> | undefi
             await save(changes);
             return;
         }
-        const records = (changes.records as Record<string, any>[]).map((row) =>
-            withoutFormerFields(row, before.current.get(String(row?.internal_record_id)), columns, shouldShowWidget as never));
+        const stored = new Map(rowsById(loaded));
+        const records = (changes.records as Record<string, any>[]).map((row) => {
+            const id = String(row?.internal_record_id ?? '');
+            if (!id) return row;
+            const once = shown.current.get(id) ?? new Set(shownColumns(stored.get(id) ?? {}, columns, shouldShowWidget as never));
+            shown.current.set(id, once);
+            const sent = withoutFormerFields(row, once, columns, shouldShowWidget as never);
+            for (const key of shownColumns(row, columns, shouldShowWidget as never)) once.add(key);
+            return keepsId(sent);
+        });
         await save({ ...changes, records } as SectionChanges);
-        for (const row of records) if (row?.internal_record_id) before.current.set(String(row.internal_record_id), row);
-    }, [save, sections]);
+    }, [loaded, save, sections]);
 }

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { rowsById, tableColumns, withOwnIds, withoutFormerFields } from '../ui/staff-ui/overrides/src/oan/widgets/ownRows.ts';
+import { keepsId, rowsById, shownColumns, tableColumns, withOwnIds, withoutFormerFields } from '../ui/staff-ui/overrides/src/oan/widgets/ownRows.ts';
 
 const sql = readFileSync(new URL('../cropsown-extension/src/openg2p_registry_cropsown_extension/meta_data/register-metadata/g2p_register_sections.sql', import.meta.url), 'utf8');
 function schema(section) {
@@ -32,7 +32,9 @@ const saveWindow = (row, typed, columns) => {
 // The portal's intakeNormalisedRecords (registry-platform 29d2a239, features/register/utils/index.ts:188).
 const portal = (records, ids) => records.map((record, index) => {
   const result = { ...record };
-  if (!result.internal_record_id && ids?.[index]) Object.assign(result, { internal_record_id: ids[index], edit_action: 'UPDATE' });
+  const existing = ids?.[index];
+  if (result.edit_action == null) Object.assign(result, existing ? { edit_action: 'UPDATE', internal_record_id: existing } : { edit_action: 'ADD', internal_record_id: '' });
+  else if (!result.internal_record_id && existing) Object.assign(result, { internal_record_id: existing, edit_action: 'UPDATE' });
   return result;
 });
 // The server's save (intake_form_data_service.py): only the sent fields are written, what is not sent goes.
@@ -59,18 +61,23 @@ function form(columns, order, fixed, stored = []) {
   let count = 0;
   const db = server(order);
   let ids = stored.length ? db.save(stored) : undefined;
-  let rows = stored.map((row) => ({ ...row, edit_action: 'NO_CHANGE' }));
-  const before = new Map(stored.map((row) => [row.internal_record_id, row]));
+  let rows = stored.map((row) => ({ ...row })); // as loaded: no edit_action
+  const shown = new Map(stored.map((row) => [row.internal_record_id, new Set(shownColumns(row, columns, shows))]));
   return {
     rows: () => rows,
     change(edit) {
       rows = edit(rows);
       if (fixed) rows = withOwnIds({ REG: { records: rows }, table: rows }, () => `own-${(count += 1)}`)?.REG.records ?? rows;
     },
-    save() {
-      const sent = fixed ? rows.map((row) => withoutFormerFields(row, before.get(row.internal_record_id), columns, shows)) : rows;
-      for (const row of sent) before.set(row.internal_record_id, row);
-      ids = db.save(portal(sent, ids));
+    save(fails = false) {
+      const sent = fixed ? rows.map((row) => {
+        const once = shown.get(row.internal_record_id) ?? new Set();
+        shown.set(row.internal_record_id, once);
+        const cleared = withoutFormerFields(row, once, columns, shows);
+        for (const key of shownColumns(row, columns, shows)) once.add(key);
+        return keepsId(cleared);
+      }) : rows;
+      if (!fails) ids = db.save(portal(sent, ids));
     },
     // what is stored and is not on the screen, and the number of rows
     result() {
@@ -113,23 +120,28 @@ for (const [name, [first, second]] of Object.entries(CASES)) {
       assert.ok(wrong, 'without the fix the rows are mixed: the case is a real one');
     });
   }
-  test(`${name}: a reopened draft gets a new row and is saved twice; no row is lost`, () => {
-    let lost = 0;
-    const stored = { ...first, internal_record_id: 'stored-1' };
-    delete stored.edit_action;
-    for (const order of Object.values(ORDERS)) {
-      for (const fixed of [true, false]) {
-        const f = form(columns, order, fixed, [stored]);
-        f.change((rows) => [...rows, second]);
-        f.save(); f.save();
-        if (fixed) {
-          assert.deepEqual(...f.result());
-          assert.ok(f.db.rows().some((row) => row.internal_record_id === 'stored-1'), 'the row of the draft keeps its id');
-        } else lost += f.db.rows().length < 2;
+  for (const edited of [false, true]) {
+    test(`${name}: a reopened draft${edited ? ', its row edited,' : ''} gets a new row and is saved twice`, () => {
+      const { edit_action, ...stored } = { ...first, internal_record_id: 'stored-1' };
+      let wrong = 0;
+      let lost = 0;
+      for (const order of Object.values(ORDERS)) {
+        for (const fixed of [true, false]) {
+          const f = form(columns, order, fixed, [stored]);
+          f.change(([row]) => [edited ? { ...row, edit_action: 'UPDATE' } : row, second]);
+          f.save(); f.save();
+          if (fixed) {
+            assert.deepEqual(...f.result());
+            assert.equal(f.db.rows().find((row) => row.internal_record_id === 'stored-1')?.land_id, first.land_id, 'the row of the draft keeps its id');
+          } else {
+            wrong += JSON.stringify(f.result()[0]) !== JSON.stringify(f.result()[1]);
+            lost += f.db.rows().length < 2;
+          }
+        }
       }
-    }
-    assert.ok(lost, 'without the fix a row is lost');
-  });
+      assert.ok(edited ? lost : wrong, 'without the fix a row is mixed, or lost');
+    });
+  }
   test(`${name}: a saved row of another type holds nothing of the former one`, () => {
     for (const order of Object.values(ORDERS)) {
       for (const fixed of [true, false]) {
@@ -182,6 +194,38 @@ for (const [name, seen] of Object.entries(HIDDEN)) {
     }
   });
 }
+
+test('the rows of a reopened draft keep their ids when another one is edited', () => {
+  const stored = [weed, pest, { ...weed, land_id: 'LAND-3' }].map(({ edit_action, ...row }, n) => ({ ...row, internal_record_id: `stored-${n}` }));
+  let wrong = 0;
+  for (const order of Object.values(ORDERS)) {
+    for (const fixed of [true, false]) {
+      const f = form(COLUMNS.infestation, order, fixed, stored);
+      for (const land of ['LAND-5', 'LAND-6']) {
+        f.change((rows) => rows.map((row, n) => (n === 1 ? { ...row, land_id: land, edit_action: 'UPDATE' } : row)));
+        f.save();
+      }
+      const now = Object.fromEntries(f.db.rows().map(({ internal_record_id, ...row }) => [internal_record_id, row.land_id]));
+      if (fixed) assert.deepEqual(now, { 'stored-0': 'LAND-1', 'stored-1': 'LAND-6', 'stored-2': 'LAND-3' });
+      else wrong += JSON.stringify(now) !== JSON.stringify({ 'stored-0': 'LAND-1', 'stored-1': 'LAND-6', 'stored-2': 'LAND-3' });
+    }
+  }
+  assert.ok(wrong, 'without the fix they do not');
+});
+
+test('a save that failed does not make the form forget the former type', () => {
+  const columns = COLUMNS.infestation;
+  const f = form(columns, ORDERS.reversed, true);
+  f.change(() => [weed]);
+  f.save();
+  f.change(([row]) => [saveWindow(row, { ...pest, edit_action: row.edit_action }, columns)]);
+  f.save(true);
+  f.change(([row]) => [saveWindow(row, { infestation_type: 'INFT_DISEASE' }, columns)]);
+  f.save(true);
+  f.save();
+  assert.deepEqual(...f.result());
+  assert.equal(f.db.rows()[0].weed_name, null);
+});
 
 test('new rows get an id once, the same in both places of the table; other rows keep theirs', () => {
   let n = 0;
