@@ -95,7 +95,8 @@ def test_active_response_templates_are_seeded():
 # --- the four crop forms -------------------------------------------------------------------------------------------
 
 STAFF = {"da_name", "da_mobile_number", "supervisor_name", "supervisor_mobile_number"}
-LAND = ["land_area", "ownership_type", "soil_fertility_type", "region", "zone", "woreda", "kebele", "map_location",
+LAND = ["land_area", "ownership_type", "soil_fertility_type", "region", "zone", "woreda", "kebele", "other_kebele",
+        "map_location",
         "latitude", "longitude"]
 CLUSTER_LAND = ["cluster_region", "cluster_zone", "cluster_woreda", "cluster_kebele", "cluster_latitude",
                 "cluster_longitude"]
