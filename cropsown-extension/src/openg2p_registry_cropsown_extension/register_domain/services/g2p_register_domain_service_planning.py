@@ -80,6 +80,9 @@ class G2PRegisterDomainServicePlanning(G2PRegisterDomainService):
         validate_rows_one_location(active_records)
         from .domain_validation_utils import run_previous_section_validation
         await run_previous_section_validation(section_check("plannings"), active_records, session)
+        # A registered plot's Land ID is one of the farmer's lands in the Farmer Registry (G2R-926), at Next too.
+        from .farmer_lands import section_land_check
+        await run_previous_section_validation(section_land_check, active_records, session)
 
     def _validate_planned_area(self, record: dict) -> None:
         planned_area = as_float(record.get("planned_area"))

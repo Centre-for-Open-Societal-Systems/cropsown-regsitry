@@ -47,6 +47,12 @@ the git log and the pull requests.
   land, season, dates, crop details and location at once. The actual date, growth duration and crop area stay the
   user's. Both use OpenG2P's own register search through the staff portal's routes; no core change, no server code.
 - Staff pick dates in the Gregorian calendar, in place of the Ethiopian one. Stored values do not change.
+- Planning Land ID is checked against the Farmer Registry when the Crop planning details section is saved (Next) and
+  again at Submit (G2R-926): when the plot is registered ("Is plot
+  registered?" Yes or not answered), the Land ID must be one of the farmer's lands, and the row takes that land's Total
+  land area (hectares) and Ownership type. The planned crop area is then checked again against that area, per row and
+  per Land ID. Web, file import and ODK alike; a plot that is not registered is not checked. While the Farmer Registry
+  cannot be reached, Submit for a registered plot is refused (also for file import and ODK records).
 - Crop maps take any place on Earth (latitude -90..90, longitude -180..180) instead of Ethiopia only.
 - Submissions open in List view for everyone (a view chosen earlier on the old setting is reset once).
 - Map location: Latitude and Longitude are read-only and filled only by Use my location, which sits beside them; clicking or dragging the map no longer moves the pin; the device's coordinates are kept whole instead of rounded to 7 places; a refused, timed-out or unavailable location says how to try again.
