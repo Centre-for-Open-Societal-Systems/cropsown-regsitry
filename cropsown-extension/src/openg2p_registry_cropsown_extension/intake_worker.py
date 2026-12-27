@@ -6,8 +6,8 @@ web form: the Land ID of "Is planning record created?" in an earlier section, ar
 within the land's total, dates after the earlier section's. Without it those checks find
 no submission and pass everything.
 """
-from .register_domain.services.crop_intake_service import install
 from .register_domain.services.attribute_messages import install_attribute_messages
+from .register_domain.services.crop_intake_service import install
 
 install()
 install_attribute_messages()
