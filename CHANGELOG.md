@@ -6,8 +6,16 @@ the git log and the pull requests.
 
 ## [Unreleased]
 
+### Fixed
+
+- A crop record now gets its place (or keeps the kebele name when no single match exists) when a picked land has only a kebele name or a kebele name under a woreda instead of a code. Row saves wait in order so a slow look-up cannot overwrite a newer place.
+
 ### Removed
 
+- Harvest yield per hectare, yield performance, fertilizer efficiency, land utilization and seed productivity figures, and their calculation.
+- The translated friendly message for an invalid code; the raw code-choice refusal remains.
+- The check that refused different locations for one Land ID across web, file and ODK rows.
+- Translated words in new crop record names; new names use stored crop, season and area codes.
 - Staff-role approver rules: approvals name `alex.carter` then `nina.patel`, plus `admin`, as OpenG2P's reference setup names users.
 - The read-only Latitude and Longitude under Kebele in Crop location: the map's own Latitude and Longitude set the
   same values, so the section showed them twice.
@@ -16,8 +24,17 @@ the git log and the pull requests.
 - Crop location as a step of the Planning form. The place of the record is filled from the land of the first row that
   has one when the rows are saved. The record page still shows it.
 
+Database columns and stored values remain; no data is dropped or rewritten.
+
 ### Changed
 
+- The staff portal shows the ARTI logo and tab icon: openg2p-data is pinned to `7c216d4` (its PR #119; was `3a632bb`).
+- Intake form Previous and Next (G2R-919): a button that can be used has a filled, contrasting look with its label
+  and arrow; one that cannot is muted and cannot be clicked, tapped or reached with the keyboard. The first section
+  shows a muted Previous instead of none. Crop's own style on the platform's buttons; no core change.
+- Submissions has a visible List | Card switch beside the page arrows (G2R-918), in place of the three-dot menu:
+  List is the default, the active view is highlighted and one click switches; the search, sort and page stay.
+  Other lists and the user menu are unchanged. Crop's own Submissions page; no core change.
 - Several Crop services starting at the same time no longer fail while old text columns are converted to lists.
 - The headers of the crop record and of the Crop farmer record no longer carry who created and who last approved the
   record, nor when: a change request could alter it there. The values stay in the database, and for the rows of a crop
