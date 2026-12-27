@@ -18,6 +18,8 @@ the git log and the pull requests.
 
 ### Changed
 
+- Cluster rows no longer compare their Land ID with the first crop row when the intake contains multiple lands.
+- The FAN field shows its 16-digit help text on hover.
 - Several Crop services starting at the same time no longer fail while old text columns are converted to lists.
 - The headers of the crop record and of the Crop farmer record no longer carry who created and who last approved the
   record, nor when: a change request could alter it there. The values stay in the database, and for the rows of a crop

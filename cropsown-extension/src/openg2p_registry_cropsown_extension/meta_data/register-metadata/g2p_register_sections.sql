@@ -122,10 +122,6 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-required": true,
          "widget-data-path": "land_id",
          "widget-data-validation": {
-          "equals": {
-           "value": {"path": "0c0343ca-bac1-5c41-ae5d-72476fa21033.records[0].land_id"},
-           "message": "Land ID in cluster must match land ID specified in crop planning"
-          },
           "pattern": "\\S",
           "patternMessage": "validation_land_id",
           "maxLength": 50
@@ -880,10 +876,6 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-required": true,
          "widget-data-path": "land_id",
          "widget-data-validation": {
-          "equals": {
-           "value": {"path": "0c0343ca-bac1-5c41-ae5d-72476fa21033.records[0].land_id"},
-           "message": "Land ID in cultivation cluster must match land ID specified in crop planning"
-          },
           "pattern": "\\S",
           "patternMessage": "validation_land_id",
           "maxLength": 50
@@ -4241,6 +4233,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-required": false,
        "widget-data-path": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.fayda_fan_id",
        "widget-data-validation": {"pattern": "^\\s*[0-9](?:\\s*[0-9]){15}\\s*$", "patternMessage": "validation_fayda_fan_id"},
+       "widget-data-tooltip": "Fayda Alias Number (FAN), 16 digits",
        "widget-data-placeholder": "16-digit FAN"
       }
      ],
