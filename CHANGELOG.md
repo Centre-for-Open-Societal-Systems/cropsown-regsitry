@@ -18,6 +18,10 @@ the git log and the pull requests.
 
 ### Changed
 
+- A change of a farmer Crop already has follows the Farmer Registry's own answer: a notice only makes Crop look the farmer
+  up with the signed search, and only what that answer says is applied without review. The notice waits while another
+  request of the farmer is open and is taken up again afterwards, so it no longer ends as failed. A part of the name that
+  the Farmer Registry has emptied is emptied in Crop too. New Dev tries a failed message 16 times (about five minutes).
 - Several Crop services starting at the same time no longer fail while old text columns are converted to lists.
 - The headers of the crop record and of the Crop farmer record no longer carry who created and who last approved the
   record, nor when: a change request could alter it there. The values stay in the database, and for the rows of a crop

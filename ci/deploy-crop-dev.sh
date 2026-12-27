@@ -277,6 +277,9 @@ registry:
       REGISTRY_CELERY_WORKERS_AWE_BASE_URL: http://commons-services-awe.commons.svc.cluster.local
       REGISTRY_CELERY_WORKERS_AWE_DEFAULT_CALLBACK_URL: http://${HELM_RELEASE}-staff-portal-api.${HELM_NAMESPACE}.svc.cluster.local/awe/webhooks/decision
       REGISTRY_CELERY_WORKERS_AWE_CALLBACK_SECRET_ID: ${HELM_RELEASE}
+      # 16 tries, about five minutes, so a short outage of the Farmer Registry is bridged. It counts for every
+      # message; more would let a few that can never succeed hold up the others.
+      REGISTRY_CELERY_WORKERS_WORKER_MAX_ATTEMPTS: '15'
     envVarsFrom:
       REGISTRY_CELERY_WORKERS_AWE_CALLBACK_HMAC_SECRET:
         secretKeyRef: {name: ${HELM_RELEASE}-awe-callback-hmac, key: hmac-secret}

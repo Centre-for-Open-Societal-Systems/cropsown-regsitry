@@ -178,8 +178,8 @@ class G2PFarmerRegistryEnricherService(G2PPayloadEnricherInterface):
             raise ValueError(explain(str(error), detail=error.detail)) from None
         return {**data, "farmer_reference": reference}
 
-    def search(self, farmer_id: str | None, fan: str | None = None) -> dict:
-        """The "farmer_reference" block of the one active farmer with this Farmer ID (or, with none, this FAN)."""
+    def search(self, farmer_id: str | None, fan: str | None = None, *, allow_inactive: bool = False) -> dict:
+        """The "farmer_reference" block of the one farmer with this Farmer ID (or, with none, this FAN)."""
         declared = intake_identity({"farmer_id": farmer_id, "fayda_fan_id": fan})
         config = search_config()
         request = self.build_request(config, declared)
@@ -200,7 +200,7 @@ class G2PFarmerRegistryEnricherService(G2PPayloadEnricherInterface):
             status = getattr(getattr(error, "response", None), "status_code", None)
             raise FarmerReferenceError("FARMER_REFERENCE_LOOKUP_UNAVAILABLE",
                                        type(error).__name__ + (f" {status}" if status else "")) from None
-        return self.verify_response(config, body, request, declared)
+        return self.verify_response(config, body, request, declared, allow_inactive=allow_inactive)
 
     def build_request(self, config, declared: Mapping) -> dict:
         now = datetime.now(timezone.utc)
@@ -234,7 +234,8 @@ class G2PFarmerRegistryEnricherService(G2PPayloadEnricherInterface):
                                   config.signing_key, config.algorithm, config.signing_kid)
         return {"signature": signature, "header": header, "message": message}
 
-    def verify_response(self, config, body: object, request: dict, declared: Mapping) -> dict:
+    def verify_response(self, config, body: object, request: dict, declared: Mapping, *,
+                        allow_inactive: bool = False) -> dict:
         now = datetime.now(timezone.utc)
         try:
             signature = body["signature"]
@@ -292,14 +293,14 @@ class G2PFarmerRegistryEnricherService(G2PPayloadEnricherInterface):
             if declared.get("farmer_id") not in (None, farmer_id):
                 raise FarmerReferenceError("FARMER_REFERENCE_IDENTITY_MISMATCH")
             status = reference["record_status"]
-            if status == INACTIVE_STATUS:
+            if status == INACTIVE_STATUS and not allow_inactive:
                 raise FarmerReferenceError("FARMER_REFERENCE_SOURCE_INACTIVE")
             if declared.get("fayda_fan_id") and normalize_uid(reference["fan"]) != declared["fayda_fan_id"]:
                 raise FarmerReferenceError("FARMER_REFERENCE_IDENTITY_MISMATCH")
             check = "the farmer's approval"
             source_id = reference["source_record_id"]
             if (not isinstance(source_id, str) or not source_id.strip() or len(source_id) > 200
-                    or status != ACTIVE_STATUS
+                    or status not in (KNOWN_STATUSES if allow_inactive else (ACTIVE_STATUS,))
                     or _timestamp(reference["approved_at"]) > now + timedelta(seconds=CLOCK_SKEW_SECONDS)):
                 raise FarmerReferenceError("FARMER_REFERENCE_SOURCE_NOT_APPROVED")
         except FarmerReferenceError:

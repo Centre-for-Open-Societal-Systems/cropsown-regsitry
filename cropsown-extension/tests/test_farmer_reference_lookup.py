@@ -48,9 +48,10 @@ class Search:
     def build_request(self, farmer_id, fan=None):
         return self.service.build_request(CONFIG, intake_identity({"farmer_id": farmer_id, "fayda_fan_id": fan}))
 
-    def verify_response(self, body, request, farmer_id, fan):
+    def verify_response(self, body, request, farmer_id, fan, allow_inactive=False):
         return self.service.verify_response(CONFIG, body, request,
-                                            intake_identity({"farmer_id": farmer_id, "fayda_fan_id": fan}))
+                                            intake_identity({"farmer_id": farmer_id, "fayda_fan_id": fan}),
+                                            allow_inactive=allow_inactive)
 
 
 lookup = Search
@@ -77,11 +78,11 @@ def answer(request, records, *, status="succ", key=SOURCE_KEY, kid="farmer-kid",
     return {"signature": signature, "header": header, "message": message}
 
 
-def verify(farmer_id=FARMER, uid=None, records=None, **kwargs):
+def verify(farmer_id=FARMER, uid=None, records=None, allow_inactive=False, **kwargs):
     client = lookup()
     request = client.build_request(farmer_id, uid)
     return client.verify_response(answer(request, [record()] if records is None else records, **kwargs),
-                                  request, farmer_id, uid)
+                                  request, farmer_id, uid, allow_inactive=allow_inactive)
 
 
 # --- the request -----------------------------------------------------------------
@@ -172,6 +173,12 @@ def test_an_inactive_farmer_is_reported_inactive():
         verify(records=[record(record_status="INACTIVE")])
     with pytest.raises(FarmerReferenceError, match="SOURCE_INACTIVE"):
         verify(uid=FAN, records=[record(record_status="INACTIVE", fan=None)])
+    found = verify(records=[record(record_status="INACTIVE")], allow_inactive=True)
+    assert found["record_status"] == "INACTIVE" and found["farmer_id"] == FARMER
+    with pytest.raises(FarmerReferenceError, match="SOURCE_NOT_APPROVED"):
+        verify(records=[record(record_status="DRAFT")], allow_inactive=True)
+    with pytest.raises(FarmerReferenceError, match="SIGNATURE_INVALID"):
+        verify(records=[record(record_status="INACTIVE")], allow_inactive=True, kid="someone-else")
 
 
 def test_an_unapproved_farmer_is_not_approved():
