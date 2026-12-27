@@ -12,9 +12,13 @@ import pytest
 pytest.importorskip("openg2p_registry_core")
 
 PACKAGE = os.environ.get("REGISTRY_EXTENSION_MODULE", "openg2p_registry_cropsown_extension")
+from openg2p_fastapi_common.context import component_registry
+from openg2p_registry_core.services import g2p_attribute_value_validator as core
+
 rules = importlib.import_module(PACKAGE + ".register_domain.services.field_rules")
 required_intake = importlib.import_module(PACKAGE + ".required_intake")
 intake = importlib.import_module(PACKAGE + ".register_domain.services.crop_intake_service")
+attribute_messages = importlib.import_module(PACKAGE + ".register_domain.services.attribute_messages")
 from openg2p_registry_core.errors import G2PRegistryException
 
 
@@ -24,7 +28,6 @@ def run(coro):
 
 # A. unknown codes -----------------------------------------------------------------
 def test_a_crop_code_that_is_not_on_the_list_is_refused(monkeypatch):
-    core = importlib.import_module("openg2p_registry_core.services.g2p_attribute_value_validator")
     monkeypatch.setattr(core.G2PAttributeValueValidator, "enabled", property(lambda self: True))
     monkeypatch.setattr(core.G2PAttributeValueValidator, "_load", AsyncMock(
         return_value={"CROP_COMMODITY": {"CROP_MAIZE", "CROP_TEFF"}, "CROP_SEASON": {"SEASON_MEHER"}}))
@@ -34,6 +37,24 @@ def test_a_crop_code_that_is_not_on_the_list_is_refused(monkeypatch):
         run(validator.validate_records([{"commodity": "CROP_NOT_REAL"}], field_map=field_map))
     assert "commodity='CROP_NOT_REAL' is not a value of CROP_COMMODITY" in caught.value.message
     run(validator.validate_records([{"commodity": "CROP_MAIZE", "production_season": "SEASON_MEHER"}], field_map=field_map))
+
+
+@pytest.mark.parametrize("field, listed", [
+    ("soil_fertility_type", "SOIL_FERTILITY"),
+    ("ownership_type", "LAND_OWNERSHIP_TYPE"),
+])
+def test_land_words_pass_on_a_form_row_and_are_checked_on_an_ingested_one(field, listed, monkeypatch):
+    monkeypatch.setattr(core.G2PAttributeValueValidator, "enabled", property(lambda self: True))
+    monkeypatch.setattr(core.G2PAttributeValueValidator, "_load", AsyncMock(return_value={listed: {"LISTED"}}))
+    registered = component_registry[:]
+    try:
+        validator = attribute_messages.install_attribute_messages()
+        asyncio.run(validator.validate_records([{field: "Any word"}], field_map={field: listed}))
+        with pytest.raises(G2PRegistryException):
+            asyncio.run(validator.validate_records(
+                [{field: "Any word", "sync_id": "INGESTED"}], field_map={field: listed}))
+    finally:
+        component_registry[:] = registered
 
 
 # B. Validate says what Submit says ---------------------------------------------------
