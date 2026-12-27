@@ -12,6 +12,7 @@ import types
 from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
+from uuid import uuid4
 
 import httpx
 import pytest
@@ -22,8 +23,8 @@ from sqlalchemy import event, select
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.ext.compiler import compiles
-from sqlalchemy.pool import StaticPool
-from sqlalchemy.schema import CreateTable
+from sqlalchemy.pool import NullPool, StaticPool
+from sqlalchemy.schema import CreateSchema, CreateTable, DropSchema
 
 import openg2p_registry_cropsown_extension as package
 from openg2p_registry_cropsown_extension import pipeline_change_request
@@ -156,8 +157,10 @@ def registry_record(farmer_id=FARMER_ID, *, record_status="ACTIVE", approved_at=
     return {"farmer_personal_details": {}, "farmer_reference": block}
 
 
-def make_env(monkeypatch, tmp_path):
-    """Build an isolated real-DB environment running the platform worker, services, and template."""
+def make_env(monkeypatch, tmp_path, postgres_url=None):
+    """Build an isolated real-DB environment running the platform worker, services, and template.
+
+    SQLite in memory, or a schema of its own on the PostgreSQL server of postgres_url."""
     from openg2p_fastapi_common import context as common_context
     from openg2p_fastapi_common.context import component_registry
 
@@ -231,12 +234,17 @@ def make_env(monkeypatch, tmp_path):
     monkeypatch.setattr(worker, "_process_change_request_ingest_async", worker._process_change_request_ingest_async)
     monkeypatch.setattr(worker._config, "worker_max_attempts", 2)
 
-    engine = create_async_engine("sqlite+aiosqlite://", poolclass=StaticPool)
+    if postgres_url:
+        schema = "farmer_copy_" + uuid4().hex
+        engine = create_async_engine(postgres_url, poolclass=NullPool,
+                                     connect_args={"server_settings": {"search_path": schema}})
+    else:
+        engine = create_async_engine("sqlite+aiosqlite://", poolclass=StaticPool)
 
-    @event.listens_for(engine.sync_engine, "connect")
-    def _sqlite_pg_funcs(connection, _):
-        connection.create_function("hashtextextended", 2, lambda key, seed: 0)
-        connection.create_function("pg_advisory_xact_lock", 1, lambda key: None)
+        @event.listens_for(engine.sync_engine, "connect")
+        def _sqlite_pg_funcs(connection, _):
+            connection.create_function("hashtextextended", 2, lambda key, seed: 0)
+            connection.create_function("pg_advisory_xact_lock", 1, lambda key: None)
 
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     monkeypatch.setattr(worker, "_session_maker", sessions)
@@ -269,6 +277,8 @@ def make_env(monkeypatch, tmp_path):
             models.G2PRegisterFarmer, models.G2PRegisterHistoryFarmer, models.G2PRegisterCropSown,
         )
         async with engine.begin() as connection:
+            if postgres_url:
+                await connection.execute(CreateSchema(schema))
             for model in tables:
                 await connection.execute(CreateTable(model.__table__))
         async with sessions.begin() as session:
@@ -397,7 +407,14 @@ def make_env(monkeypatch, tmp_path):
 
     def cleanup():
         component_registry[:] = saved_components
-        asyncio.run(engine.dispose())
+
+        async def close():
+            if postgres_url:
+                async with engine.begin() as connection:
+                    await connection.execute(DropSchema(schema, cascade=True, if_exists=True))
+            await engine.dispose()
+
+        asyncio.run(close())
 
     return SimpleNamespace(
         core=core, models=models, sessions=sessions, state=state,

@@ -462,7 +462,8 @@ async def _handle_profile_update(ingest_id: str, session_maker, mark_failure=Non
                 return True
             await session.refresh(farmer)
             newest_applied = await _newest_applied_approved_at(session, farmer.internal_record_id)
-            if newest_applied is not None and _timestamp(reference["approved_at"]) < newest_applied:
+            answered = _timestamp(reference["approved_at"])
+            if newest_applied is not None and answered < newest_applied:
                 set_outcome(classified, ProcessStatusEnum.PROCESSED.value, bump=True)
                 await session.commit()
                 return True
@@ -494,9 +495,10 @@ async def _handle_profile_update(ingest_id: str, session_maker, mark_failure=Non
                 if isinstance(reason, str) and reason.strip():
                     target_fields["record_status_reason"] = reason.strip()
 
-            # Its own request was approved and the same section still differs: only a person's later change explains
-            # that. Anything else would ask for ever.
-            stuck = own is not None and own.section_id == target_section and not await session.scalar(
+            # Its own request was approved and the same section still differs: only a newer answer or a person's later
+            # change explains that. Anything else would ask for ever.
+            stuck = own is not None and own.section_id == target_section and answered == newest_applied \
+                and not await session.scalar(
                 select(G2PRegisterChangeRequest.change_request_id).where(
                     G2PRegisterChangeRequest.internal_record_id == farmer.internal_record_id,
                     G2PRegisterChangeRequest.approval_status == ApprovalStatusEnum.APPROVED.value,
