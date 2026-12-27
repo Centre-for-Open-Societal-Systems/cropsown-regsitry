@@ -115,13 +115,16 @@ CHILD = {'planning': ('cs_cluster_details', 'cluster_'), 'cultivation': ('cs_cul
 CHILD_GROUPS = 3
 # Child fields no file column fills: read-only (the registry fills them), removed from the form by an overlay
 # (computed by the server), or never shown (the nutrient and
-# climate infestation fields, whose infestation types are not in Master Data).
-CLUSTER_NOT_IMPORTED = {'cluster_id', 'cluster_area_hectare', 'start_month', 'start_day', 'end_month', 'end_day'}
+# climate infestation fields, whose infestation types are not in Master Data. Display-only Ethiopian twins
+# have no CSV input columns.
+CLUSTER_NOT_IMPORTED = {'cluster_id', 'cluster_area_hectare', 'start_month', 'start_day', 'end_month', 'end_day',
+                        'establishing_date_ec'}
 CHILD_NOT_IMPORTED = {
     'cs_cluster_details': CLUSTER_NOT_IMPORTED, 'cs_cultivation_cluster_details': CLUSTER_NOT_IMPORTED,
     'cs_infestation_details': {'infestation_id', 'nutrient_type', 'nutrient_name', 'nutrient_control_method',
                                'nutrient_fertilizer_type', 'nutrient_fertilizer_name', 'nutrient_frequency_of_application',
                                'shock_type', 'shock_event_name', 'climate_control_method', 'recovery_input_type',
+                               'observation_date_ec',
                                'recovery_input_name', 'climate_frequency_of_application'}}
 CHILD_VALUES = {'land_id': 'C1', 'region': 'ET04', 'zone': 'ET0404', 'woreda': 'ET040404', 'kebele': 'ET040404888003',
                 'sub_kebele': 'Goro', 'latitude': '9.1', 'longitude': '38.8', 'cluster_status': 'CLUSTERED',
