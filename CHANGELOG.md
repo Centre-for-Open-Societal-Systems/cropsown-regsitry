@@ -18,6 +18,13 @@ the git log and the pull requests.
 
 ### Changed
 
+- Region, Zone and Woreda in the row windows of Planning, Cultivation, Sowing and Harvest (crop and cluster rows) show
+  only when the land has a value for them; Kebele, Kebele (other), coordinates and area stay.
+- Crop category is required on the screen in Planning and Cultivation crop rows (ODK and file import are unchanged).
+  Crop and Variety stay closed with a prompt until a crop category or crop is chosen, unless Master Data has no
+  categories or the row already holds a value.
+- Approved cluster plans are listed directly below Land ID with their full cluster name and Cluster ID.
+- Cluster ID is shown as a read-only column in the cluster tables of Planning and Cultivation, and not in Sowing.
 - Sowing Pest / Disease Occurrence in crop and cluster rows is a Yes/No dropdown with an empty Select choice.
 - Cluster rows no longer compare their Land ID with the first crop row when the intake contains multiple lands.
 - The FAN field shows its 16-digit help text on hover.
