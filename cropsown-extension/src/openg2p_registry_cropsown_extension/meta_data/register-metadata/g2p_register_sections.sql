@@ -217,6 +217,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Region",
          "widget-readonly": true,
          "widget-data-path": "region",
+         "widget-data-options": {"action": "show", "condition": {"field": "region", "operator": "notEmpty"}},
          "widget-data-source": {
           "type": "api",
           "method": "POST",
@@ -237,6 +238,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": true,
          "widget-data-path": "zone",
          "oan-parent-column": "region",
+         "widget-data-options": {"action": "show", "condition": {"field": "zone", "operator": "notEmpty"}},
          "widget-data-source": {
           "type": "api",
           "method": "POST",
@@ -258,6 +260,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": true,
          "widget-data-path": "woreda",
          "oan-parent-column": "zone",
+         "widget-data-options": {"action": "show", "condition": {"field": "woreda", "operator": "notEmpty"}},
          "widget-data-source": {
           "type": "api",
           "method": "POST",
@@ -973,6 +976,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Region",
          "widget-readonly": true,
          "widget-data-path": "region",
+         "widget-data-options": {"action": "show", "condition": {"field": "region", "operator": "notEmpty"}},
          "widget-data-source": {
           "type": "api",
           "method": "POST",
@@ -993,6 +997,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": true,
          "widget-data-path": "zone",
          "oan-parent-column": "region",
+         "widget-data-options": {"action": "show", "condition": {"field": "zone", "operator": "notEmpty"}},
          "widget-data-source": {
           "type": "api",
           "method": "POST",
@@ -1014,6 +1019,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": true,
          "widget-data-path": "woreda",
          "oan-parent-column": "zone",
+         "widget-data-options": {"action": "show", "condition": {"field": "woreda", "operator": "notEmpty"}},
          "widget-data-source": {
           "type": "api",
           "method": "POST",
@@ -1448,6 +1454,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Region",
          "widget-readonly": true,
          "widget-data-path": "region",
+         "widget-data-options": {"action": "show", "condition": {"field": "region", "operator": "notEmpty"}},
          "widget-data-source": {
           "type": "api",
           "method": "POST",
@@ -1468,6 +1475,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": true,
          "widget-data-path": "zone",
          "oan-parent-column": "region",
+         "widget-data-options": {"action": "show", "condition": {"field": "zone", "operator": "notEmpty"}},
          "widget-data-source": {
           "type": "api",
           "method": "POST",
@@ -1489,6 +1497,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": true,
          "widget-data-path": "woreda",
          "oan-parent-column": "zone",
+         "widget-data-options": {"action": "show", "condition": {"field": "woreda", "operator": "notEmpty"}},
          "widget-data-source": {
           "type": "api",
           "method": "POST",
@@ -2051,6 +2060,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         {
          "widget": "select",
          "oan-fill": "land",
+         "oan-hide-when-empty": true,
          "column-key": "cluster_region",
          "widget-type": "input",
          "column-group": "Location details",
@@ -2074,6 +2084,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         {
          "widget": "select",
          "oan-fill": "land",
+         "oan-hide-when-empty": true,
          "column-key": "cluster_zone",
          "widget-type": "input",
          "column-group": "Location details",
@@ -2099,6 +2110,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         {
          "widget": "select",
          "oan-fill": "land",
+         "oan-hide-when-empty": true,
          "column-key": "cluster_woreda",
          "widget-type": "input",
          "column-group": "Location details",
@@ -2432,6 +2444,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         {
          "widget": "select",
          "oan-fill": "land",
+         "oan-hide-when-empty": true,
          "column-key": "region",
          "widget-type": "input",
          "column-group": "Land details",
@@ -2455,6 +2468,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         {
          "widget": "select",
          "oan-fill": "land",
+         "oan-hide-when-empty": true,
          "column-key": "zone",
          "widget-type": "input",
          "column-group": "Land details",
@@ -2480,6 +2494,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         {
          "widget": "select",
          "oan-fill": "land",
+         "oan-hide-when-empty": true,
          "column-key": "woreda",
          "widget-type": "input",
          "column-group": "Land details",
@@ -3674,6 +3689,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Region",
          "widget-readonly": true,
          "widget-data-path": "region",
+         "widget-data-options": {"action": "show", "condition": {"field": "region", "operator": "notEmpty"}},
          "widget-data-source": {
           "type": "api",
           "method": "POST",
@@ -3694,6 +3710,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": true,
          "widget-data-path": "zone",
          "oan-parent-column": "region",
+         "widget-data-options": {"action": "show", "condition": {"field": "zone", "operator": "notEmpty"}},
          "widget-data-source": {
           "type": "api",
           "method": "POST",
@@ -3715,6 +3732,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": true,
          "widget-data-path": "woreda",
          "oan-parent-column": "zone",
+         "widget-data-options": {"action": "show", "condition": {"field": "woreda", "operator": "notEmpty"}},
          "widget-data-source": {
           "type": "api",
           "method": "POST",
@@ -4315,6 +4333,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         {
          "widget": "select",
          "oan-fill": "land",
+         "oan-hide-when-empty": true,
          "column-key": "cluster_region",
          "widget-type": "input",
          "column-group": "Location details",
@@ -4338,6 +4357,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         {
          "widget": "select",
          "oan-fill": "land",
+         "oan-hide-when-empty": true,
          "column-key": "cluster_zone",
          "widget-type": "input",
          "column-group": "Location details",
@@ -4363,6 +4383,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         {
          "widget": "select",
          "oan-fill": "land",
+         "oan-hide-when-empty": true,
          "column-key": "cluster_woreda",
          "widget-type": "input",
          "column-group": "Location details",
@@ -4667,6 +4688,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         {
          "widget": "select",
          "oan-fill": "land",
+         "oan-hide-when-empty": true,
          "column-key": "region",
          "widget-type": "input",
          "column-group": "Land details",
@@ -4690,6 +4712,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         {
          "widget": "select",
          "oan-fill": "land",
+         "oan-hide-when-empty": true,
          "column-key": "zone",
          "widget-type": "input",
          "column-group": "Land details",
@@ -4715,6 +4738,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         {
          "widget": "select",
          "oan-fill": "land",
+         "oan-hide-when-empty": true,
          "column-key": "woreda",
          "widget-type": "input",
          "column-group": "Land details",

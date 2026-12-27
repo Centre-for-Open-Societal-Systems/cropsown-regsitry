@@ -5,9 +5,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
+  HIDE_WHEN_EMPTY,
   bareCrop, canPick, changeFill, clusterPlanCells, clusterPlanLabel, earlierCells, earlierRecords, isGrey, landCells, landKey, matchedFill,
-  planOfRow, recordsOn, rowParts,
+  planOfRow, recordsOn, rowParts, rowWindowColumns,
 } from '../ui/staff-ui/overrides/src/oan/widgets/rowRules.ts';
+import { shownColumns, withoutFormerFields } from '../ui/staff-ui/overrides/src/oan/widgets/ownRows.ts';
 
 const read = (path) => readFileSync(new URL(`../cropsown-extension/${path}`, import.meta.url), 'utf8');
 const { land, earlier, filled } = JSON.parse(read('tests/fixtures/filled_rows.json'));
@@ -213,4 +215,139 @@ test('Sowing takes over the Cluster ID with the clustered land', () => {
   const cells = earlierCells({ key: 'k', row: planRow() }, part);
   assert.equal(cells.cluster_id, DETAILS.cluster_id);
   assert.equal(isGrey(column, cells, { source: 'earlier', key: 'k', cells }), true);
+});
+
+// --- Region, Zone and Woreda hidden when empty across all four forms -----------------------
+
+// Matches registry-widgets evaluateCondition/shouldShowWidget for the operators these columns use.
+function platformShows(options, values) {
+  const rules = options?.actions ?? (options?.action && options?.condition ? [options] : []);
+  let visible = true;
+  for (const rule of rules) {
+    const { field, operator, value } = rule.condition ?? {};
+    const current = values?.[field];
+    const match = operator === 'notEmpty'
+      ? current !== null && current !== undefined && current !== ''
+      : operator === 'contains'
+        ? (typeof current === 'string' ? current.includes(value) : Array.isArray(current) && current.includes(value))
+        : false;
+    if (rule.action === 'show') visible = match;
+    if (rule.action === 'hide') visible = !match;
+  }
+  return visible;
+}
+
+const dialogVisible = (columns, row) =>
+  new Set(rowWindowColumns(columns, row, platformShows)
+    .filter((column) => platformShows(column['widget-data-options'], row))
+    .map((column) => column['column-key']));
+
+const saveDialogRow = (columns, current, typed) => {
+  const raw = { ...current, ...typed };
+  const shown = dialogVisible(columns, raw);
+  const cleaned = {};
+  for (const column of columns) {
+    const key = column['column-key'];
+    if (!shown.has(key)) continue;
+    const val = raw[key];
+    cleaned[key] = val === null || val === undefined || val === '' ? null : val;
+  }
+  const merged = { ...current, ...cleaned, edit_action: current.edit_action ?? 'UPDATE' };
+  for (const column of columns) {
+    if (!(column['column-key'] in cleaned)) delete merged[column['column-key']];
+  }
+  return merged;
+};
+
+const ALL_PLACE_TABLES = [
+  ['planning crop', () => columnsOf('planning'), ['region', 'zone', 'woreda'], {}],
+  ['planning cluster', () => tablesOf().find((t) => t.some((c) => c['column-key'] === 'cluster_area_hectare') && !t.some((c) => c['oan-cluster-plan'])), ['region', 'zone', 'woreda'], {}],
+  ['cultivation crop', () => columnsOf('cultivation'), ['region', 'zone', 'woreda'], {}],
+  ['cultivation cluster', () => clusterTable, ['region', 'zone', 'woreda'], {}],
+  ['sowing crop', () => columnsOf('sowing'), ['region', 'zone', 'woreda'], { cluster_status: ['INDEPENDENT'] }],
+  ['sowing cluster', () => columnsOf('sowing'), ['cluster_region', 'cluster_zone', 'cluster_woreda'], { cluster_status: ['CLUSTERED'] }],
+  ['harvest crop', () => columnsOf('harvest'), ['region', 'zone', 'woreda'], { cluster_status: ['INDEPENDENT'] }],
+  ['harvest cluster', () => columnsOf('harvest'), ['cluster_region', 'cluster_zone', 'cluster_woreda'], { cluster_status: ['CLUSTERED'] }],
+];
+
+test('Region, Zone and Woreda hide when empty across all four forms; kebele, coordinates and area stay', () => {
+  const withAll = { region: 'ET01', zone: 'ET0101', woreda: 'ET010101', kebele: 'ET01010101' };
+  const kebeleOnly = { region: null, zone: null, woreda: null, kebele: 'Kebele X' };
+  const none = { region: null, zone: null, woreda: null, kebele: null };
+  for (const [name, getColumns, keys, base] of ALL_PLACE_TABLES) {
+    const columns = getColumns();
+    const prefix = keys[0].startsWith('cluster_') ? 'cluster_' : '';
+    const mapValues = (row) => Object.fromEntries(Object.entries(row).map(([k, v]) => [`${prefix}${k}`, v]));
+    const full = { ...base, ...mapValues(withAll) };
+    const onlyK = { ...base, ...mapValues(kebeleOnly) };
+    const empty = { ...base, ...mapValues(none) };
+    const shownFull = dialogVisible(columns, full);
+    const shownKebele = dialogVisible(columns, onlyK);
+    const shownEmpty = dialogVisible(columns, empty);
+    for (const key of keys) {
+      assert.ok(shownFull.has(key), `${name}: ${key} shown with value`);
+      assert.ok(!shownKebele.has(key), `${name}: ${key} hidden with kebele only`);
+      assert.ok(!shownEmpty.has(key), `${name}: ${key} hidden with none`);
+      const column = columns.find((c) => c['column-key'] === key);
+      assert.equal(column['widget-readonly'], true, `${name}: ${key} stays read-only`);
+      if (prefix || 'cluster_status' in base) assert.equal(column[HIDE_WHEN_EMPTY], true, `${name}: ${key}`);
+      else assert.deepEqual(column['widget-data-options'], { action: 'show', condition: { field: key, operator: 'notEmpty' } }, `${name}: ${key}`);
+    }
+    for (const keep of ['kebele', 'other_kebele', 'latitude', 'longitude', 'land_area']) {
+      const key = `${prefix}${keep}`;
+      if (!columns.some((c) => c['column-key'] === key)) continue;
+      assert.ok(shownEmpty.has(key), `${name}: ${key} stays visible`);
+    }
+  }
+});
+
+test('changing land in both directions and reopening a saved draft keeps only the current land place', () => {
+  const fullLand = { land_id: 'LAND-1', region: 'ET01', zone: 'ET0101', woreda: 'ET010101', kebele: 'K1', latitude: '9.1', longitude: '38.7' };
+  const kebeleLand = { land_id: 'LAND-2', region: null, zone: null, woreda: null, kebele: 'K2', latitude: null, longitude: null };
+  for (const [name, getColumns, keys, base] of ALL_PLACE_TABLES) {
+    const columns = getColumns();
+    const part = rowParts(columns).find((p) => keys[0].startsWith('cluster_') ? p.prefix === 'cluster_' : p.prefix === '');
+    const draft = { ...base, ...landCells(fullLand, part), internal_record_id: 'r1' };
+    // Reopened draft keeps showing region, zone and woreda.
+    for (const key of keys) assert.ok(dialogVisible(columns, draft).has(key), `${name}: reopened ${key}`);
+    const once = new Set(shownColumns(draft, columns, platformShows));
+    // Switch from all three -> kebele only.
+    const toKebele = saveDialogRow(columns, draft, landCells(kebeleLand, part));
+    for (const key of keys) {
+      assert.ok(!(key in toKebele), `${name}: ${key} omitted after switching to kebele-only land`);
+    }
+    const sentToKebele = withoutFormerFields(toKebele, once, columns, platformShows);
+    for (const key of keys) {
+      assert.equal(sentToKebele[key], null, `${name}: ${key} cleared on server after switching to kebele-only land`);
+    }
+    // Switch back from kebele only -> all three.
+    const toFull = saveDialogRow(columns, { ...sentToKebele, ...base }, landCells(fullLand, part));
+    for (const key of keys) {
+      assert.ok(dialogVisible(columns, toFull).has(key), `${name}: ${key} reappears`);
+      assert.equal(toFull[key], fullLand[key.replace(/^cluster_/, '')], `${name}: ${key} saved again`);
+    }
+  }
+});
+
+test('switching Sowing and Harvest between clustered and independent never shows or saves the other place', () => {
+  for (const stage of ['sowing', 'harvest']) {
+    const columns = columnsOf(stage);
+    const clusteredWithPlace = {
+      cluster_status: ['CLUSTERED'],
+      cluster_region: 'ET01', cluster_zone: 'ET0101', cluster_woreda: 'ET010101',
+      region: 'ET02', zone: 'ET0202', woreda: 'ET020202',
+    };
+    const asClustered = dialogVisible(columns, clusteredWithPlace);
+    for (const key of ['cluster_region', 'cluster_zone', 'cluster_woreda']) assert.ok(asClustered.has(key), `${stage}: ${key}`);
+    for (const key of ['region', 'zone', 'woreda']) assert.ok(!asClustered.has(key), `${stage}: ${key} hidden while clustered`);
+    const savedIndependent = saveDialogRow(columns, clusteredWithPlace, { cluster_status: ['INDEPENDENT'] });
+    for (const key of ['cluster_region', 'cluster_zone', 'cluster_woreda']) {
+      assert.ok(!(key in savedIndependent), `${stage}: ${key} not saved when switched to independent`);
+    }
+    for (const key of ['region', 'zone', 'woreda']) assert.equal(savedIndependent[key], clusteredWithPlace[key]);
+    const savedClustered = saveDialogRow(columns, { ...clusteredWithPlace, cluster_status: ['INDEPENDENT'] }, { cluster_status: ['CLUSTERED'] });
+    for (const key of ['region', 'zone', 'woreda']) {
+      assert.ok(!(key in savedClustered), `${stage}: ${key} not saved when switched to clustered`);
+    }
+  }
 });

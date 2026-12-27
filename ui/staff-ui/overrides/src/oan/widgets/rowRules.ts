@@ -19,6 +19,7 @@ export const CLUSTER_PLAN = 'oan-cluster-plan';
 export const FILL = 'oan-fill';
 export const EARLIER_STAGES = 'oan-earlier-stages';
 export const VARIETY_OF = 'oan-variety-of';
+export const HIDE_WHEN_EMPTY = 'oan-hide-when-empty';
 
 type Row = Record<string, any>;
 type Column = Record<string, any>;
@@ -38,6 +39,23 @@ const text = (value: unknown) => (value === null || value === undefined ? '' : S
 const same = (a: unknown, b: unknown) => text(a) === text(b);
 const filled = (value: unknown) => text(value) !== '';
 export const isNo = (value: unknown) => value === false || ['false', 'no'].includes(text(value).toLowerCase());
+export const isBlank = (value: unknown) => value === null || value === undefined || text(value) === '';
+
+// Columns for the open row window: a column marked "oan-hide-when-empty" stays hidden while its cell
+// is empty even when its metadata show rule (e.g. cluster_status) matches. That keeps both conditions
+// without replacing the cluster_status rule in metadata, where the platform cannot combine two rules.
+export function rowWindowColumns(columns: Column[], row: Row, shows: (options: any, values: Row) => boolean): Column[] {
+    return columns.map((column) => {
+        if (!column[HIDE_WHEN_EMPTY]) return column;
+        const options = column['widget-data-options'];
+        if (options && !shows(options, row)) return column;
+        if (!isBlank(row[keyOf(column)])) return column;
+        return {
+            ...column,
+            'widget-data-options': { action: 'show', condition: { field: keyOf(column), operator: 'notEmpty' } },
+        };
+    });
+}
 
 // Always the user's own: never filled, whatever the metadata marks.
 const NEVER_FILLED = /(^|_)(date|area_sown|crop_area|planned_area|area_harvested|growth_duration_days|yield|seed_qty|seed_class|seed_source|fertilizer_type|fertilizer_qty|qty_harvested)$/;
