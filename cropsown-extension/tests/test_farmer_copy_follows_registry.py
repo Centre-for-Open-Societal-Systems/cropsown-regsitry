@@ -693,3 +693,134 @@ def test_cancelled_request_wakes_waiting_notice_and_does_not_loop(env):
         assert "cancelled" in notice.ingestion_latest_error_code
         assert len((await env.snapshot()).crs) == 1
     asyncio.run(run())
+
+
+def answers_with(**fields):
+    names = {**STORED, **fields}
+    names.pop("farmer_name")
+    return lambda request: httpx.Response(200, json=signed_answer(request, [registry_record(**names)]))
+
+
+@pytest.mark.parametrize("decided", [True, False], ids=["approved", "still_open"])
+def test_a_persons_change_during_the_search_is_seen(env, decided):
+    async def run():
+        await env.setup()
+        await env.add_notice("ing-1")
+        loop, answer = asyncio.get_running_loop(), answers_with(first_name="Dawit")
+
+        async def person():
+            await env.add_person_cr("person-cr", IDENTITY, {"first_name": "Dawit", "farmer_name": "Dawit Kebede Alemu"})
+            if decided:
+                await env.approve("person-cr")
+
+        def respond(request):
+            asyncio.run_coroutine_threadsafe(person(), loop).result(timeout=20)
+            return answer(request)
+
+        env.state["respond"] = respond
+        assert await env.run_worker("ing-1") is None
+        snap = await env.snapshot()
+        assert [cr.change_request_id for cr in snap.crs] == ["person-cr"]
+        assert snap.notices[0].ingestion_status == ("PROCESSED" if decided else "NOT_APPLICABLE")
+    asyncio.run(run())
+
+
+def test_a_time_that_no_answer_gave_does_not_hold_back_the_farmer(env):
+    async def run():
+        await env.setup()
+        # An earlier notice whose stored data names a far time; its request was not made from an answer.
+        await env.add_person_cr("earlier", IDENTITY, {"first_name": "Abebe"}, created_by="system")
+        await env.approve("earlier")
+        await env.add_notice("ing-0", status_value="PROCESSED", notice_names={"approved_at": "2099-01-01T00:00:00Z"})
+        async with env.sessions.begin() as session:
+            (await session.get(env.core.IncomingClassifiedData, "ing-0")).change_request_id = "earlier"
+        await env.add_notice("ing-1")
+        env.state["respond"] = answers_with(first_name="Dawit")
+        assert await env.run_worker("ing-1") is None
+        assert [cr.created_by for cr in (await env.snapshot()).crs] == ["system", "Farmer Registry"]
+    asyncio.run(run())
+
+
+def test_a_persons_later_change_is_followed_by_the_farmers_state_again(env):
+    async def run():
+        await env.setup()
+        await env.add_notice("ing-1")
+        env.state["respond"] = answers_with(first_name="Dawit")
+        await env.run_worker("ing-1")
+        await env.approve((await env.snapshot()).crs[0].change_request_id)
+        await env.add_person_cr("person-cr", IDENTITY, {"first_name": "Manual"})
+        await env.run_worker("ing-1")
+        await env.approve("person-cr")
+        await env.run_worker("ing-1")
+        (last,) = [cr for cr in (await env.snapshot()).crs if cr.approval_status == "PENDING"]
+        await env.approve(last.change_request_id)
+        await env.drain()
+        snap = await env.snapshot()
+        assert snap.farmer.first_name == "Dawit" and snap.notices[0].ingestion_status == "PROCESSED"
+        assert len(snap.crs) == 3
+    asyncio.run(run())
+
+
+def test_two_notices_do_not_keep_each_other_going_over_a_difference_that_stays(env, monkeypatch):
+    async def run():
+        await env.setup()
+        await env.add_notice("ing-1")
+        await env.add_notice("ing-2")
+        env.state["respond"] = answers_with()
+        monkeypatch.setattr(pipeline_change_request, "_identity_changed", lambda row, farmer: True)
+        for _ in range(6):
+            await env.drain()
+            for cr in (await env.snapshot()).crs:
+                if cr.approval_status == "PENDING":
+                    await env.approve(cr.change_request_id)
+        snap = await env.snapshot()
+        assert {notice.ingestion_status for notice in snap.notices} == {"FAILED"} and len(snap.crs) == 2
+    asyncio.run(run())
+
+
+def test_an_answer_without_identity_data_is_not_taken_as_no_change(env, monkeypatch):
+    transform = importlib.import_module("openg2p_registry_celery_worker.tasks.ingest_data_transformation_worker")
+    monkeypatch.setattr(transform, "_transform_enriched_data_json", lambda *args: {"cs_farmer_identity": [{}]})
+
+    async def run():
+        await env.setup()
+        await env.add_notice("ing-1")
+        assert await env.run_worker("ing-1")
+        assert (await env.snapshot()).notices[0].ingestion_status == "PENDING"
+    asyncio.run(run())
+
+
+def test_the_start_of_the_worker_takes_up_waiting_notices(env, monkeypatch):
+    signals = importlib.import_module("celery.signals")
+    worker = importlib.import_module("openg2p_registry_celery_worker.tasks.change_request_ingest_worker")
+    connected = []
+    monkeypatch.setattr(signals, "worker_ready",
+                        SimpleNamespace(connect=lambda receiver, **options: connected.append((receiver, options))))
+
+    async def original(ingest_id):
+        return None
+
+    monkeypatch.setattr(worker, "_process_change_request_ingest_async", original)
+    assert pipeline_change_request._install_profile_status_hook()
+    ((receiver, options),) = connected
+    assert options == {"weak": False}  # else Celery drops the function at once
+
+    async def prepare():
+        await env.setup()
+        await env.add_notice("ing-1", status_value="NOT_APPLICABLE", error=f"Waiting for another request of farmer {FARMER_ID}")
+        await env.add_notice("ing-2", status_value="NOT_APPLICABLE", transformation_status="PENDING")
+
+    disposed = []
+
+    async def dispose():
+        disposed.append(True)
+
+    loop = asyncio.new_event_loop()
+    monkeypatch.setattr(worker, "_loop", loop)
+    loop.run_until_complete(prepare())
+    engine = SimpleNamespace(dispose=dispose)
+    monkeypatch.setattr(worker, "_session_maker", type("Maker", (), {"kw": {"bind": engine}, "__call__": lambda self: env.sessions()})())
+    receiver()
+    states = {n.ingest_id: n.ingestion_status for n in loop.run_until_complete(env.snapshot()).notices}
+    loop.close()
+    assert states == {"ing-1": "PENDING", "ing-2": "NOT_APPLICABLE"} and disposed == [True]

@@ -29,7 +29,7 @@ from copy import deepcopy
 from datetime import datetime
 
 from sqlalchemy import event, func, or_, select, update
-from sqlalchemy.orm.attributes import get_history
+from sqlalchemy.orm import attributes
 
 from .ingestion_pipeline.enricher_services.g2p_cropsown_enricher_services import (
     FarmerReferenceError,
@@ -238,17 +238,13 @@ def _wake_waiting_notices(connection, internal_record_id: str | None = None) -> 
 
 
 def _on_change_request_update(_mapper, connection, target) -> None:
-    history = get_history(target, "approval_status")
-    if not history.has_changes():
-        return
-    old = history.deleted[0] if history.deleted else None
-    new = history.added[0] if history.added else target.approval_status
-    if old != "PENDING" or new == "PENDING" or not target.internal_record_id:
+    if (target.approval_status == "PENDING"
+            or not attributes.get_history(target, "approval_status").has_changes()):
         return
     try:
         with connection.begin_nested():
             _wake_waiting_notices(connection, target.internal_record_id)
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 - the approval goes on; the next notice or start wakes them
         _logger.error("Waiting notices were not woken for record %s: %s",
                       target.internal_record_id, type(error).__name__)
 
@@ -264,39 +260,32 @@ def install_notice_waking() -> None:
 
 
 async def _wake_ready_notices(session_maker) -> None:
-    async with session_maker() as session:
-        async with session.begin():
+    """Take up every notice whose record has no open request, in a transaction of its own."""
+    try:
+        async with session_maker() as session:
             await session.run_sync(lambda s: _wake_waiting_notices(s.connection()))
+            await session.commit()
+    except Exception as error:  # noqa: BLE001 - it is tried again with the next notice
+        _logger.error("Waiting notices were not looked through: %s", type(error).__name__)
 
 
-async def _newest_applied_approved_at(session, internal_record_id: str, exclude_ingest_id: str):
-    """Latest approved_at from earlier processed notices whose change request was approved."""
-    from openg2p_registry_core.models import (ApprovalStatusEnum, G2PRegisterChangeRequest,
-                                             IncomingClassifiedData, IncomingEnrichedTransformedData,
-                                             PipelineActionEnum, ProcessStatusEnum)
-    rows = (await session.execute(
+async def _newest_applied_approved_at(session, internal_record_id: str):
+    """The approval time of the newest Farmer Registry answer applied to this farmer, or None.
+
+    Only the answers behind this module's own approved requests count; they alone name FARMER_REGISTRY_ACTOR."""
+    from openg2p_registry_core.models import (ApprovalStatusEnum, ChangeRequestSourceEnum, G2PRegisterChangeRequest,
+                                             IncomingClassifiedData, IncomingEnrichedTransformedData)
+    answers = (await session.execute(
         select(IncomingEnrichedTransformedData.enriched_data_json)
         .join(IncomingClassifiedData, IncomingClassifiedData.ingest_id == IncomingEnrichedTransformedData.ingest_id)
         .join(G2PRegisterChangeRequest,
               G2PRegisterChangeRequest.change_request_id == IncomingClassifiedData.change_request_id)
-        .where(
-            IncomingClassifiedData.internal_record_id == internal_record_id,
-            IncomingClassifiedData.section_id == IDENTITY_SECTION_ID,
-            IncomingClassifiedData.pipeline_action == PipelineActionEnum.UPDATE.value,
-            IncomingClassifiedData.ingest_id != exclude_ingest_id,
-            IncomingClassifiedData.ingestion_status == ProcessStatusEnum.PROCESSED.value,
-            G2PRegisterChangeRequest.approval_status == ApprovalStatusEnum.APPROVED.value,
-        )
-    )).scalars().all()
-    timestamps = []
-    for data in rows:
-        raw = ((data or {}).get("farmer_reference") or {}).get("approved_at")
-        if isinstance(raw, str):
-            try:
-                timestamps.append(_timestamp(raw))
-            except ValueError:
-                pass
-    return max(timestamps, default=None)
+        .where(G2PRegisterChangeRequest.internal_record_id == internal_record_id,
+               G2PRegisterChangeRequest.approval_status == ApprovalStatusEnum.APPROVED.value,
+               G2PRegisterChangeRequest.change_request_source == ChangeRequestSourceEnum.INGESTION_PIPELINE.value,
+               G2PRegisterChangeRequest.created_by == FARMER_REGISTRY_ACTOR)
+    )).scalars()
+    return max((_timestamp(answer["farmer_reference"]["approved_at"]) for answer in answers), default=None)
 
 
 async def _create_verified_change_request(session, classified, farmer, section_id: str, fields: dict) -> str:
@@ -429,15 +418,11 @@ async def _handle_profile_update(ingest_id: str, session_maker, mark_failure=Non
             if not isinstance(notice, dict) or notice.get("event_type") != PROFILE_EVENT:
                 return False
 
-            try:
-                async with session.begin_nested():
-                    await session.run_sync(lambda s: _wake_waiting_notices(s.connection()))
-            except Exception as error:
-                _logger.error("Waiting notices check failed: %s", type(error).__name__)
-
+            await _wake_ready_notices(session_maker)
             farmer_id = normalize_farmer_id(notice.get("farmer_id"))
             await session.execute(
                 select(func.pg_advisory_xact_lock(func.hashtextextended(f"farmer-profile:{farmer_id}", 0))))
+            await session.refresh(classified)
             farmer = (await session.execute(select(_farmer_model()).where(
                 _farmer_model().functional_record_id == farmer_id,
                 _farmer_model().record_status.in_(KNOWN_STATUSES)))).scalars().first()
@@ -447,33 +432,36 @@ async def _handle_profile_update(ingest_id: str, session_maker, mark_failure=Non
                 raise FarmerReferenceError("FARMER_REFERENCE_IDENTITY_MISMATCH")
             classified.internal_record_id = farmer.internal_record_id
 
-            pending = (await session.execute(select(G2PRegisterChangeRequest).where(
-                G2PRegisterChangeRequest.internal_record_id == farmer.internal_record_id,
-                G2PRegisterChangeRequest.approval_status == ApprovalStatusEnum.PENDING.value,
-            ).with_for_update())).scalars().all()
-            if pending:
-                own = any(cr.change_request_id == classified.change_request_id for cr in pending)
-                label = f"request {classified.change_request_id}" if own else "another request"
-                set_outcome(classified, ProcessStatusEnum.NOT_APPLICABLE.value,
-                            f"{WAITING_PREFIX}{label} of farmer {farmer_id}")
+            async def set_aside():
+                """Wait for an open request of the farmer on any section: the platform approves them in order only."""
+                pending = (await session.execute(select(G2PRegisterChangeRequest.change_request_id).where(
+                    G2PRegisterChangeRequest.internal_record_id == farmer.internal_record_id,
+                    G2PRegisterChangeRequest.approval_status == ApprovalStatusEnum.PENDING.value,
+                ).with_for_update())).scalars().all()
+                if pending:
+                    label = "its own" if classified.change_request_id in pending else "another"
+                    set_outcome(classified, ProcessStatusEnum.NOT_APPLICABLE.value,
+                                f"{WAITING_PREFIX}{label} request of farmer {farmer_id}")
+                    await session.commit()
+                return bool(pending)
+
+            if await set_aside():
+                return True
+            own = (await session.get(G2PRegisterChangeRequest, classified.change_request_id)
+                   if classified.change_request_id else None)
+            if own is not None and own.approval_status != ApprovalStatusEnum.APPROVED.value:
+                set_outcome(classified, ProcessStatusEnum.FAILED.value,
+                            f"The change request for farmer {farmer_id} was {own.approval_status.lower()}")
                 await session.commit()
                 return True
 
-            previous_section_id = None
-            previous_cr = (await session.get(G2PRegisterChangeRequest, classified.change_request_id)
-                           if classified.change_request_id else None)
-            if previous_cr is not None:
-                if previous_cr.approval_status in (ApprovalStatusEnum.REJECTED.value, ApprovalStatusEnum.CANCELLED.value):
-                    set_outcome(classified, ProcessStatusEnum.FAILED.value,
-                                f"Change request for farmer {farmer_id} was {previous_cr.approval_status.lower()}")
-                    await session.commit()
-                    return True
-                if previous_cr.approval_status == ApprovalStatusEnum.APPROVED.value:
-                    previous_section_id = previous_cr.section_id
-
             reference = await asyncio.to_thread(
                 G2PFarmerRegistryEnricherService().search, farmer_id, allow_inactive=True)
-            newest_applied = await _newest_applied_approved_at(session, farmer.internal_record_id, ingest_id)
+            # A person may have asked for a change meanwhile, and an approval waited for has changed the farmer.
+            if await set_aside():
+                return True
+            await session.refresh(farmer)
+            newest_applied = await _newest_applied_approved_at(session, farmer.internal_record_id)
             if newest_applied is not None and _timestamp(reference["approved_at"]) < newest_applied:
                 set_outcome(classified, ProcessStatusEnum.PROCESSED.value, bump=True)
                 await session.commit()
@@ -492,7 +480,9 @@ async def _handle_profile_update(ingest_id: str, session_maker, mark_failure=Non
 
             section = await session.get(G2PRegisterSection, IDENTITY_SECTION_ID)
             rows = transformed.get(section.section_mnemonic) if isinstance(transformed, dict) and section else None
-            row = deepcopy(rows[0]) if isinstance(rows, list) and rows and isinstance(rows[0], dict) else {}
+            if not (isinstance(rows, list) and rows and isinstance(rows[0], dict) and rows[0]):
+                raise ValueError("SECTION_DATA_MISSING_IN_TRANSFORMED_PAYLOAD")
+            row = deepcopy(rows[0])
             _apply_answer_names(row, reference, farmer)
 
             target_section = target_fields = None
@@ -504,9 +494,17 @@ async def _handle_profile_update(ingest_id: str, session_maker, mark_failure=Non
                 if isinstance(reason, str) and reason.strip():
                     target_fields["record_status_reason"] = reason.strip()
 
+            # Its own request was approved and the same section still differs: only a person's later change explains
+            # that. Anything else would ask for ever.
+            stuck = own is not None and own.section_id == target_section and not await session.scalar(
+                select(G2PRegisterChangeRequest.change_request_id).where(
+                    G2PRegisterChangeRequest.internal_record_id == farmer.internal_record_id,
+                    G2PRegisterChangeRequest.approval_status == ApprovalStatusEnum.APPROVED.value,
+                    G2PRegisterChangeRequest.created_by != FARMER_REGISTRY_ACTOR,
+                    G2PRegisterChangeRequest.approved_at > own.approved_at).limit(1))
             if target_section is None:
                 set_outcome(classified, ProcessStatusEnum.PROCESSED.value, bump=True)
-            elif previous_section_id == target_section:
+            elif stuck:
                 set_outcome(classified, ProcessStatusEnum.FAILED.value,
                             f"Farmer {farmer_id} still differs on {target_section} after approved change request")
             else:
@@ -514,7 +512,7 @@ async def _handle_profile_update(ingest_id: str, session_maker, mark_failure=Non
                     session, classified, farmer, target_section, target_fields)
                 classified.change_request_id = created_id
                 set_outcome(classified, ProcessStatusEnum.NOT_APPLICABLE.value,
-                            f"{WAITING_PREFIX}request {created_id} of farmer {farmer_id}")
+                            f"{WAITING_PREFIX}its own request of farmer {farmer_id}")
             await session.commit()
     except FarmerReferenceError as error:
         reason = explain(str(error), detail=error.detail)
@@ -561,15 +559,18 @@ def _install_profile_status_hook() -> bool:
     worker._process_change_request_ingest_async = wrapped
     try:
         from celery import signals
-
-        @signals.worker_ready.connect
-        def _wake_on_start(**_kwargs):
-            try:
-                worker._loop.run_until_complete(_wake_ready_notices(worker._session_maker))
-            except Exception as error:
-                _logger.error("Waiting notices wake on start failed: %s", type(error).__name__)
     except ImportError:
-        pass
+        return True
+
+    def wake_on_start(**_kwargs):
+        async def wake():
+            await _wake_ready_notices(worker._session_maker)
+            # This is the parent process: a pool process started later must not inherit its connection.
+            await worker._session_maker.kw["bind"].dispose()
+        worker._loop.run_until_complete(wake())
+
+    # Celery keeps a weak reference otherwise, and this function would be gone at once.
+    signals.worker_ready.connect(wake_on_start, weak=False)
     return True
 
 
