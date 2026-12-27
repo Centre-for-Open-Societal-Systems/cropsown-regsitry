@@ -754,15 +754,16 @@ async def validate_sowing_against_cultivation(session, section_payload: list[dic
             commodity = str(row.get("commodity") or "").strip()
             season = str(row.get("season") or row.get("cluster_season") or prod_season or "").strip()
 
-            cult_date = earliest_date(
+            cult_dates = [
                 c_act_date or c_start for c_land, c_comm, c_season, c_act_date, c_start in cult_ind_rows
                 if str(c_land or "").strip() == land_id
-                and commodity_matches(commodity, c_comm) and season_matches(season, c_season))
+                and commodity_matches(commodity, c_comm) and season_matches(season, c_season)]
+            cult_date = earliest_date(cult_dates)
 
             # Validate date only when a Cultivation exists (Land ID + Crop + Season, else a
             # Cultivation Cluster on the Land ID) — Sowing may be submitted without a prior record.
             cluster_date = earliest_date(c[2] or c[3] for c in cult_cls_rows if str(c[0] or "").strip() == land_id)
-            if cult_date:
+            if cult_dates:
                 if sow_date and cult_date and sow_date < cult_date:
                     validation_error(
                         f"Sowing Date ({ethiopian_date_text(sow_date)}) cannot be earlier than "
@@ -924,11 +925,12 @@ async def validate_harvest_against_sowing(session, section_payload: list[dict], 
             else:
                 # No matching Sowing: the first of Cultivation, then Planning, that matches.
                 for stage, rows in earlier.items():
-                    earlier_date = earliest_date(
+                    matching_dates = [
                         r[3] for r in rows if str(r[0] or "").strip() == land_id
-                        and commodity_matches(commodity, r[1]) and season_matches(season, r[2]))
-                    if earlier_date is None:
+                        and commodity_matches(commodity, r[1]) and season_matches(season, r[2])]
+                    if not matching_dates:
                         continue
+                    earlier_date = earliest_date(matching_dates)
                     if harvest_date and earlier_date and harvest_date <= earlier_date:
                         validation_error(
                             f"Harvest Date ({ethiopian_date_text(harvest_date)}) must be after "

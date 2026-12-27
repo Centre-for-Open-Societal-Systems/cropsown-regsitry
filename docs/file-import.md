@@ -11,7 +11,7 @@ The Crop Sown registry takes intakes from a CSV or Excel file through the staff 
 
 ## Repeated crop rows and dates
 
-Equal crop rows are allowed in Planning, Cultivation, Sowing and Harvest for the same Land ID and season. Where a Sowing date is checked against matching Cultivation or Planning rows, or a Harvest date against matching Sowing rows, the earliest available date counts. One crop record per farmer, crop year and season, and one place per Land ID, still apply.
+Equal crop rows are allowed in Planning, Cultivation, Sowing and Harvest for the same Land ID and season. Where a Sowing date is checked against matching Cultivation or Planning rows, or a Harvest date against matching Sowing rows, the earliest available date counts, passing over equal rows without a date. One crop record per farmer, crop year and season, and one place per Land ID, still apply.
 
 Known limits: the Sowing area check adds equal Cultivation crop areas, so one Sowing row covering two equal Cultivation rows together is refused; one Sowing row for each part passes. In Harvest, yield performance, land utilisation, seed productivity and fertiliser efficiency use the newest of equal rows.
 

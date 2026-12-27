@@ -118,7 +118,7 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
                 continue
             cluster_ident = str(record.get("cluster_name") or record.get("cluster_id") or "").strip()
             commodity = str(record.get("commodity") or "").strip()
-            season = str(record.get("cluster_season") or record.get("season") or "").strip()
+            season = str(record.get("season") or record.get("cluster_season") or record.get("production_season") or "").strip()
             key = (cluster_ident, commodity, season, str(record.get("land_id") or "").strip(), cluster_land)
             if key in seen:
                 validation_error("Duplicate cluster entries for the same season and land are not allowed")
