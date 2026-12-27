@@ -39,7 +39,8 @@ def installed(monkeypatch):
     class Worker(Component):
         async def create_change_request(self, payload, session, source_partner_id=None, created_by=None,
                                         change_request_source=None):
-            return SimpleNamespace(source_partner_id=source_partner_id, internal_record_id="rec-1")
+            return SimpleNamespace(source_partner_id=source_partner_id, internal_record_id="rec-1",
+                                   section_id="cropsown_farmer_identity_section_01")
     Aware()
     Worker()
     stubs = {
@@ -61,13 +62,41 @@ def installed(monkeypatch):
     module = importlib.import_module(PACKAGE + ".pipeline_change_request")
     assert module.install() is True
     return SimpleNamespace(aware=Aware.get_component(), worker=Worker.get_component(), started=started,
-                           registry=registry, Aware=Aware, Worker=Worker)
+                           registry=registry, Aware=Aware, Worker=Worker, module=module)
 
 
-def test_a_request_signed_by_the_farmer_registry_carries_its_source(installed):
+def test_partner_id_alone_stays_unverified(installed):
     payload = SimpleNamespace(change_payload=[{"first_name": "A"}])
     asyncio.run(installed.worker.create_change_request(payload, None, "PARTNER_FARMER_REGISTRY", "system"))
-    assert installed.started == [[{"first_name": "A", "change_type": "UPDATE", "source": "farmer-registry"}]]
+    assert installed.started == [[{"first_name": "A", "change_type": "UPDATE", "source": "unverified"}]]
+
+
+def test_only_verified_context_on_farmer_identity_or_status_is_farmer_registry(installed):
+    for section_id in ("cropsown_farmer_identity_section_01", "cropsown_farmer_record_header"):
+        installed.started.clear()
+        cr = SimpleNamespace(internal_record_id="rec-1", section_id=section_id)
+        token = installed.module._verified_source.set(("rec-1", section_id))
+        try:
+            asyncio.run(installed.aware.start_change_request_workflow(None, cr, [{"first_name": "A"}]))
+        finally:
+            installed.module._verified_source.reset(token)
+        assert installed.started == [[{"first_name": "A", "change_type": "UPDATE", "source": "farmer-registry"}]]
+    installed.started.clear()
+    other = SimpleNamespace(internal_record_id="rec-1", section_id="cropsown_farmer_location_section_02")
+    token = installed.module._verified_source.set(("rec-1", "cropsown_farmer_location_section_02"))
+    try:
+        asyncio.run(installed.aware.start_change_request_workflow(None, other, [{}]))
+    finally:
+        installed.module._verified_source.reset(token)
+    assert installed.started == [[{"change_type": "UPDATE", "source": "unverified"}]]
+    installed.started.clear()
+    wrong_record = SimpleNamespace(internal_record_id="rec-2", section_id="cropsown_farmer_identity_section_01")
+    token = installed.module._verified_source.set(("rec-1", "cropsown_farmer_identity_section_01"))
+    try:
+        asyncio.run(installed.aware.start_change_request_workflow(None, wrong_record, [{}]))
+    finally:
+        installed.module._verified_source.reset(token)
+    assert installed.started == [[{"change_type": "UPDATE", "source": "unverified"}]]
 
 
 def test_the_api_process_registers_the_facts_service_once_without_the_worker_install(installed):
