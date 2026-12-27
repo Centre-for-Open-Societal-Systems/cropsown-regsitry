@@ -265,3 +265,12 @@ test('useLandPlace chains row saves in order and keeps failures from blocking th
   assert.match(source, /return run;/);
   assert.doesNotMatch(source, /waitForSubmit|createPlaceQueue/);
 });
+
+test('the code of a kebele is never shown as its name when Master Data does not answer', async () => {
+  const down = async () => { throw new Error('down'); };
+  assert.deepEqual(await landLocation([{ ...land, kebele: '01010496_pula_new' }], undefined, down), EMPTY);
+  assert.deepEqual(await landLocation([{ ...land, kebele: 'e_OTHER_KEBELE' }], undefined, down), EMPTY);
+  for (const name of ['Bensa 01', '3 (140303103103)']) {
+    assert.equal((await landLocation([{ kebele: name }], undefined, down)).kebele_name, name);
+  }
+});

@@ -13,6 +13,8 @@ const LIMIT = 5000, FULL_LIST_LIMIT = 10000, CHILD_PAGE_SIZE = 500, ALL_PAGE_SIZ
 const filled = (value: unknown) => value !== null && value !== undefined && String(value).trim() !== '';
 const asText = (value: unknown) => (filled(value) ? String(value).trim() : null);
 const normName = (value: unknown) => String(value ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+// Kebele codes: 41703888011, 01010496_pula_new, e_OTHER_KEBELE. Names can hold a number too: "3 (140303103103)".
+const IS_CODE = /^\S*(\d{5}|_OTHER_KEBELE)\S*$/;
 const fullLevelCache = new WeakMap<Post, Map<string, LevelIndex>>();
 
 // The register a section saves to: of its table, or of its place.
@@ -39,7 +41,7 @@ export const rowsLeft = (sent: Row[]): Row[] => sent.filter((row) => row.edit_ac
 // kebele_name carries the land's name and kebele stays null.
 const place = (chain: Chain | null, land?: Row, kebeleName?: string | null) => ({
     ...Object.fromEntries(LEVELS.flatMap((level) => [[level, null], [`${level}_name`, null]])),
-    kebele_name: kebeleName ?? null,
+    kebele_name: kebeleName && !IS_CODE.test(kebeleName) ? kebeleName : null,
     geo_lowest_level_value_id: chain?.lowest_level_value_id ?? null,
     geo_code_hierarchy_json: chain,
     latitude: chain ? asText(land?.latitude) : null,
