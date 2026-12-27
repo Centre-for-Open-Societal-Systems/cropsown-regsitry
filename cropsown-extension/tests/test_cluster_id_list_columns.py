@@ -19,3 +19,21 @@ def test_cluster_id_is_read_only_and_visible_on_the_record(section_id, table_id,
     assert "cluster_id" in visible
     assert visible[visible.index("cluster_name") + 1] == "cluster_id"
     assert len(visible) == visible_count
+
+
+@pytest.mark.parametrize(("section_id", "table_id", "_visible_count"), TABLES)
+def test_cluster_land_id_does_not_compare_against_first_crop_row(section_id, table_id, _visible_count):
+    import re
+    section = sections()[section_id]
+    [table] = [widget for widget in widgets(section) if widget.get("widget-id") == table_id]
+    [land_id] = [column for column in table["widget-data-columns"] if column.get("column-key") == "land_id"]
+    validation = land_id["widget-data-validation"]
+    assert "equals" not in validation
+    assert validation.get("pattern") == r"\S"
+    assert validation.get("patternMessage") == "validation_land_id"
+    assert validation.get("maxLength") == 50
+    # A cluster on the second land of the same intake is accepted.
+    crop_rows = [{"land_id": "LAND-1"}, {"land_id": "LAND-2"}]
+    cluster_land = crop_rows[1]["land_id"]
+    assert re.search(validation["pattern"], cluster_land)
+    assert len(cluster_land) <= validation["maxLength"]

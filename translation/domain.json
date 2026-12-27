@@ -1657,8 +1657,6 @@
   "validation_damage_percent": "Enter a percentage from 0 to 100.",
   "Is plot registered?": "Is plot registered?",
   "Land ID (cluster)": "Land ID (cluster)",
-  "Land ID in cluster must match land ID specified in crop planning": "Land ID in cluster must match land ID specified in crop planning",
-  "Land ID in cultivation cluster must match land ID specified in crop planning": "Land ID in cultivation cluster must match land ID specified in crop planning",
   "Land details": "Land details",
   "Land preparation": "Land preparation",
   "Land utilization rate": "Land utilization rate",
