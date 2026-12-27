@@ -56,9 +56,9 @@ def _master_data_fields():
 def test_every_master_data_field_on_the_forms_has_a_label_and_a_noun():
     found = _master_data_fields()
     assert len(found) >= 20
-    assert sorted(found - set(messages.FIELDS)) == []
+    assert sorted(found - set(messages.FIELDS)) == ["cultivation_type", "water_source"]  # the default words them
     for field in found:
-        label, noun = messages.FIELDS[field]
+        label, noun = messages.field_label(field)
         assert "_" not in label and label[0].isupper() and noun
         raw = f"record 0: {field}='x' is not a value of LIST (permitted: A, B)"
         assert messages.reword(raw) == f"{label}: choose {noun} from the list."

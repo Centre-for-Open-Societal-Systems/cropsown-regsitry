@@ -85,11 +85,11 @@ class G2PRegisterDomainServiceHarvest(G2PRegisterDomainService):
             # with a Yes the land's, below. It is not compared with the crop areas of Sowing,
             # Cultivation or Planning.
             from .domain_validation_utils import run_record_cross_validation
-            # "Is planning record created?" Yes: the Land ID is in Planning or Cultivation
-            # (Clustered: Cluster or Cultivation cluster) of this farmer, year and season, and
-            # Area harvested is not more than that land's total area (Cultivation first).
+            # "Is planning record created?" Yes: the Land ID is in Sowing, Cultivation or Planning
+            # (Clustered: Sowing or the clusters) of this farmer, year and season, and Area
+            # harvested is not more than that land's total area (Sowing first).
             from .cropsown_intake_validation_service import validate_land_recorded
-            await run_record_cross_validation(validate_land_recorded, record, session)
+            await run_record_cross_validation(partial(validate_land_recorded, harvest=True), record, session)
             # A Total land area given on the row is the one the earlier stage holds for this Land ID.
             from .cropsown_intake_validation_service import validate_land_total_unchanged
             await run_record_cross_validation(

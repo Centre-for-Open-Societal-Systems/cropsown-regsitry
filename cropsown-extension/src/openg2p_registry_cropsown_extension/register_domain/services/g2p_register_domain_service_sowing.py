@@ -57,9 +57,9 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
                                        "Area sown ({value} hectares) cannot be more than Total land area ({limit} hectares).")
             validate_not_more_than(record, "cluster_area_sown", "cluster_area_hectare",
                                    "Area sown, cluster ({value} hectares) cannot be more than Total cultivated area ({limit} hectares).")
-            # Same row: Area sown, cluster needs Total cultivated area.
+            # Same row: Area sown, cluster needs Total cultivated area (not on a form row).
             from .domain_validation_utils import is_blank
-            if clustered and not is_blank(record.get("cluster_area_sown")) and is_blank(record.get("cluster_area_hectare")):
+            if clustered and not is_blank(record.get("cluster_area_sown")) and is_blank(record.get("cluster_area_hectare")) and record.get("sync_id") == "INGESTED":
                 validation_error("Enter Total cultivated area first: Area sown, cluster needs Total cultivated area.")
             from .domain_compute_utils import is_date_in_season
             if session:
@@ -72,7 +72,7 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
             # row): the row's own, above, or with a Yes the land's, below; and against the Actual
             # crop area of the same Land ID and crop in Cultivation.
             from .domain_validation_utils import run_record_cross_validation
-            # The crop is one Cultivation recorded for this land, when it recorded any.
+            # The crop is one Cultivation or Planning recorded for this land, unless the answer is No.
             from .cropsown_intake_validation_service import validate_sown_crop_cultivated
             await run_record_cross_validation(validate_sown_crop_cultivated, record, session)
             from .cropsown_intake_validation_service import validate_area_sown_within_crop_area
