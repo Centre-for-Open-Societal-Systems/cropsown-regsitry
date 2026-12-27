@@ -57,6 +57,27 @@ def test_cultivation_still_comes_first():
     assert "Cultivation Date (23/08/2018) for Land ID 'L1' and Crop 'Teff'." in error.value.message
 
 
+def test_sowing_uses_the_earliest_matching_cultivation_date_in_either_row_order():
+    rows = {"g2p_intake_form_cultivations": [
+        ("L1", "CROP_TEFF", "SEASON_MEHER", "2026-06-01", None),
+        ("L1", "CROP_TEFF", "SEASON_MEHER", "2026-07-01", None),
+    ]}
+    sow_dates(rows, "2026-06-15")
+    sow_dates({"g2p_intake_form_cultivations": list(reversed(rows["g2p_intake_form_cultivations"]))}, "2026-06-15")
+    for ordered in (rows["g2p_intake_form_cultivations"], list(reversed(rows["g2p_intake_form_cultivations"]))):
+        with pytest.raises(G2PRegistryException):
+            sow_dates({"g2p_intake_form_cultivations": ordered}, "2026-05-15")
+
+
+def test_sowing_skips_an_undated_cultivation_when_a_matching_date_exists():
+    rows = {"g2p_intake_form_cultivations": [
+        ("L1", "CROP_TEFF", "SEASON_MEHER", None, None),
+        ("L1", "CROP_TEFF", "SEASON_MEHER", "2026-07-01", None),
+    ]}
+    with pytest.raises(G2PRegistryException):
+        sow_dates(rows, "2026-06-15")
+
+
 # Harvest date: Sowing first, then Cultivation, then Planning.
 from openg2p_registry_cropsown_extension.register_domain.services.g2p_register_domain_service_harvest import (  # noqa: E402
     G2PRegisterDomainServiceHarvest,
@@ -87,3 +108,24 @@ def test_sowing_still_comes_first_for_the_harvest_date():
     rows = {**CULT, "g2p_intake_form_sowings": [("L1", "CROP_TEFF", None, "SEASON_MEHER", None, "2026-06-01",
                                                   ["INDEPENDENT"], None)]}
     harvest_dates(rows, "2026-07-01")  # after sowing; the later cultivation date is not used
+
+
+def test_harvest_uses_the_earliest_matching_sowing_date_in_either_row_order():
+    sowings = [
+        ("L1", "CROP_TEFF", None, "SEASON_MEHER", None, "2026-06-01", ["INDEPENDENT"], None),
+        ("L1", "CROP_TEFF", None, "SEASON_MEHER", None, "2026-07-01", ["INDEPENDENT"], None),
+    ]
+    harvest_dates({"g2p_intake_form_sowings": sowings}, "2026-06-15")
+    harvest_dates({"g2p_intake_form_sowings": list(reversed(sowings))}, "2026-06-15")
+    for ordered in (sowings, list(reversed(sowings))):
+        with pytest.raises(G2PRegistryException):
+            harvest_dates({"g2p_intake_form_sowings": ordered}, "2026-05-15")
+
+
+def test_harvest_skips_an_undated_sowing_when_a_matching_date_exists():
+    sowings = [
+        ("L1", "CROP_TEFF", None, "SEASON_MEHER", None, None, ["INDEPENDENT"], None),
+        ("L1", "CROP_TEFF", None, "SEASON_MEHER", None, "2026-07-01", ["INDEPENDENT"], None),
+    ]
+    with pytest.raises(G2PRegistryException):
+        harvest_dates({"g2p_intake_form_sowings": sowings}, "2026-06-15")

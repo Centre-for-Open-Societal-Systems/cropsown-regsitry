@@ -6,6 +6,8 @@ the git log and the pull requests.
 
 ## [Unreleased]
 
+- Equal crop rows are allowed, and cross-stage date checks use the earliest available date.
+
 ### Removed
 
 - Staff-role approver rules: approvals name `alex.carter` then `nina.patel`, plus `admin`, as OpenG2P's reference setup names users.
