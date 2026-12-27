@@ -251,10 +251,8 @@ def _on_change_request_update(_mapper, connection, target) -> None:
 
 def install_notice_waking() -> None:
     """Wake notices set aside for a Farmer when a change request leaves PENDING."""
-    try:
-        from openg2p_registry_core.models import G2PRegisterChangeRequest
-    except ImportError:
-        return
+    from openg2p_registry_core.models import G2PRegisterChangeRequest
+
     if not event.contains(G2PRegisterChangeRequest, "after_update", _on_change_request_update):
         event.listen(G2PRegisterChangeRequest, "after_update", _on_change_request_update)
 
@@ -380,9 +378,9 @@ def _extensions():
 
 def protect_approval_facts() -> bool:
     """Register approval facts and notice waking (every process: API start-up and install())."""
-    install_notice_waking()
     try:
         base, extension, _, _ = _extensions()
+        install_notice_waking()
     except ImportError:
         return False
     existing = base.get_component()
@@ -489,7 +487,7 @@ async def _handle_profile_update(ingest_id: str, session_maker, mark_failure=Non
             target_section = target_fields = None
             if _identity_changed(row, farmer):
                 target_section, target_fields = IDENTITY_SECTION_ID, row
-            elif reference.get("record_status") in KNOWN_STATUSES and farmer.record_status != reference["record_status"]:
+            elif farmer.record_status != reference["record_status"]:
                 target_section, target_fields = STATUS_SECTION_ID, {"record_status": reference["record_status"]}
                 reason = reference.get("record_status_reason")
                 if isinstance(reason, str) and reason.strip():
@@ -516,17 +514,14 @@ async def _handle_profile_update(ingest_id: str, session_maker, mark_failure=Non
                 set_outcome(classified, ProcessStatusEnum.NOT_APPLICABLE.value,
                             f"{WAITING_PREFIX}its own request of farmer {farmer_id}")
             await session.commit()
-    except FarmerReferenceError as error:
-        reason = explain(str(error), detail=error.detail)
-        _logger.error("Profile update failed for ingest_id %s: %s", ingest_id, str(error))
+    except Exception as error:
+        # The platform's own refusals say what is wrong; of any other error only the type, it may carry field values.
+        reason = (explain(str(error), detail=error.detail) if isinstance(error, FarmerReferenceError)
+                  else getattr(error, "message", None) or type(error).__name__)
+        _logger.error("Profile update failed for ingest_id %s: %s", ingest_id, type(error).__name__)
         if callable(mark_failure):
             await mark_failure(ingest_id, reason, session_maker)
         raise RuntimeError(reason) from None
-    except Exception as error:
-        _logger.error("Profile update failed for ingest_id %s: %s", ingest_id, type(error).__name__)
-        if callable(mark_failure):
-            await mark_failure(ingest_id, type(error).__name__, session_maker)
-        raise RuntimeError(f"Profile update failed: {type(error).__name__}") from None
 
     if created_id:
         try:

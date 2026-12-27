@@ -80,6 +80,13 @@ that request is finished it looks again; the message is done when the copy equal
   among them, so a high number lets a few messages that can never succeed hold up the others. The platform's own value is
   5 (about two minutes); New Dev has 15 (about five minutes).
 
+* **Known limits.** Two requests of the farmer that are rejected in the same instant wake nothing; the next notice or the
+  start of the worker does. If a person makes a request in the moment between the last look and the creation of this
+  one, its approval is refused until the person's request is decided. The approval engine sends it six times in about
+  seven hours and then stops. The request then stays pending, and the notice keeps `Waiting for its own request of
+  farmer FR-...`. An administrator of the approval engine finds the callback under Webhook deliveries as `exhausted`
+  with status 422 and sends it again with Retry, after the person's request is decided.
+
 A farmer who is `INACTIVE` and new to Crop gets `record_status` and the reason from a section that only the intake form
 has (`cropsown_farmer_intake_status_section`), filled by `crop_farmer_search_response_intake.j2`.
 

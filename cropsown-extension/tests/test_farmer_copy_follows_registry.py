@@ -841,3 +841,20 @@ def test_the_start_of_the_worker_takes_up_waiting_notices(env, monkeypatch):
     states = {n.ingest_id: n.ingestion_status for n in loop.run_until_complete(env.snapshot()).notices}
     loop.close()
     assert states == {"ing-1": "PENDING", "ing-2": "NOT_APPLICABLE"} and disposed == [True]
+
+
+def test_a_name_crop_refuses_leaves_the_full_reason_on_the_notice(env):
+    async def run():
+        await env.setup()
+        await env.add_notice("ing-1")
+        env.state["respond"] = lambda req: httpx.Response(200, json=signed_answer(
+            req, [registry_record(first_name="W/Mariam", middle_name="Kebede", last_name="Alemu",
+                                  record_status="INACTIVE")]))
+        await env.run_worker("ing-1")
+        snap = await env.snapshot()
+        reason = snap.notices[0].ingestion_latest_error_code
+        assert "First name: use 1 to 100 letters" in reason  # the field and the rule, never the value
+        assert "Mariam" not in reason and "Kebede" not in reason
+        assert snap.crs == []
+        assert snap.farmer.record_status == "ACTIVE"
+    asyncio.run(run())
