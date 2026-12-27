@@ -78,7 +78,7 @@ def test_sowing_accepts_the_cultivated_crop_in_either_form(sown, cultivated):
 
 def test_sowing_still_refuses_a_crop_cultivation_did_not_record():
     session = Session({"g2p_intake_form_cultivations": [("teff", "SEASON_MEHER")]})
-    assert "Crop 'CROP_MAIZE' in Sowing is not recorded" in refusal(
+    assert "Crop 'Maize' in Sowing is not recorded" in refusal(
         checks.validate_sown_crop_cultivated, record("CROP_MAIZE"), session)
 
 
@@ -129,7 +129,7 @@ def test_clustered_rows_of_one_crop_in_both_forms_are_added_up(first, second):
         checks.validate_clustered_area_sown_per_land, rows, session)
 
 
-# The domain services' own earlier-record lookups.
+# The domain services' own earlier-record lookups, and the Harvest performance figures.
 
 
 class Registry(Session):

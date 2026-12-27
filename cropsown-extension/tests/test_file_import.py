@@ -4,6 +4,7 @@ import importlib
 import json
 import os
 import re
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -35,6 +36,10 @@ FORMS = {
 }
 IDENTITY = {'farmer_id', 'fayda_id', 'crop_year', 'production_season'}
 GEO = {'region', 'zone', 'woreda', 'kebele', 'latitude', 'longitude'}
+STAFF = ('da_name', 'da_mobile_number', 'supervisor_name', 'supervisor_mobile_number')
+STAFF_PREFIXES = {'cs_planning_details': ('',), 'cs_cultivation_details': ('',), 'cs_cluster_details': ('',),
+                  'cs_cultivation_cluster_details': ('',), 'cs_sowing_details': ('', 'cluster_'),
+                  'cs_harvest_details': ('', 'cluster_')}
 CHILD_SECTIONS = {'cs_cluster_details', 'cs_cultivation_cluster_details', 'cs_infestation_details'}
 BASE = {'farmer_id': 'FR-0000000001', 'fayda_id': '0000 1234 5678 9012', 'crop_year': '2026',
         'production_season': 'SEASON_MEHER'}
@@ -63,6 +68,7 @@ def header(form):
     return (REPO / 'import-templates' / f'crop_{form}_intake_import_template.csv').read_text(encoding='utf-8').strip().split(',')
 
 
+@cache
 def section_columns():
     """Section mnemonic -> {column key: column definition} of the dialog tables in the register metadata."""
     found = {}
@@ -76,6 +82,11 @@ def section_columns():
             # The server works these out from the dates, so the form has no boxes for them.
             for part in ('start_month', 'start_day', 'end_month', 'end_day'):
                 found[row['section_mnemonic']].setdefault(part, {'widget': 'number'})
+        if row['section_mnemonic'] in STAFF_PREFIXES:
+            # The form has no boxes for the staff names any more, but a file may still bring them.
+            for prefix in STAFF_PREFIXES[row['section_mnemonic']]:
+                for part in STAFF:
+                    found[row['section_mnemonic']].setdefault(prefix + part, {'widget': 'text'})
     return found
 
 
@@ -242,7 +253,8 @@ def test_columns_are_the_register_fields_and_every_column_is_read(form):
     result = render(form, full_row(form))
     record = result[spec['details']][0]
     assert set(record) >= columns - IDENTITY - GEO
-    assert set(record) <= set(details)
+    # sync_id is not on the form: it marks the row as not entered there.
+    assert set(record) <= set(details) | {'sync_id'} and record['sync_id'] == 'INGESTED'
     assert result[spec['season']] == [{'crop_year': '2026', 'production_season': 'SEASON_MEHER'}]
 
 
@@ -293,7 +305,7 @@ def test_planning_row_maps_columns_to_the_sections_of_the_form():
     assert result['cs_planning_details'] == [{
         'land_id': 'L1', 'commodity': 'CROP_TEFF', 'land_area': 1.5, 'planned_labor': 4, 'is_plot_not_registered': False,
         'cropping_system': 'CSYS_PURE', 'start_gc': '2026-06-01', 'region': 'ET04', 'zone': 'ET0404',
-        'latitude': '9.0', 'longitude': '38.7', 'season': 'SEASON_MEHER'}]
+        'latitude': '9.0', 'longitude': '38.7', 'season': 'SEASON_MEHER', 'sync_id': 'INGESTED'}]
     assert 'cs_cropsown_location' not in result  # the Address comes from the Farmer Registry
     location = result['crop_farmer_lookup'][0]
     assert location['geo_lowest_level_value_id'] == 'ET0404'
@@ -347,10 +359,12 @@ def test_sowing_and_harvest_cluster_status_are_lists_and_headers_ignore_case():
                                'cluster_land_id': 'C1', 'cluster_status': 'cluster; independent'})
     assert sowing['cs_sowing_details'][0] == {
         'land_id': 'L1', 'commodity': 'CROP_TEFF', 'area_sown': 1.0, 'sowing_date': '2026-06-01', 'cluster_land_id': 'C1',
-        'cluster_season': 'SEASON_MEHER', 'cluster_status': ['CLUSTERED', 'INDEPENDENT'], 'season': 'SEASON_MEHER'}
+        'cluster_season': 'SEASON_MEHER', 'cluster_status': ['CLUSTERED', 'INDEPENDENT'], 'season': 'SEASON_MEHER',
+        'sync_id': 'INGESTED'}
     harvest = render('harvesting', {**BASE, **NEEDED['harvesting'], 'land_id': 'L1', 'qty_harvested': '12'})
     assert harvest['cs_harvest_details'][0] == {
-        'land_id': 'L1', 'commodity': 'CROP_TEFF', 'harvest_date': '2026-10-01', 'qty_harvested': 12.0}
+        'land_id': 'L1', 'commodity': 'CROP_TEFF', 'harvest_date': '2026-10-01', 'qty_harvested': 12.0,
+        'sync_id': 'INGESTED'}
 
 
 @pytest.mark.parametrize('form,change,message', [

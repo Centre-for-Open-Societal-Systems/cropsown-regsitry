@@ -191,7 +191,11 @@ class FarmerRecordLookupDatabaseTests(NativeDbFixture):
             self.assertEqual(found[0], [parent])
             await self.save(session, stage, submission_id, row)
             if stage != "planning":
+                # A form row may carry another total area; marked as the templates mark theirs, it may not.
                 changed = {**row, "land_area": 20, "is_land_recorded": False}
+                if channel == "web":
+                    await self.save(session, stage, submission_id, changed)
+                    changed["sync_id"] = "INGESTED"
                 self.assertIn("Total land area (20", await self.refusal(session, stage, submission_id, changed))
 
             # Ingest after approval: Submit has given the intake its Farmer ID; it joins the record.
