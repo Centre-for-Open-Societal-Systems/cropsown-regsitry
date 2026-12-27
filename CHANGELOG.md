@@ -10,7 +10,7 @@ the git log and the pull requests.
 
 ### Fixed
 
-- Image builds retry brief Google Font download failures in the staff portal and GitHub 503 failures while fetching iFarm place lists.
+- Image builds retry staff portal `next/font` failures and iFarm place-list command failures, regardless of the error text.
 - A crop record now gets its place (or keeps the kebele name when no single match exists) when a picked land has only a kebele name or a kebele name under a woreda instead of a code. Row saves wait in order so a slow look-up cannot overwrite a newer place.
 
 ### Removed

@@ -17,10 +17,13 @@ SCRIPT = ROOT / "ui/staff-ui/scripts/build-with-font-retry.sh"
         ([(1, "An error occurred in next/font."), (1, "next/font download failed"), (0, "build ok")], 0, 3),
         ([(1, "next/font first"), (1, "next/font second"), (1, "next/font third")], 1, 3),
         ([(23, "TypeScript failed")], 23, 1),
-        ([(42, "next/font and another error")], 42, 1),
+        ([(42, "next/font first"), (42, "next/font second"), (42, "next/font third")], 42, 3),
     ],
 )
 def test_staff_build_retry_script(tmp_path, attempts, expected_status, expected_attempts):
+    script_bytes = SCRIPT.read_bytes()
+    assert script_bytes.endswith(b"\n")
+    assert not script_bytes.endswith(b"\\n\n")
     bash = shutil.which("bash")
     if os.name == "nt":
         git_bash = Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "Git/bin/bash.exe"
@@ -76,18 +79,58 @@ exit "$status"
         assert not (app_dir / ".next").exists()
 
 
-def test_place_list_retry_loops_are_scoped_and_bounded():
+def test_place_list_retry_loops_run_under_sh():
     celery = (ROOT / "docker/celery/Dockerfile").read_text(encoding="utf-8")
     datashare = (ROOT / "docker/ifarm-datashare/Dockerfile").read_text(encoding="utf-8")
+    shell = shutil.which("sh")
+    if os.name == "nt":
+        git_sh = Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "Git/bin/sh.exe"
+        if git_sh.is_file():
+            shell = str(git_sh)
+    assert shell is not None, "POSIX sh is required for the Dockerfile loop tests"
+
     for dockerfile, command in (
-        (celery, "python /tmp/build_ifarm_kebele_codes.py"),
-        (datashare, "python -m ifarm_datashare.locations"),
+        (celery, "python /tmp/build_ifarm_kebele_codes.py --ref"),
+        (datashare, "python -m ifarm_datashare.locations --ref"),
     ):
         assert dockerfile.count(command) == 1
-        assert "attempt=1; while :; do" in dockerfile
-        assert "[ \"$attempt\" -ge 3 ]" in dockerfile
-        assert "HTTP Error 503: Backend.max_conn reached" in dockerfile
-        assert "sleep 10" in dockerfile
-        assert "sleep 30" in dockerfile
-    assert celery.index("pip install") < celery.index("attempt=1; while :; do")
-    assert datashare.index("pip install") < datashare.index("attempt=1; while :; do")
+        loop_start = dockerfile.index("&& { for pause in 10 30 stop; do")
+        loop_end = dockerfile.index("    done; } " + chr(92), loop_start) + len("    done; } ") + 1
+        assert dockerfile.index("pip install") < loop_start
+        loop = dockerfile[loop_start:loop_end][3:].rstrip()
+        assert loop.endswith(chr(92))
+        loop = loop[:-1].rstrip().replace(command, "fake_command")
+        assert command not in loop
+
+        for scenario, expected_status, expected_attempts, expected_sleeps in (
+            ("once", 0, 1, []),
+            ("twice", 0, 3, ["10", "30"]),
+            ("three", 42, 3, ["10", "30"]),
+        ):
+            shell_text = f"""fake_attempt=0
+FAKE_SCENARIO={scenario}
+fake_command() {{
+    fake_attempt=$((fake_attempt + 1))
+    echo command:$fake_attempt
+    case "$FAKE_SCENARIO:$fake_attempt" in
+        once:1|twice:3) return 0 ;;
+        twice:1|twice:2) return 19 ;;
+        three:1) return 21 ;;
+        three:2) return 22 ;;
+        three:3) return 42 ;;
+        *) return 90 ;;
+    esac
+}}
+sleep() {{ echo sleep:$1; }}
+echo pip:once
+{loop}
+echo after-loop
+"""
+            result = subprocess.run([shell, "-c", shell_text], text=True, capture_output=True, check=False)
+
+            assert result.returncode == expected_status
+            lines = result.stdout.splitlines()
+            assert sum(line.startswith("command:") for line in lines) == expected_attempts
+            assert lines.count("pip:once") == 1
+            assert [line for line in lines if line.startswith("sleep:")] == [f"sleep:{pause}" for pause in expected_sleeps]
+            assert ("after-loop" in lines) is (expected_status == 0)

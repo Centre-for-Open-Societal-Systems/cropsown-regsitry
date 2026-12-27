@@ -22,7 +22,7 @@ while :; do
         exit 0
     fi
 
-    if [[ $build_status -ne 1 ]] || [[ $attempt -ge 3 ]] || ! grep -Fq 'next/font' "$log_file"; then
+    if [[ $attempt -ge 3 ]] || ! grep -Fq 'next/font' "$log_file"; then
         rm -f "$log_file"
         exit "$build_status"
     fi
@@ -34,4 +34,3 @@ while :; do
     sleep "$delay"
     attempt=$((attempt + 1))
 done
-\n
