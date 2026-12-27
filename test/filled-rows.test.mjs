@@ -162,6 +162,14 @@ test('the plan\'s dates replace those of the season, its Cluster ID the one the 
   assert.deepEqual([row.start_gc, row.end_gc, row.cluster_id], [DETAILS.start_gc, DETAILS.end_gc, DETAILS.cluster_id]);
 });
 
+test('a start or end date the user typed is replaced by the plan\'s; other typed values stay', () => {
+  const [plan] = plansOf(planRow());
+  const typed = { start_gc: '2026-07-01', end_gc: '2026-12-15', leader: 'Typed leader' };
+  assert.deepEqual(Object.keys(typed).map((key) => pick(typed, farmerLand, plan).row[key]), [DETAILS.start_gc, DETAILS.end_gc, 'Typed leader']);
+  const open = plansOf(planRow({ start_gc: null, end_gc: null }))[0];
+  assert.equal(pick(typed, farmerLand, open).row.start_gc, '2026-07-01', 'a plan without dates leaves them');
+});
+
 test('a saved row is known by the Cluster ID it keeps; one typed without a plan stays open', () => {
   const plans = plansOf(planRow());
   const saved = { ...pick({}, farmerLand, plans[0]).row, cluster_plan: 2 };

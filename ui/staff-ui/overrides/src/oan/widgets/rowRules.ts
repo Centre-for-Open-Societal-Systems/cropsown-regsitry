@@ -64,6 +64,8 @@ export type Part = {
     registered: string | null;
     /** No question: the picked land of the Farmer Registry brings its approved cluster plan. */
     clusterPlan: boolean;
+    /** Its earlier records are the cluster rows of a stage, not the crop rows. */
+    clustered: boolean;
 };
 
 const keyOf = (column: Column) => text(column['column-key']);
@@ -94,6 +96,7 @@ export function rowParts(columns: Column[]): Part[] {
                 earlier: marked('earlier').filter((key) => key !== (crop && keyOf(crop))),
                 registered: marked('registered')[0] ?? null,
                 clusterPlan,
+                clustered: clusterPlan || prefix !== '',
             };
         });
 }

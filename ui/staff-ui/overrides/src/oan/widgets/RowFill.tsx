@@ -15,7 +15,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useTranslations } from 'next-intl';
 import { DialogTableWidget, setValues, shouldShowWidget, useWidgetContext, type WidgetRootState } from '@openg2p/registry-widgets';
 import { withCsrfHeaders } from '@/shared/utils/csrf';
-import { farmerLands, farmerStages, forgetLands, isOtherFarmer, shared, topValue, type Answers, type LandsCode, type Post } from './farmRows';
+import { farmerLands, farmerStages, forgetLands, isOtherFarmer, shared, stagesKeyOf, topValue, type Answers, type LandsCode, type Post } from './farmRows';
 import { isCompleteId, isYes, normalizeId, type Handler } from './lookups';
 import {
     FILL,
@@ -199,14 +199,14 @@ function usePart(part: Part | undefined, env: Env): (PartView & { fill: RowFill 
     const asks = active && !!part?.stages.length;
     const known = isCompleteId(kind, id) && !!String(cropYear ?? '') && !!String(season ?? '');
     const stagesKey = asks && known && env.otherFarmer === false && request
-        ? [normalizeId(kind, id), cropYear, season, part!.stages.join(), part!.prefix].join('|')
+        ? stagesKeyOf(kind, id, cropYear, season, part!.stages, part!.clustered)
         : '';
     const [stages, setStages] = useState<{ key: string; list: Stage[] | null }>({ key: '', list: null });
     useEffect(() => {
         if (!stagesKey || !request || !part) return;
         let current = true;
         // An empty list is not kept: a record may be approved meanwhile.
-        const ask = () => farmerStages(request, kind, id, cropYear, season, part.stages, part.clusterPlan || part.prefix !== '');
+        const ask = () => farmerStages(request, kind, id, cropYear, season, part.stages, part.clustered);
         shared(stageLists, stagesKey, ask, (found) => earlierRecords(found, part).length > 0)
             .then((list) => current && setStages({ key: stagesKey, list }))
             .catch(() => current && setStages({ key: stagesKey, list: null }));
