@@ -459,7 +459,7 @@ export function OanDialogTableWidget({ config }: { config: Config }) {
     const dispatch = useDispatch();
     const values = useSelector((state: WidgetRootState) => state.widget.values as Record<string, any>);
     const recordsPath = String(config['widget-data-path'] ?? '');
-    const displayOnlyTwins = useMemo(
+    const displayOnlyTwins = useMemo<string[]>(
         () => (config['widget-data-columns'] ?? NO_COLUMNS)
             .filter((column: Config) => column.widget === 'oan-ethiopian-twin' && column['widget-twin-save'] !== true)
             .map((column: Config) => String(column['column-key'])),
