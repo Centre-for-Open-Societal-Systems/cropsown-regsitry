@@ -18,6 +18,7 @@ export default {
         alias: [
             // The app's own "@/..." imports, as in its tsconfig.
             { find: /^@\//, replacement: `${app.replace(/\\/g, '/')}/src/` },
+            { find: /^next-intl$/, replacement: `${path.join(here, 'tests/nextIntlMock.ts').replace(/\\/g, '/')}` },
             {
                 find: /^(@openg2p\/registry-widgets|@testing-library\/react|@testing-library\/dom|react|react-dom|react-redux|@reduxjs\/toolkit|react-toastify)(\/.*)?$/,
                 replacement: `${app.replace(/\\/g, '/')}/node_modules/$1$2`,

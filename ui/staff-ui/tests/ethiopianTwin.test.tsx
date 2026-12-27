@@ -6,8 +6,12 @@ import { afterEach, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { SectionRenderer, WidgetProvider, WidgetRenderer, createWidgetStore, setValues, useWidgetEventBus, widgetRegistry } from '@openg2p/registry-widgets';
 import { EthiopianTwinWidget } from '../overrides/src/oan/widgets/EthiopianTwinWidget';
+import { OanTableWidget } from '../overrides/src/oan/widgets/IncidentTable';
+import { OanDateWidget } from '../overrides/src/oan/widgets/OanDateWidget';
 
 widgetRegistry.register({ widget: 'oan-ethiopian-twin', component: EthiopianTwinWidget as never });
+widgetRegistry.register({ widget: 'date', component: OanDateWidget as never });
+widgetRegistry.register({ widget: 'dialog-table', component: OanTableWidget as never });
 
 const FARMER = 'fa120001-0000-4000-8000-000000000001';
 
@@ -69,6 +73,32 @@ function seededSection(mnemonic: string) {
 
 const SEEDED_FARMER = seededSection('cs_farmer_identity');
 const SEEDED_HARVEST = seededSection('cs_harvest_details');
+const SEEDED_SOWING = seededSection('cs_sowing_details');
+
+function withIndependentStatusAndDate(seed: ReturnType<typeof seededSection>, dateField: string) {
+    const section = structuredClone(seed.section);
+    const twinField = `${dateField}_ec`;
+    const visit = (value: unknown) => {
+        if (!value || typeof value !== 'object') return;
+        const record = value as Record<string, any>;
+        if (record['column-key'] === 'cluster_status' && record.widget === 'multi-select') {
+            record['widget-data-source'] = { type: 'static', options: [{ label: 'Independent', value: 'INDEPENDENT' }] };
+        } else if (record.widget === 'date' && record['column-key'] !== dateField) {
+            record['widget-data-options'] = { action: 'show', condition: { field: 'cluster_status', value: 'TEST_HIDE', operator: 'contains' } };
+        } else if (record.widget === 'oan-ethiopian-twin' && record['column-key'] !== twinField) {
+            record['widget-data-options'] = { action: 'show', condition: { field: 'cluster_status', value: 'TEST_HIDE', operator: 'contains' } };
+        } else if (record['column-key'] && record['column-key'] !== dateField && record['column-key'] !== twinField) {
+            delete record['widget-required'];
+            delete record['widget-data-validation'];
+            delete record['widget-data-options'];
+        } else if (record['column-key'] === dateField || record['column-key'] === twinField) {
+            delete record['widget-data-options'];
+        }
+        Object.values(record).forEach(visit);
+    };
+    visit(section);
+    return { ...seed, section };
+}
 
 function mount(config: Record<string, any>, initial: object = {}) {
     const store = createWidgetStore();
@@ -285,23 +315,33 @@ it('fills, saves and reopens an Ethiopian twin in the intake form', () => {
     expect(reopened.values()[FARMER].birth_date_ec).toBe('2016-01-01');
 });
 
-function renderSeededSection(seed: ReturnType<typeof seededSection>, schemaData?: Record<string, any>) {
+function renderSeededSection(seed: ReturnType<typeof seededSection>, schemaData?: Record<string, any>, mode?: 'RegistryView' | 'CRView' | 'IntakeForm', dataSourceRequestHandler?: (...args: any[]) => Promise<any>, isDraft?: boolean) {
     const store = createWidgetStore();
     const saveCalls: unknown[] = [];
+    const events: Array<{ widgetId: string; value: unknown }> = [];
+    function EventProbe() {
+        const bus = useWidgetEventBus();
+        useEffect(() => bus?.subscribe('widget:change', (event) => events.push({ widgetId: event.widgetId, value: event.value })), [bus]);
+        return null;
+    }
     const renderTree = (data?: Record<string, any>) => createElement(Provider as never, { store },
-        createElement(WidgetProvider as never, { store, schemaData: data },
-            createElement(SectionRenderer as never, {
+        createElement(WidgetProvider as never, { store, schemaData: data, dataSourceRequestHandler },
+            createElement('div', null, createElement(SectionRenderer as never, {
                 section: seed.section,
                 sectionRegisterId: seed.sectionRegisterId,
                 dbSectionId: seed.sectionId,
                 schemaData: data,
+                mode,
+                dataSourceRequestHandler,
+                isDraft,
                 onSectionSave: (change: unknown) => { saveCalls.push(change); },
-            })));
+            }), createElement(EventProbe))));
     const view = render(renderTree(schemaData));
     return {
         view,
         store,
         saveCalls,
+        events,
         setData: (data?: Record<string, any>) => view.rerender(renderTree(data)),
     };
 }
@@ -355,4 +395,119 @@ it.each(['loaded before render', 'loaded after first render'])('SectionRenderer 
     expect(rendered.store.getState().widget.values[SEEDED_HARVEST.sectionRegisterId]?.records?.[0]?.harvest_date_ec).toBeUndefined();
     expect(rendered.saveCalls).toHaveLength(0);
     rendered.view.unmount();
+});
+
+it('real Farmer date input saves date of birth and Ethiopian twin from the seeded section', async () => {
+    const rendered = renderSeededSection(SEEDED_FARMER);
+    fireEvent.click(screen.getByRole('button', { name: /edit/i }));
+    await waitFor(() => expect(document.body.querySelector('input[type="date"]')).not.toBeNull());
+    const input = document.body.querySelector('input[type="date"]') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '2023-09-12' } });
+    await waitFor(() => expect(rendered.store.getState().widget.values[SEEDED_FARMER.sectionRegisterId]?.birth_date_ec).toBe('2016-01-01'));
+    fireEvent.click(screen.getByRole('button', { name: /save/i }));
+    await waitFor(() => expect(rendered.saveCalls).toHaveLength(1));
+    expect(JSON.stringify(rendered.saveCalls[0])).toContain('2023-09-12');
+    expect(JSON.stringify(rendered.saveCalls[0])).toContain('2016-01-01');
+});
+
+it('real Farmer date input writes both date values on an old record and clears both', async () => {
+    const rendered = renderSeededSection(SEEDED_FARMER, farmerOldRecord);
+    const edit = async () => {
+        fireEvent.click(screen.getByRole('button', { name: /edit/i }));
+        await waitFor(() => expect(rendered.view.container.querySelector('input[type="date"]')).not.toBeNull());
+    };
+    const dateInput = () => rendered.view.container.querySelector('input[type="date"]') as HTMLInputElement;
+    await edit();
+    fireEvent.change(dateInput(), { target: { value: '2023-09-12' } });
+    await waitFor(() => expect(rendered.store.getState().widget.values[SEEDED_FARMER.sectionRegisterId]).toMatchObject({ date_of_birth: '2023-09-12', birth_date_ec: '2016-01-01' }));
+    fireEvent.change(dateInput(), { target: { value: '' } });
+    await waitFor(() => expect(rendered.store.getState().widget.values[SEEDED_FARMER.sectionRegisterId]).toMatchObject({ date_of_birth: null, birth_date_ec: null }));
+    expect(rendered.saveCalls).toHaveLength(0);
+});
+
+it('real Farmer date input writes the Ethiopian twin in intake form mode', async () => {
+    const rendered = renderSeededSection(SEEDED_FARMER, undefined, 'IntakeForm');
+    await waitFor(() => expect(rendered.view.container.querySelector('input[type="date"]')).not.toBeNull());
+    fireEvent.change(rendered.view.container.querySelector('input[type="date"]') as HTMLInputElement, { target: { value: '2023-09-12' } });
+    await waitFor(() => expect(rendered.store.getState().widget.values[SEEDED_FARMER.sectionRegisterId]).toMatchObject({ date_of_birth: '2023-09-12', birth_date_ec: '2016-01-01' }));
+});
+
+it('real Harvest row date input saves its Ethiopian twin from a new row', async () => {
+    const rendered = renderSeededSection(withIndependentStatusAndDate(SEEDED_HARVEST, 'harvest_date'), undefined, 'IntakeForm');
+    fireEvent.click(await screen.findByRole('button', { name: /add/i }));
+    const statusLabel = await screen.findByText('Cluster / non cluster status');
+    fireEvent.click(statusLabel.parentElement?.parentElement?.querySelector('button') ?? statusLabel);
+    fireEvent.click(await screen.findByText('Independent'));
+    await waitFor(() => expect(document.body.querySelector('input[type="date"]')).not.toBeNull());
+    const input = document.body.querySelector('input[type="date"]') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '2023-09-12' } });
+    await waitFor(() => expect(rendered.events.some((event) => event.value === '2023-09-12')).toBe(true));
+    expect(rendered.events.find((event) => event.value === '2023-09-12')?.widgetId).toMatch(/-harvest_date$/);
+    await waitFor(() => expect(Object.entries(rendered.store.getState().widget.values).some(([key, value]) => key.endsWith('-harvest_date_ec') && value === '2016-01-01')).toBe(true));
+    fireEvent.click(screen.getAllByRole('button', { name: /save/i }).at(-1)!);
+    await waitFor(() => expect(document.body.querySelector('input[type="date"]')).toBeNull());
+    expect(JSON.stringify(rendered.store.getState().widget.values)).toContain('2016-01-01');
+});
+
+it('real Harvest date input updates both values when editing an old row', async () => {
+    const oldHarvestRow = {
+        [SEEDED_HARVEST.sectionRegisterId]: {
+            records: [{ internal_record_id: 'harvest-old', land_id: 'L1', cluster_status: ['INDEPENDENT'], commodity: 'CROP_TEFF', harvest_date: '2023-09-12', qty_harvested: 1 }],
+        },
+    };
+    const rendered = renderSeededSection(withIndependentStatusAndDate(SEEDED_HARVEST, 'harvest_date'), oldHarvestRow, 'IntakeForm');
+    fireEvent.click(await screen.findByRole('button', { name: /^edit$/i }));
+    await waitFor(() => expect(document.body.querySelector('input[type="date"]')).not.toBeNull());
+    fireEvent.change(document.body.querySelector('input[type="date"]') as HTMLInputElement, { target: { value: '2023-09-13' } });
+    await waitFor(() => expect(Object.entries(rendered.store.getState().widget.values).some(([key, value]) => key.endsWith('-harvest_date_ec') && value === '2016-01-02')).toBe(true));
+    expect(rendered.events.find((event) => event.value === '2023-09-13')?.widgetId).toMatch(/-harvest_date$/);
+});
+
+it('real Sowing row date input shows a display-only Ethiopian date without adding it to row data', async () => {
+    const rendered = renderSeededSection(withIndependentStatusAndDate(SEEDED_SOWING, 'sowing_date'), undefined, 'IntakeForm');
+    fireEvent.click(await screen.findByRole('button', { name: /add/i }));
+    const statusLabel = await screen.findByText('Cluster / non cluster status');
+    fireEvent.click(statusLabel.parentElement?.parentElement?.querySelector('button') ?? statusLabel);
+    fireEvent.click(await screen.findByText('Independent'));
+    await waitFor(() => expect(document.body.querySelector('input[type="date"]')).not.toBeNull());
+    fireEvent.change(document.body.querySelector('input[type="date"]') as HTMLInputElement, { target: { value: '2023-09-12' } });
+    await waitFor(() => expect(document.body.textContent).toContain('2016-01-01'));
+    fireEvent.click(screen.getAllByRole('button', { name: /save/i }).at(-1)!);
+    await waitFor(() => expect(document.body.querySelector('input[type="date"]')).toBeNull());
+    const savedRows = rendered.store.getState().widget.values[SEEDED_SOWING.sectionRegisterId]?.records;
+    expect(savedRows).toHaveLength(1);
+    expect(savedRows[0].sowing_date).toBe('2023-09-12');
+    expect(Object.prototype.hasOwnProperty.call(savedRows[0], 'sowing_date_ec')).toBe(false);
+});
+
+it('saving a Sowing row preserves an existing non-null Ethiopian value', async () => {
+    const oldSowingRow = {
+        [SEEDED_SOWING.sectionRegisterId]: {
+            records: [{ internal_record_id: 'sowing-old', land_id: 'L1', cluster_status: ['INDEPENDENT'], sowing_date: '2023-09-12', sowing_date_ec: '2016-01-01', area_sown: 1 }],
+        },
+    };
+    const rendered = renderSeededSection(withIndependentStatusAndDate(SEEDED_SOWING, 'sowing_date'), oldSowingRow, 'IntakeForm');
+    fireEvent.click(await screen.findByRole('button', { name: /^edit$/i }));
+    await waitFor(() => expect(document.body.querySelector('input[type="date"]')).not.toBeNull());
+    fireEvent.click(screen.getAllByRole('button', { name: /save/i }).at(-1)!);
+    await waitFor(() => expect(document.body.querySelector('input[type="date"]')).toBeNull());
+    const savedRows = rendered.store.getState().widget.values[SEEDED_SOWING.sectionRegisterId]?.records;
+    expect(savedRows[0].sowing_date_ec).toBe('2016-01-01');
+});
+
+it('loading Sowing rows with null and stored twins leaves the section unchanged', async () => {
+    const loadedRows = {
+        [SEEDED_SOWING.sectionRegisterId]: {
+            records: [
+                { internal_record_id: 'sowing-null', land_id: 'L1', cluster_status: ['INDEPENDENT'], sowing_date: '2023-09-12', sowing_date_ec: null },
+                { internal_record_id: 'sowing-saved', land_id: 'L2', cluster_status: ['INDEPENDENT'], sowing_date: '2023-09-13', sowing_date_ec: '2016-01-02' },
+            ],
+        },
+    };
+    const before = structuredClone(loadedRows);
+    const rendered = renderSeededSection(SEEDED_SOWING, loadedRows);
+    const section = rendered.view.container.querySelector(`[data-section-id="${SEEDED_SOWING.sectionId}"]`);
+    await waitFor(() => expect(section?.getAttribute('data-section-dirty')).toBe('false'));
+    expect(rendered.store.getState().widget.values[SEEDED_SOWING.sectionRegisterId]).toEqual(before[SEEDED_SOWING.sectionRegisterId]);
+    expect(rendered.saveCalls).toHaveLength(0);
 });
