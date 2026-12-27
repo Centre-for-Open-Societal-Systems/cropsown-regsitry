@@ -133,6 +133,14 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         },
         {
          "widget": "text",
+         "column-key": "cluster_id",
+         "widget-type": "input",
+         "widget-label": "Cluster ID",
+         "widget-readonly": true,
+         "widget-data-path": "cluster_id"
+        },
+        {
+         "widget": "text",
          "column-key": "cluster_name",
          "widget-type": "input",
          "widget-label": "Farmer production cluster name",
@@ -851,6 +859,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-data-columns": [
         {
          "widget": "text",
+         "oan-cluster-plan": true,
          "column-key": "land_id",
          "widget-type": "input",
          "widget-label": "Land ID",
@@ -870,6 +879,16 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         },
         {
          "widget": "text",
+         "oan-fill": "earlier",
+         "column-key": "cluster_id",
+         "widget-type": "input",
+         "widget-label": "Cluster ID",
+         "widget-readonly": true,
+         "widget-data-path": "cluster_id"
+        },
+        {
+         "widget": "text",
+         "oan-fill": "earlier",
          "column-key": "cluster_name",
          "widget-type": "input",
          "widget-label": "Farmer production cluster name",
@@ -1014,6 +1033,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         },
         {
          "widget": "text",
+         "oan-fill": "earlier",
          "column-key": "sub_kebele",
          "widget-type": "input",
          "column-group": "Address details",
@@ -1023,6 +1043,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         },
         {
          "widget": "select",
+         "oan-fill": "earlier",
          "column-key": "agro_ecological_zone",
          "widget-type": "input",
          "column-group": "Address details",
@@ -1061,6 +1082,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         },
         {
          "widget": "text",
+         "oan-fill": "earlier",
          "column-key": "reference",
          "widget-type": "input",
          "widget-label": "Cluster reference",
@@ -1069,6 +1091,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         },
         {
          "widget": "select",
+         "oan-fill": "earlier",
          "column-key": "primary_commodity",
          "widget-type": "input",
          "column-group": "Commodity",
@@ -1087,6 +1110,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         },
         {
          "widget": "select",
+         "oan-fill": "earlier",
          "column-key": "secondary_commodity",
          "widget-type": "input",
          "column-group": "Commodity",
@@ -1105,6 +1129,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         },
         {
          "widget": "select",
+         "oan-fill": "earlier",
          "column-key": "fpc_type",
          "widget-type": "input",
          "widget-label": "Farmer production cluster type",
@@ -1114,6 +1139,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         },
         {
          "widget": "text",
+         "oan-fill": "earlier",
          "column-key": "leader",
          "widget-type": "input",
          "column-group": "Leadership",
@@ -1123,6 +1149,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         },
         {
          "widget": "text",
+         "oan-fill": "earlier",
          "column-key": "co_leader",
          "widget-type": "input",
          "column-group": "Leadership",
@@ -1132,6 +1159,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         },
         {
          "widget": "text",
+         "oan-fill": "earlier",
          "column-key": "coordinator",
          "widget-type": "input",
          "column-group": "Leadership",
@@ -1141,6 +1169,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         },
         {
          "widget": "text",
+         "oan-fill": "earlier",
          "column-key": "secretary",
          "widget-type": "input",
          "column-group": "Leadership",
@@ -1210,6 +1239,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         },
         {
          "widget": "select",
+         "oan-fill": "earlier",
          "column-key": "water_source",
          "widget-type": "input",
          "column-group": "Water source details",
@@ -1228,6 +1258,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         },
         {
          "widget": "select",
+         "oan-fill": "earlier",
          "column-key": "water_source_method",
          "widget-type": "input",
          "column-group": "Water source details",
@@ -1246,6 +1277,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         },
         {
          "widget": "select",
+         "oan-fill": "earlier",
          "column-key": "water_source_frequency",
          "widget-type": "input",
          "column-group": "Water source details",
@@ -1264,6 +1296,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         },
         {
          "widget": "number",
+         "oan-fill": "earlier",
          "column-key": "number_of_smallholders",
          "widget-type": "input",
          "column-group": "Water source details",
@@ -2673,7 +2706,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-path": "qty_sold",
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
          "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}}
-        }
+        },
        ],
        "widget-data-add-label": "add_harvest_line",
        "widget-data-operations": {"add": true, "edit": true, "remove": true},
@@ -4293,6 +4326,17 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
           "action": "show",
           "condition": {"field": "cluster_status", "value": "CLUSTERED", "operator": "contains"}
          }
+        },
+        {
+         "widget": "text",
+         "oan-fill": "earlier",
+         "column-key": "cluster_id",
+         "widget-type": "input",
+         "column-group": "Cluster details",
+         "widget-label": "Cluster ID",
+         "widget-readonly": true,
+         "widget-data-path": "cluster_id",
+         "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "CLUSTERED", "operator": "contains"}}
         },
         {
          "widget": "text",
