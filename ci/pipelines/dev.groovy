@@ -113,6 +113,7 @@ pipeline {
         }
 
         stage('Checkout dashboard-api') {
+            when { not { anyOf { branch 'main'; branch 'staging' } } }
             // TEMPORARY: cropsown-registry-dashboard-api has not been merged to its
             // staging branch yet, so staging builds skip it ('Update staging
             // images' never uses the dashboard-api image). Drop this `when` once
@@ -142,6 +143,7 @@ pipeline {
         }
 
         stage('Checkout dashboard-ui') {
+            when { not { anyOf { branch 'main'; branch 'staging' } } }
             // TEMPORARY: cropsown-registry-dashboard-ui has not been merged to its
             // staging branch yet, so staging builds skip it ('Update staging
             // images' never uses the dashboard-ui image). Drop this `when` once

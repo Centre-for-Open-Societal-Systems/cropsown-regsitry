@@ -7,6 +7,12 @@ PIPELINE = (ROOT / "ci/pipelines/dev.groovy").read_text(encoding="utf-8")
 
 
 class ChartDeliveryTests(unittest.TestCase):
+    def test_dashboard_checkout_is_skipped_on_main_but_kept_on_develop(self):
+        for name in ("Checkout dashboard-api", "Checkout dashboard-ui"):
+            stage = PIPELINE.split("stage('%s')" % name, 1)[1].split("\n        }", 1)[0]
+            self.assertIn("when { not { anyOf { branch 'main'; branch 'staging' } } }", stage)
+        self.assertIn("branch 'develop'", PIPELINE)
+
     def test_the_stages_run_in_order(self):
         order = [PIPELINE.index("stage('%s')" % name) for name in ("Build & Push", "Package chart", "Deploy", "Publish chart")]
         self.assertEqual(order, sorted(order))
