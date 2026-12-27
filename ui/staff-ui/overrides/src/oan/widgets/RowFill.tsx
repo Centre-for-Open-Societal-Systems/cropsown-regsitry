@@ -15,7 +15,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useTranslations } from 'next-intl';
 import { DialogTableWidget, getValueByPath, setValueByPath, setValues, shouldShowWidget, useWidgetContext, type WidgetRootState } from '@openg2p/registry-widgets';
 import { withCsrfHeaders } from '@/shared/utils/csrf';
-import { farmerLands, farmerStages, forgetLands, isOtherFarmer, shared, stagesKeyOf, topValue, type Answers, type LandsCode, type Post } from './farmRows';
+import { farmerLands, farmerStages, forgetLands, isOtherFarmer, landsAnswerIsCurrent, landsIdentity, shared, stagesKeyOf, topValue, type Answers, type LandsCode, type Post } from './farmRows';
 import { isCompleteId, isYes, normalizeId, type Handler } from './lookups';
 import {
     FILL,
@@ -224,10 +224,10 @@ function usePart(part: Part | undefined, env: Env): (PartView & { fill: RowFill 
 
     // --- the lands of the Farmer Registry ---
     const wantsLands = no && (opened.current.auto || state.changing);
-    const landsKind = isCompleteId('farmer_id', farmerId) ? 'farmer_id' : 'fayda_fan_id';
-    const landsRaw = landsKind === 'farmer_id' ? farmerId : env.fan;
-    const landsValue = normalizeId(landsKind, landsRaw);
-    const landsFor = wantsLands && env.otherFarmer === false && isCompleteId(landsKind, landsValue) ? `${landsKind}:${landsValue}` : '';
+    const landsIdentityValue = landsIdentity(farmerId, env.fan);
+    const landsKind = landsIdentityValue?.kind ?? 'farmer_id';
+    const landsValue = landsIdentityValue?.value ?? '';
+    const landsFor = wantsLands && env.otherFarmer === false && landsIdentityValue ? `${landsKind}:${landsValue}` : '';
     const [answered, setAnswered] = useState<{ farmer: string; lands: Land[]; code: LandsState }>({ farmer: '', lands: [], code: 'idle' });
     useEffect(() => {
         if (!landsFor) return;
@@ -242,7 +242,7 @@ function usePart(part: Part | undefined, env: Env): (PartView & { fill: RowFill 
         };
     }, [landsFor, state.attempt]);
     let lands: LandsState = 'idle';
-    if (landsFor) lands = answered.farmer === landsFor ? answered.code : 'loading';
+    if (landsFor) lands = landsAnswerIsCurrent(answered.farmer, landsFor) ? answered.code : 'loading';
     else if (wantsLands) lands = env.otherFarmer ? 'OTHER_FARMER' : env.otherFarmer === null ? 'loading' : 'NO_FARMER';
     const landList = useMemo(
         () => (lands === 'ready' ? answered.lands : []).map((land, index) => ({ key: `land:${land.record_id ?? index}`, land })),

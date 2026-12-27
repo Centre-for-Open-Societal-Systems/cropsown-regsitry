@@ -177,6 +177,14 @@ export type Post = (url: string, body: Record<string, unknown>) => Promise<{ sta
 
 const LANDS_CODES: Record<number, LandsCode> = { 400: 'BAD_FARMER_ID', 401: 'SIGN_IN', 403: 'NO_ACCESS', 404: 'FARMER_NOT_FOUND' };
 
+export function landsIdentity(farmerId: unknown, fan: unknown): { kind: 'farmer_id' | 'fayda_fan_id'; value: string } | null {
+    if (isCompleteId('farmer_id', farmerId)) return { kind: 'farmer_id', value: normalizeId('farmer_id', farmerId) };
+    if (isCompleteId('fayda_fan_id', fan)) return { kind: 'fayda_fan_id', value: normalizeId('fayda_fan_id', fan) };
+    return null;
+}
+
+export const landsAnswerIsCurrent = (answeredIdentity: string, wantedIdentity: string) => !!wantedIdentity && answeredIdentity === wantedIdentity;
+
 async function askLands(post: Post, kind: 'farmer_id' | 'fayda_fan_id', id: string): Promise<LandsAnswer> {
     const response = await post('/api/farmer-registry/lands', kind === 'farmer_id' ? { farmer_id: id } : { fan: id });
     const body = (await response.json().catch(() => null)) as any;
