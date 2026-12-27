@@ -66,11 +66,11 @@ def test_the_extra_lead_words_come_first():
     assert plain.planning_record_name({"commodity": "CROP_MAIZE"}, ["Plot 4"]) == "Plot 4 Maize"
 
 
-def test_the_domain_service_builds_the_name_from_words():
+def test_the_domain_service_builds_the_name_from_codes():
     services = importlib.import_module(PACKAGE + ".register_domain.services")
     service = services.G2PRegisterDomainServicePlanning()
     payload = {"commodity": "CROP_MAIZE", "season": "SEASON_MEHER", "planned_date": date(2026, 7, 1), "planned_area": 2}
-    assert service.construct_record_name(payload) == "Maize, Meher 2026, 2 hectares"
+    assert service.construct_record_name(payload) == "CROP_MAIZE SEASON_MEHER 2"
     assert service.construct_intake_record_name({**payload, "application_reference": "APP-7"}) == \
         "Maize, Meher 2026, 2 hectares APP-7"
     assert "CROP_MAIZE" in service.construct_search_text(payload)  # search still finds the stored code
