@@ -78,11 +78,16 @@ const isTruncated = (answer: any, values: unknown[], pageSize: number): boolean 
     return values.length === pageSize || (!!p && (Number(p.number_of_pages) > 1 || Number(p.number_of_items) > values.length));
 };
 
-// Reused only when Master Data fails or times out.
-function fallbackFromSaved(saved: Row | undefined, aboveCodes: string[], kebele: string | null): Result {
+// The same point on the map; kebele names repeat all over the country.
+const samePoint = (land: Row, saved: Row | undefined) => ['latitude', 'longitude'].every((key) =>
+    filled(land[key]) && filled(saved?.[key]) && Number(land[key]) === Number(saved?.[key]));
+
+// Only when Master Data fails or times out, and only for a land that is surely in the saved place:
+// its own woreda is in it, or it is at the same point.
+function fallbackFromSaved(land: Row, saved: Row | undefined, aboveCodes: string[], kebele: string | null): Result {
     const kept = kebele ? chainOf(saved?.geo_code_hierarchy_json) : null;
     const ids = kept && new Set(kept.hierarchy.map((item) => String(item.level_value_id)));
-    if (!kept || !ids || !aboveCodes.every((code) => ids.has(code))) return { chain: null, kebeleName: kebele };
+    if (!kept || !ids || !aboveCodes.every((code) => ids.has(code)) || !(filled(land.woreda) || samePoint(land, saved))) return { chain: null, kebeleName: kebele };
     const last = kept.hierarchy[kept.hierarchy.length - 1];
     const isKebele = last?.level_mnemonic?.toLowerCase() === 'kebele';
     const wanted = normName(kebele);
@@ -192,7 +197,7 @@ export async function landLocation(rows: Row[], saved: Row | undefined, post: Po
         return kebele ? resolveUnderParent(levels, kebeleLevel, fetchChildren, aboveCodes, kebele) : { chain: null, kebeleName: null };
     };
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const fallback = () => fallbackFromSaved(saved, aboveCodes, kebele);
+    const fallback = () => fallbackFromSaved(land, saved, aboveCodes, kebele);
     const late = new Promise<Result>((resolve) => {
         timer = setTimeout(() => resolve(fallback()), limit ?? (kebele && aboveCodes.length === 0 ? FULL_LIST_LIMIT : LIMIT));
     });

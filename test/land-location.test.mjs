@@ -105,11 +105,11 @@ test('for a kebele name Master Data is always asked, and saved chain is reused o
       { level_id: 'l4', level: 'kebele', level_mnemonic: 'kebele', level_value_id: '41703888011', level_value_mnemonic: 'Gorbi Arba' },
     ],
   };
-  const savedResolved = { geo_lowest_level_value_id: '41703888011', geo_code_hierarchy_json: fullChain, kebele_name: 'Gorbi Arba' };
+  const savedResolved = { geo_lowest_level_value_id: '41703888011', geo_code_hierarchy_json: fullChain, kebele_name: 'Gorbi Arba', latitude: '7.3', longitude: '38.6' };
   const down = async () => ({ status: 503, json: async () => ({}) });
 
-  // Master Data fails or times out: keep saved chain when kebele name and all land codes match.
-  const kept = await landLocation([{ kebele: '  gorbi   arba ' }], savedResolved, down, 20);
+  // Master Data fails or times out: keep the saved chain of the same land (here: the same point and kebele name).
+  const kept = await landLocation([{ kebele: '  gorbi   arba ', latitude: 7.3, longitude: 38.6 }], savedResolved, down, 20);
   assert.deepEqual(kept.geo_code_hierarchy_json, fullChain);
   assert.equal(kept.kebele_name, null);
 
@@ -272,5 +272,21 @@ test('the code of a kebele is never shown as its name when Master Data does not 
   assert.deepEqual(await landLocation([{ ...land, kebele: 'e_OTHER_KEBELE' }], undefined, down), EMPTY);
   for (const name of ['Bensa 01', '3 (140303103103)']) {
     assert.equal((await landLocation([{ kebele: name }], undefined, down)).kebele_name, name);
+  }
+});
+
+test('without Master Data, another land in a kebele of the same name never keeps the earlier place', async () => {
+  const down = async () => { throw new Error('down'); };
+  const entry = (level, id, name) => ({ level_id: level, level, level_mnemonic: level, level_value_id: id, level_value_mnemonic: name });
+  const chain = { lowest_level_value_id: '40404888003', hierarchy: [
+    entry('region', 'ET04', 'Oromia'), entry('zone', 'ET0404', 'Zone'), entry('woreda', 'ET040404', 'Woreda'), entry('kebele', '40404888003', '01')] };
+  const saved = { geo_lowest_level_value_id: '40404888003', geo_code_hierarchy_json: chain, latitude: '9.5', longitude: '38.5' };
+  const from = async (row) => landLocation([row], saved, down);
+  for (const other of [{ kebele: '01', latitude: 7.1, longitude: 40.2 }, { kebele: '01' }, { region: 'ET04', kebele: '01' }, { region: 'ET04', kebele: '01', latitude: 7.1, longitude: 38.5 }]) {
+    const place = await from(other);
+    assert.deepEqual([place.geo_code_hierarchy_json, place.geo_lowest_level_value_id, place.kebele_name], [null, null, '01']);
+  }
+  for (const same of [{ kebele: '01', latitude: 9.5, longitude: '38.50' }, { woreda: 'ET040404', kebele: '01' }]) {
+    assert.equal((await from(same)).geo_lowest_level_value_id, '40404888003');
   }
 });
