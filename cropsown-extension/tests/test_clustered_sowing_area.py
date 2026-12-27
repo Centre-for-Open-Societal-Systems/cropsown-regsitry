@@ -162,6 +162,23 @@ def test_clustered_harvest_duplicate_is_refused_without_cluster_land_id():
         G2PRegisterDomainServiceHarvest()._validate_no_duplicate_cluster(rows)
 
 
+def test_clustered_harvest_same_name_on_different_cluster_lands_is_allowed():
+    rows = [
+        {"cluster_status": ["CLUSTERED"], "cluster_name": "FPC 1", "cluster_land_id": "C1", "season": "MEHER"},
+        {"cluster_status": ["CLUSTERED"], "cluster_name": "FPC 1", "cluster_land_id": "C2", "season": "MEHER"},
+    ]
+    G2PRegisterDomainServiceHarvest()._validate_no_duplicate_cluster(rows)
+
+
+def test_clustered_harvest_same_name_on_same_cluster_land_is_refused():
+    rows = [
+        {"cluster_status": ["CLUSTERED"], "cluster_name": "FPC 1", "cluster_land_id": "C1", "season": "MEHER"},
+        {"cluster_status": ["CLUSTERED"], "cluster_name": "FPC 1", "cluster_land_id": "C1", "season": "MEHER"},
+    ]
+    with pytest.raises(G2PRegistryException, match="Duplicate cluster harvest entries"):
+        G2PRegisterDomainServiceHarvest()._validate_no_duplicate_cluster(rows)
+
+
 def test_recorded_cluster_land_total_applies_when_rows_leave_total_blank():
     session = Session(clusters={"g2p_intake_form_cultivation_clusters": 30.0})
     rows = [

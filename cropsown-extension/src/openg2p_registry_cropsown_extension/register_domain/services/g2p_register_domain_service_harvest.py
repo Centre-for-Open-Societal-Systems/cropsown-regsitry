@@ -111,11 +111,13 @@ class G2PRegisterDomainServiceHarvest(G2PRegisterDomainService):
         await run_previous_section_validation(validate_harvest_against_sowing, active_records, session)
 
     def _validate_no_duplicate_cluster(self, records: list[dict]) -> None:
-        seen: set[tuple[str, str, str]] = set()
+        seen: set[tuple[str, str, str, str]] = set()
         for record in records:
+            commodity = str(record.get("commodity") or "").strip()
             cluster_name = str(record.get("cluster_name") or "").strip()
             land_id = str(record.get("land_id") or "").strip()
-            if not cluster_name and not land_id:
+            cluster_land_id = str(record.get("cluster_land_id") or "").strip()
+            if not commodity and not cluster_name and not land_id and not cluster_land_id:
                 continue
             season = str(record.get("season") or record.get("cluster_season") or record.get("production_season") or "").strip()
             raw_cs = record.get("cluster_status")
@@ -127,7 +129,7 @@ class G2PRegisterDomainServiceHarvest(G2PRegisterDomainService):
 
             if not is_clustered:
                 continue
-            key = (cluster_name, season, land_id)
+            key = (cluster_name, season, land_id, cluster_land_id)
             if key in seen:
                 validation_error("Duplicate cluster harvest entries for the same season, land and cluster are not allowed")
             seen.add(key)
@@ -259,11 +261,13 @@ class G2PRegisterDomainServiceHarvest(G2PRegisterDomainService):
                 params["land_id"] = land_id
             res = await session.execute(text(query), params)
             rows = res.fetchall()
-            matches = [r for r in rows if is_clustered or not str(commodity or "").strip()
-                       or not r[1] or commodity_matches(commodity, r[1])]
-            crop_matches = [r for r in matches if r[1] and commodity_matches(commodity, r[1])]
-            if crop_matches:
-                matches = crop_matches
+            matches = rows
+            if not is_clustered and str(commodity or "").strip():
+                matching_crop_rows = [r for r in rows if r[1] and commodity_matches(commodity, r[1])]
+                if matching_crop_rows:
+                    matches = matching_crop_rows
+                else:
+                    matches = [r for r in rows if not r[1]]
             if matches:
                 prior_stage = "Sowing Date"
                 prior_date = earliest_date(row[0] for row in matches)

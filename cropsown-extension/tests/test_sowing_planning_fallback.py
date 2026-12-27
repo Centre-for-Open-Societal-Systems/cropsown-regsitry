@@ -197,3 +197,12 @@ def test_harvest_domain_service_prefers_matching_crop_over_blank_crop(monkeypatc
     with pytest.raises(G2PRegistryException):
         asyncio.run(G2PRegisterDomainServiceHarvest()._validate_harvest_after_sowing(
             record, DomainDateSession("g2p_register_sowings", rows)))
+
+
+def test_clustered_harvest_domain_service_uses_earliest_date_across_crop_rows(monkeypatch):
+    rows = [("2026-06-01", None), ("2026-07-01", "CROP_TEFF")]
+    record = {"cluster_status": ["CLUSTERED"], "cluster_land_id": "CL1", "cluster_name": "FPC",
+              "commodity": "CROP_TEFF", "cluster_harvest_date": "2026-06-15",
+              "link_internal_record_id": "crop-1"}
+    domain_date_check(G2PRegisterDomainServiceHarvest()._validate_harvest_after_sowing,
+                      "g2p_register_sowings", rows, record, monkeypatch)
