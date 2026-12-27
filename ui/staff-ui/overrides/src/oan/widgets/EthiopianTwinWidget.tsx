@@ -1,6 +1,6 @@
 'use client';
 
-import { createElement, useEffect, useRef } from 'react';
+import { createElement, useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import {
     formatInCalendar,
@@ -9,6 +9,7 @@ import {
     setValue,
     setValueByPath,
     setValues,
+    useWidgetEventBus,
     type WidgetRootState,
 } from '@openg2p/registry-widgets';
 
@@ -20,6 +21,7 @@ import {
 export function EthiopianTwinWidget({ config }: { config: Record<string, any> }) {
     const dispatch = useDispatch();
     const { t } = useWidgetContext();
+    const eventBus = useWidgetEventBus();
     const values = useSelector((state: WidgetRootState) => state.widget.values);
     const source = String(config['widget-gregorian-field']);
     const path = config['widget-data-path'] as string | undefined;
@@ -30,29 +32,46 @@ export function EthiopianTwinWidget({ config }: { config: Record<string, any> })
         : values[widgetId.slice(0, -String(config['column-key']).length) + source];
     const twin = (date && formatInCalendar(String(date), 'ethiopic')) || null;
     const stored = (path ? getValueByPath(values, path) : values[widgetId]) || null;
-    const previousSource = useRef<{ widgetId: string; date: unknown } | null>(null);
-    const sourceChanged = !previousSource.current || previousSource.current.widgetId !== widgetId
-        ? false
-        : !Object.is(previousSource.current.date, date);
-    if (!previousSource.current || previousSource.current.widgetId !== widgetId || sourceChanged) {
-        previousSource.current = { widgetId, date };
-    }
-    // Existing records can predate their Ethiopian twin. Derive it for display
-    // without making an untouched record dirty; write only after the source
-    // date changes in this editing session, and only for schema-backed fields.
-    const saveTwin = config['widget-twin-save'] === true && sourceChanged;
+    const sourceField = source.split('.').at(-1) ?? source;
+    const twinKey = String(config['column-key'] ?? `${sourceField}_ec`);
+    const sourceWidgetId = widgetId.endsWith(twinKey)
+        ? `${widgetId.slice(0, -twinKey.length)}${sourceField}`
+        : sourceField;
+    const [staffChange, setStaffChange] = useState<{ widgetId: string; value: unknown } | null>(null);
+    const lastSeenSource = useRef<{ widgetId: string; date: unknown } | null>(null);
+    const changedInSession = useRef(false);
+
+    useEffect(() => eventBus?.subscribe('widget:change', (event) => {
+        if (event.widgetId === sourceWidgetId) {
+            setStaffChange({ widgetId: event.widgetId, value: event.value });
+        }
+    }), [eventBus, sourceWidgetId]);
 
     useEffect(() => {
+        const previous = lastSeenSource.current;
+        if (!previous || previous.widgetId !== widgetId) {
+            lastSeenSource.current = { widgetId, date };
+            changedInSession.current = false;
+        } else if (!Object.is(previous.date, date)) {
+            lastSeenSource.current = { widgetId, date };
+            // WidgetProvider hydrates records with setValues. Only the platform's
+            // widget:change event identifies a date change made by staff.
+            if (staffChange?.widgetId === sourceWidgetId && Object.is(staffChange.value, date)) {
+                changedInSession.current = true;
+            }
+        }
+
+        const saveTwin = config['widget-twin-save'] === true && changedInSession.current;
         // DialogTableWidget seeds every configured column with null, even when
-        // an existing row never had that field. Remove that placeholder so an
-        // untouched row stays byte-for-byte equivalent to its baseline.
-        if (!saveTwin && !path && Object.prototype.hasOwnProperty.call(values, widgetId) && values[widgetId] === null) {
+        // an existing row never had that field. Remove only an untouched
+        // placeholder; an actual clear must keep null so it clears stored text.
+        if (!changedInSession.current && !path && Object.prototype.hasOwnProperty.call(values, widgetId) && values[widgetId] === null) {
             dispatch(setValue({ widgetId, value: undefined as never }));
             return;
         }
         if (!saveTwin || stored === twin) return;
         dispatch(path ? setValues(setValueByPath({}, path, twin) as never) : setValue({ widgetId, value: twin }));
-    }, [dispatch, path, saveTwin, stored, twin, values, widgetId]);
+    }, [config, date, dispatch, path, sourceWidgetId, staffChange, stored, twin, values, widgetId]);
 
     const labelKey = String(config['widget-label'] ?? '');
     const label = (labelKey && t?.(labelKey)) || labelKey;

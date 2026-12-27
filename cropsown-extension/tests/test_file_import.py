@@ -681,3 +681,15 @@ def test_a_planning_location_without_administrative_units_reaches_the_record():
     result = render('planning', {**BASE, **NEEDED['planning'], 'land_id': 'L1', 'latitude': '9.0', 'longitude': '38.7'})
     lookup = result['crop_farmer_lookup'][0]
     assert (lookup['latitude'], lookup['longitude']) == ('9.0', '38.7')
+
+
+@pytest.mark.parametrize('undefined', ENVIRONMENTS)
+def test_harvest_ethiopian_date_is_not_a_file_column(undefined):
+    assert 'harvest_date_ec' not in header('harvesting')
+    with pytest.raises(UndefinedError, match='Unexpected columns: harvest_date_ec'):
+        render('harvesting', {
+            **BASE,
+            **NEEDED['harvesting'],
+            'land_id': 'L1',
+            'harvest_date_ec': '2016-01-01',
+        }, undefined)

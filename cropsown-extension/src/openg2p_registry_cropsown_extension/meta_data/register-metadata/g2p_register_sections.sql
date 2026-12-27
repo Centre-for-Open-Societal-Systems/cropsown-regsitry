@@ -1717,12 +1717,12 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         },
         {
          "widget": "oan-ethiopian-twin",
-         "column-key": "planned_date_ec",
+         "column-key": "actual_cultivation_date_ec",
          "widget-gregorian-field": "actual_cultivation_date",
          "widget-type": "input",
          "widget-label": "actual_cultivation_date_ec",
          "widget-readonly": true,
-         "widget-data-path": "planned_date_ec",
+         "widget-data-path": "actual_cultivation_date_ec",
          "column-group": "Cultivation details",
          "column-visible-in-table": false
         },
