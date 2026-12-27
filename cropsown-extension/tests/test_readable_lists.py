@@ -26,7 +26,8 @@ SRC = Path(importlib.import_module(PACKAGE).__file__).parent
 META = SRC / "meta_data"
 LOADER = SRC.parents[2] / "docker" / "db-seed" / "load_sample_data.py"
 DOMAIN = SRC.parents[2] / "translation" / "domain.json"
-plain = importlib.import_module(PACKAGE + ".register_domain.services.plain_text")`r`nfield_rules = importlib.import_module(PACKAGE + ".register_domain.services.field_rules")
+plain = importlib.import_module(PACKAGE + ".register_domain.services.plain_text")
+field_rules = importlib.import_module(PACKAGE + ".register_domain.services.field_rules")
 INTAKE_FORMS = {
     "5bf0068c-ce19-46f8-874c-7147997f793b": "Crop 1 planning intake",
     "6be15ab9-0f1b-4c38-995f-395d52a1b17a": "Crop 2 cultivation intake",
