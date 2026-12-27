@@ -203,7 +203,9 @@ test('a partial FAN hit is not accepted, stored FAN whitespace is ignored, and m
   assert.deepEqual(await ask({ fan: '9000000000000011' }), { status: 404, body: { code: 'FARMER_NOT_FOUND' } });
   farmerRegistry({ search: [[{ ...farmer, foundational_id: '9000 0000 0000 0011' }]] });
   assert.equal((await ask({ fan: '9000000000000011' })).status, 200);
-  farmerRegistry({ search: [[{ ...farmer, foundational_id: undefined }]] });
+  const withoutFoundationalId = { ...farmer };
+  delete withoutFoundationalId.foundational_id;
+  farmerRegistry({ search: [[withoutFoundationalId]] });
   assert.deepEqual(await ask({ fan: '9000000000000011' }), { status: 502, body: { code: 'UNAVAILABLE' } });
 });
 
