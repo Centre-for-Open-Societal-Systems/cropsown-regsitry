@@ -126,6 +126,7 @@ function landOf(row: Row) {
 		zone: place.zone ?? null,
 		woreda: place.woreda ?? null,
 		kebele: place.kebele ?? value(row.land_kebele),
+		other_kebele: value(row.other_land_kebele),
 		latitude: value(row.latitude),
 		longitude: value(row.longitude),
 		land_use: value(row.current_land_use),

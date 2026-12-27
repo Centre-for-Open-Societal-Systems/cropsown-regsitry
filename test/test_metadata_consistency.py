@@ -95,7 +95,7 @@ def test_active_response_templates_are_seeded():
 # --- the four crop forms -------------------------------------------------------------------------------------------
 
 STAFF = {"da_name", "da_mobile_number", "supervisor_name", "supervisor_mobile_number"}
-LAND = ["land_area", "ownership_type", "soil_fertility_type", "region", "zone", "woreda", "kebele", "map_location",
+LAND = ["land_area", "ownership_type", "soil_fertility_type", "region", "zone", "woreda", "kebele", "other_kebele",
         "latitude", "longitude"]
 CLUSTER_LAND = ["cluster_region", "cluster_zone", "cluster_woreda", "cluster_kebele", "cluster_latitude",
                 "cluster_longitude"]
@@ -112,7 +112,7 @@ PAIRS = {
                             "cluster_area_harvested": "cluster_area_sown"},
 }
 # Shown in the row window only: a map that fills other columns, and the season of the crop record on a Harvest row.
-NOT_STORED = {"map_location", "crop_map_location"}
+NOT_STORED = {"crop_map_location"}
 NOT_STORED_IN_HARVEST = {"season", "cluster_season"}
 
 

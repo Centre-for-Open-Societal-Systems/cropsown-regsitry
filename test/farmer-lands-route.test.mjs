@@ -45,7 +45,7 @@ const farmer = {
 const land = {
   internal_record_id: 'land-1', link_internal_record_id: 'farmer-1', record_status: 'ACTIVE', record_name: 'Abebe Kebede plot', created_by: 'nina.patel',
   land_id: 'DEMO-LAND-0001', area_in_hectare: 1.25, land_size: 5, unit: 'TIMAD', land_ownership_type: 'owner', soil_fertility: 'High',
-  current_land_use: 'Rain fed annual crops', land_kebele: 'Bensa 01', latitude: 6.5, longitude: 38.75, certificate_storage_id: 'certificate-1', documents: [{ url: 'x' }],
+  current_land_use: 'Rain fed annual crops', land_kebele: 'Bensa 01', other_land_kebele: 'Bensa Gudo', latitude: 6.5, longitude: 38.75, certificate_storage_id: 'certificate-1', documents: [{ url: 'x' }],
   geo_lowest_level_value_id: '160407001001',
   geo_code_hierarchy_json: { hierarchy: [
     { level_mnemonic: 'region', level_value_mnemonic: 'Sidama', level_value_id: 'ET16' },
@@ -115,7 +115,8 @@ test('a land comes with the land fields only, its places as codes', async () => 
   farmerRegistry();
   assert.deepEqual(await ask(), { status: 200, body: { lands: [{
     record_id: 'land-1', land_id: 'DEMO-LAND-0001', land_area: 1.25, ownership_type: 'owner', soil_fertility_type: 'High',
-    region: 'ET16', zone: 'ET1604', woreda: 'ET160407', kebele: '160407001001', latitude: 6.5, longitude: 38.75, land_use: 'Rain fed annual crops',
+    region: 'ET16', zone: 'ET1604', woreda: 'ET160407', kebele: '160407001001', other_kebele: 'Bensa Gudo', latitude: 6.5, longitude: 38.75,
+    land_use: 'Rain fed annual crops',
   }] } });
 });
 
@@ -149,7 +150,7 @@ test('a land with nothing filled in gives nulls, and its kebele text when it has
   const { body: { lands } } = await ask();
   assert.deepEqual(lands[0], {
     record_id: 'land-2', land_id: null, land_area: 0, ownership_type: null, soil_fertility_type: null, region: null, zone: null, woreda: null,
-    kebele: 'Bensa 01', latitude: null, longitude: null, land_use: null,
+    kebele: 'Bensa 01', other_kebele: null, latitude: null, longitude: null, land_use: null,
   });
   assert.deepEqual([lands[1].woreda, lands[1].kebele], ['ET160407', 'Bensa 01']);
   assert.deepEqual([lands[2].woreda, lands[2].kebele], [null, 'Bensa 01']);

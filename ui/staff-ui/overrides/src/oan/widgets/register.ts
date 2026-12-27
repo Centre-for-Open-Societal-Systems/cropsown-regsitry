@@ -24,11 +24,12 @@ import { RecordLinkWidget } from './RecordLinkWidget';
 widgetRegistry.register({ widget: 'parent-lookup', component: RecordLinkWidget as never });
 
 // Date fields that turn grey with an earlier record, and the row table around the crop rows that
-// fill themselves from the farmer's land and the earlier record; without the marks both render as before.
+// fill themselves from the farmer's land and the earlier record, or around the infestation incidents, whose
+// land comes from the Sowing rows; without the marks both render as before.
 import { OanDateWidget } from './OanDateWidget';
 widgetRegistry.register({ widget: 'date', component: OanDateWidget as never });
-import { OanDialogTableWidget } from './RowFill';
-widgetRegistry.register({ widget: 'dialog-table', component: OanDialogTableWidget as never });
+import { OanTableWidget } from './IncidentTable';
+widgetRegistry.register({ widget: 'dialog-table', component: OanTableWidget as never });
 
 // The Ethiopian-calendar date popup is lifted out of clipping ancestors (the dialog
 // body, table scrollers), so it opens fully visible; one fix covers every date entry.
@@ -39,3 +40,8 @@ installCalendarPopupPlacement();
 // fields marked "oan-farmer-lookup" / "oan-plan-pick"; every other text field renders as before.
 import { OanTextWidget } from './OanTextWidget';
 widgetRegistry.register({ widget: 'text', component: OanTextWidget as never });
+
+// Replaces the native multi-select with a pass-through that closes its list after a tick and keeps the
+// list under its field when the row dialog grows (Cluster / non cluster status, Land preparation method).
+import { OanMultiSelectWidget } from './OanMultiSelectWidget';
+widgetRegistry.register({ widget: 'multi-select', component: OanMultiSelectWidget as never });
