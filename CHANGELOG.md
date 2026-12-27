@@ -8,6 +8,8 @@ the git log and the pull requests.
 
 ### Fixed
 
+- The ARTI logo in the staff portal header shows 32 px tall and no longer overflows the header: openg2p-data is
+  pinned to `228300d` (its PR #120; was `7c216d4`).
 - A crop record now gets its place (or keeps the kebele name when no single match exists) when a picked land has only a kebele name or a kebele name under a woreda instead of a code. Row saves wait in order so a slow look-up cannot overwrite a newer place.
 
 ### Removed
