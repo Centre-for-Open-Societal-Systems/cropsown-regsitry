@@ -149,6 +149,20 @@ test('the approved cluster plan list is rendered directly below the Land ID choi
   assert.match(fields.slice(plans, label), /break-words/);
 });
 
+test('Sowing pest occurrence fields are optional selects with the same boolean values and row rules', () => {
+  const columns = tablesOf().flatMap((table) => table).filter((column) =>
+    ['has_pest_disease', 'cluster_has_pest_disease'].includes(column['column-key']));
+  assert.equal(columns.length, 2);
+  for (const column of columns) {
+    assert.equal(column.widget, 'select');
+    assert.equal(column['widget-required'] ?? false, false);
+    assert.deepEqual(column['widget-data-source'].options, [
+      { label: 'Yes', value: true }, { label: 'No', value: false },
+    ]);
+    assert.equal(column['widget-data-options'].condition.operator, 'contains');
+  }
+});
+
 test('another plan changes the Cluster ID and the details; what the first alone had goes', () => {
   const [first] = plansOf(planRow());
   const [second] = plansOf(planRow({ internal_record_id: 'p2', cluster_id: 'CLTR/2026/00008', cluster_name: 'South cluster', leader: null }));

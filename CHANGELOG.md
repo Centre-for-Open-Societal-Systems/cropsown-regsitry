@@ -18,6 +18,7 @@ the git log and the pull requests.
 
 ### Changed
 
+- Sowing Pest / Disease Occurrence in crop and cluster rows is a Yes/No dropdown with an empty Select choice.
 - Cluster rows no longer compare their Land ID with the first crop row when the intake contains multiple lands.
 - The FAN field shows its 16-digit help text on hover.
 - Several Crop services starting at the same time no longer fail while old text columns are converted to lists.

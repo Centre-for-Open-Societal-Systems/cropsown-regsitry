@@ -4546,7 +4546,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "CLUSTERED", "operator": "contains"}}
         },
         {
-         "widget": "radio",
+         "widget": "select",
          "column-key": "cluster_has_pest_disease",
          "widget-type": "input",
          "column-group": "Cluster details",
@@ -4967,7 +4967,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}}
         },
         {
-         "widget": "radio",
+         "widget": "select",
          "column-key": "has_pest_disease",
          "widget-type": "input",
          "column-group": "Sowing Details",
