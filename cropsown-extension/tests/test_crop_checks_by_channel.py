@@ -34,7 +34,7 @@ CASES = {
     "another region": ([("planning", {})], "cultivation", [{**NO, "region": "ET07"}], None),
     "a crop nobody recorded": ([("cultivation", NO)], "sowing", [{**NO, "commodity": "CROP_MAIZE"}],
                                "is not recorded for Land ID"),
-    "soil outside the list": ([], "planning", [{"soil_fertility_type": "Medium"}], "from the list"),
+    "soil outside the list": ([], "planning", [{"soil_fertility_type": "Medium"}], "not a value of SOIL_FERTILITY"),
     "ownership outside the list": ([], "sowing", [{**NO, "ownership_type": "Family land"}], "from the list"),
     "no total area": ([], "cultivation", [{**NO, **NO_AREA}], "Enter Total land area first"),
     "clustered without a total area": ([], "sowing", [{**NO, **NO_AREA, **CLUSTERED}],
