@@ -116,6 +116,9 @@ test("a picked plan's dates are kept: dates set together with the season are not
   assert.equal(datesCameWithSeason(filled, { season: 'SEASON_BELG', start: '2026-06-01', end: '2026-09-30' }), false);
   assert.equal(datesCameWithSeason(null, filled), false);
   assert.equal(datesCameWithSeason(filled, filled), false);
+  // A plan may hold only one of the two dates; that one is kept too.
+  assert.equal(datesCameWithSeason(before, { season: 'SEASON_MEHER', start: '2026-06-10', end: '' }), true);
+  assert.equal(datesCameWithSeason(before, { season: 'SEASON_MEHER', start: '', end: '2026-10-05' }), true);
   const hook = readFileSync(new URL('../ui/staff-ui/overrides/src/oan/widgets/useSeasonDates.ts', import.meta.url), 'utf8');
   assert.match(hook, /if \(changed && datesCameWithSeason\(lastRender\.current, \{ season, start, end \}\)\) \{/);
 });

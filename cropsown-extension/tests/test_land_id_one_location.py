@@ -1,7 +1,8 @@
 """A Land ID has one location for a farmer: rows giving a location for the same Land ID
 (Planning, Cultivation, Independent Sowing and Harvest) must agree on Region, Zone, Woreda and
 Kebele, within the rows saved, with the intake's other sections and with the farmer's
-registered crop records. Only levels both rows fill in are compared."""
+registered crop records. Only levels both rows fill in are compared, and only on rows an ODK, file or
+other template marked in sync_id: a form row takes the location as the Farmer Registry holds it."""
 import asyncio
 from types import SimpleNamespace
 
@@ -22,7 +23,7 @@ B = {"region": "ET07", "zone": "ET0701", "woreda": "ET070101", "kebele": "ET0701
 
 def plan(commodity, location, land_id="LAND-001"):
     return {"land_id": land_id, "season": "SEASON_MEHER", "production_season": "SEASON_MEHER", "commodity": commodity, "land_area": 2,
-            "planned_area": 1, **location}
+            "planned_area": 1, "sync_id": "INGESTED", **location}
 
 
 def refused(call):
@@ -51,7 +52,8 @@ def test_only_levels_both_rows_fill_in_are_compared():
 
 
 def test_the_clustered_side_and_deleted_rows_are_not_compared():
-    clustered = {"cluster_status": ["CLUSTERED"], "cluster_land_id": "LAND-001", "land_id": "LAND-001", **B}
+    clustered = {"cluster_status": ["CLUSTERED"], "cluster_land_id": "LAND-001", "land_id": "LAND-001", "sync_id": "INGESTED",
+                 **B}
     land_location.validate_rows_one_location([plan("CROP_TEFF", A), clustered])
     land_location.validate_rows_one_location([plan("CROP_TEFF", A), {**plan("CROP_BARLEY", B), "_delete": True}])
 
@@ -93,6 +95,21 @@ def test_a_location_the_farmers_records_give_differently_is_refused():
 def test_a_location_another_section_of_the_intake_gives_differently_is_refused():
     rows = {"g2p_intake_form_plannings": [location_row("LAND-001", A)]}
     assert "in Planning of this intake" in refused(lambda: check(rows, [plan("CROP_TEFF", B)], own="sowings"))
+
+
+@pytest.mark.parametrize("name", ["Bensa 01", "Example kebele", " example "])
+def test_a_stored_kebele_name_alone_does_not_refuse_codes(name):
+    alone = {"kebele": name}
+    check({**FARMER, "g2p_register_cultivations": [location_row("LAND-001", alone, "cult-1")]}, [plan("CROP_TEFF", A)])
+    check({"g2p_intake_form_plannings": [location_row("LAND-001", alone)]}, [plan("CROP_TEFF", A)], own="sowings")
+
+
+@pytest.mark.parametrize("stored", [
+    {"kebele": "ET07010101"}, {"kebele": "40404888003"}, {"kebele": "03113151299_pula_new"},
+    {**A, "kebele": "Example kebele"}, {"region": "ET07"}])
+def test_any_other_stored_location_is_still_compared(stored):
+    rows = {**FARMER, "g2p_register_cultivations": [location_row("LAND-001", stored, "cult-1")]}
+    assert "is already recorded with" in refused(lambda: check(rows, [plan("CROP_TEFF", A)]))
 
 
 def test_the_sections_own_saved_rows_and_the_record_being_edited_are_skipped():
