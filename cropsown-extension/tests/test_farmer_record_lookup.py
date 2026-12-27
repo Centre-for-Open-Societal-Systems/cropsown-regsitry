@@ -191,7 +191,11 @@ class FarmerRecordLookupDatabaseTests(NativeDbFixture):
             self.assertEqual(found[0], [parent])
             await self.save(session, stage, submission_id, row)
             if stage != "planning":
+                # A form row may carry another total area; marked as the templates mark theirs, it may not.
                 changed = {**row, "land_area": 20, "is_land_recorded": False}
+                if channel == "web":
+                    await self.save(session, stage, submission_id, changed)
+                    changed["sync_id"] = "INGESTED"
                 self.assertIn("Total land area (20", await self.refusal(session, stage, submission_id, changed))
 
             # Ingest after approval: Submit has given the intake its Farmer ID; it joins the record.
@@ -273,7 +277,8 @@ class FarmerRecordLookupDatabaseTests(NativeDbFixture):
                 await self.add(session, models.G2PRegisterPlanning, **EARLIER["planning"], region=region,
                                link_internal_record_id=record_id, record_status="ACTIVE")
             submission_id = await self.submission(session, {"farmer_id": F})
-            await check(session, [{"land_id": "9657", "region": "ET04"}], submission_id, "cultivations")
+            row = {"land_id": "9657", "sync_id": "INGESTED"}  # marked, as an ODK or file row is
+            await check(session, [{**row, "region": "ET04"}], submission_id, "cultivations")
             with self.assertRaises(Exception) as caught:
-                await check(session, [{"land_id": "9657", "region": "ET07"}], submission_id, "cultivations")
+                await check(session, [{**row, "region": "ET07"}], submission_id, "cultivations")
             self.assertIn("Region 'ET04'", getattr(caught.exception, "message", str(caught.exception)))

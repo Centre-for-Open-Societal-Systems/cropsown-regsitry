@@ -127,6 +127,27 @@ test('the select override applies the crop filter before anything else', () => {
 
 test('a new category\'s crops reach the select, which loads its options only once', () => {
   const hook = read('ui/staff-ui/overrides/src/oan/widgets/useCropFilter.ts');
-  assert.match(hook, /dispatch\(setDataSource\(\{ widgetId, data: options \} as never\)\)/);
-  assert.match(hook, /\}, \[optionsKey, widgetId\]\);/);
+  assert.match(hook, /useOptions\(widgetId, options\);/);
+  // The platform's own load of the full list may answer last: the store is watched, not written once.
+  const options = read('ui/staff-ui/overrides/src/oan/widgets/useOptions.ts');
+  assert.match(options, /if \(options && !sameOptions\(current, options\)\) dispatch\(setDataSource\(/);
+  assert.match(options, /\}, \[current, dispatch, options, widgetId\]\);/);
+  // While the crops are being read there is no crop to choose either.
+  assert.match(hook, /cropOptions\(crops \?\? \[\], category, crop\)/);
+});
+
+test("a picked plan's crop and details are kept, not replaced by Master Data's (G2R-924)", async () => {
+  const { fromPick, keepPicked } = await import('../ui/staff-ui/overrides/src/oan/widgets/cropFilter.ts');
+  const cells = { 'r-commodity': 'CROP_MAIZE', 'r-crop_category': 'cereals', 'r-local_name': 'Bokolo', 'r-scientific_name': 'Zea mays L.' };
+  const pick = (cropChanged, crop = 'CROP_MAIZE', category = 'cereals') =>
+    fromPick(cells, 'r-commodity', 'r-crop_category', crop, category, cropChanged);
+  assert.equal(pick(true), true);
+  assert.equal(pick(true, 'CROP_MAIZE', ''), true, 'a plan without a category keeps its crop');
+  assert.equal(pick(false, 'CROP_MAIZE', 'pulses'), false, 'the user changed the category afterwards');
+  assert.equal(pick(true, 'CROP_TEFF'), false, 'the user chose another crop');
+  assert.equal(fromPick(undefined, 'r-commodity', 'r-crop_category', 'CROP_MAIZE', 'cereals', true), false);
+  const details = { 'r-local_name': null, 'r-scientific_name': 'Zea mays', 'r-cropping_system': 'CS_MONO' };
+  assert.deepEqual(keepPicked(details, cells, cells), { 'r-cropping_system': 'CS_MONO' });
+  const hook = read('ui/staff-ui/overrides/src/oan/widgets/useCropFilter.ts');
+  assert.match(hook, /keepPicked\(/);
 });
