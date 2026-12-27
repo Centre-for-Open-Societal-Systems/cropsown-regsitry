@@ -5,7 +5,7 @@ import test from 'node:test';
 
 // The app's build adds the extension; Node does not.
 registerHooks({ resolve: (name, context, next) => next(name === './geoChain' ? `${name}.ts` : name, context) });
-const { createPlaceQueue, landLocation, registerOf, rowsLeft } = await import('../ui/staff-ui/overrides/src/oan/widgets/landLocation.ts');
+const { landLocation, registerOf, rowsLeft } = await import('../ui/staff-ui/overrides/src/oan/widgets/landLocation.ts');
 
 const LEVELS = [
   { level_id: 'l1', level_mnemonic: 'REGION', parent_level_id: null },
@@ -87,7 +87,14 @@ test('the same unit keeps the saved chain without asking, also one saved as text
   assert.ok(asked.length);
 });
 
-test('shortcut keeps unchanged resolved or unmatched kebele names, never a changed land', async () => {
+test('for a kebele name Master Data is always asked, and saved chain is reused only when Master Data fails', async () => {
+  const levels = [
+    { level_id: 'l0', level_mnemonic: 'country', parent_level_id: null },
+    { level_id: 'l1', level_mnemonic: 'region', parent_level_id: 'l0' },
+    { level_id: 'l2', level_mnemonic: 'zone', parent_level_id: 'l1' },
+    { level_id: 'l3', level_mnemonic: 'woreda', parent_level_id: 'l2' },
+    { level_id: 'l4', level_mnemonic: 'kebele', parent_level_id: 'l3' },
+  ];
   const fullChain = {
     lowest_level_value_id: '41703888011',
     hierarchy: [
@@ -98,30 +105,60 @@ test('shortcut keeps unchanged resolved or unmatched kebele names, never a chang
       { level_id: 'l4', level: 'kebele', level_mnemonic: 'kebele', level_value_id: '41703888011', level_value_mnemonic: 'Gorbi Arba' },
     ],
   };
-  const never = async () => assert.fail('Master Data was asked');
   const savedResolved = { geo_lowest_level_value_id: '41703888011', geo_code_hierarchy_json: fullChain, kebele_name: 'Gorbi Arba' };
-  const kept = await landLocation([{ kebele: '  gorbi   arba ' }], savedResolved, never);
+  const down = async () => ({ status: 503, json: async () => ({}) });
+
+  // Master Data fails or times out: keep saved chain when kebele name and all land codes match.
+  const kept = await landLocation([{ kebele: '  gorbi   arba ' }], savedResolved, down, 20);
   assert.deepEqual(kept.geo_code_hierarchy_json, fullChain);
   assert.equal(kept.kebele_name, null);
 
-  // Unmatched kebele under a valid woreda keeps the woreda chain + kebele_name when unchanged.
   const woredaChain = { lowest_level_value_id: 'ET041703', hierarchy: fullChain.hierarchy.slice(0, 4) };
   const savedPartial = { geo_lowest_level_value_id: 'ET041703', geo_code_hierarchy_json: woredaChain, kebele_name: 'Bensa 01' };
   const unchanged = { region: 'ET04', zone: 'ET0417', woreda: 'ET041703', kebele: 'Bensa 01' };
-  const keptPartial = await landLocation([unchanged], savedPartial, never);
+  const keptPartial = await landLocation([unchanged], savedPartial, down, 20);
   assert.deepEqual(keptPartial.geo_code_hierarchy_json, woredaChain);
   assert.equal(keptPartial.kebele_name, 'Bensa 01');
 
   // Changed kebele or woreda never keeps anything of the old place when Master Data is down.
-  const down = async () => ({ status: 503, json: async () => ({}) });
-  const changedKebele = await landLocation([{ ...unchanged, kebele: 'Other' }], savedPartial, down, 20);
-  assert.deepEqual(changedKebele, { ...EMPTY, kebele_name: 'Other' });
-  const changedWoreda = await landLocation([{ ...unchanged, woreda: 'ET010104' }], savedPartial, down, 20);
-  assert.deepEqual(changedWoreda, { ...EMPTY, kebele_name: 'Bensa 01' });
+  assert.deepEqual(await landLocation([{ ...unchanged, kebele: 'Other' }], savedPartial, down, 20), { ...EMPTY, kebele_name: 'Other' });
+  assert.deepEqual(await landLocation([{ ...unchanged, woreda: 'ET010104' }], savedPartial, down, 20), { ...EMPTY, kebele_name: 'Bensa 01' });
+  // When kebele is dropped, the woreda code matches the saved lowest unit and kebele_name is cleared.
   const droppedKebele = await landLocation([{ ...unchanged, kebele: null }], savedPartial, down, 20);
-  assert.deepEqual(droppedKebele, EMPTY);
-  const changedFromResolved = await landLocation([{ kebele: 'Other' }], savedResolved, down, 20);
-  assert.deepEqual(changedFromResolved, { ...EMPTY, kebele_name: 'Other' });
+  assert.equal(droppedKebele.geo_lowest_level_value_id, 'ET041703');
+  assert.equal(droppedKebele.kebele_name, null);
+  assert.deepEqual(await landLocation([{ kebele: 'Other' }], savedResolved, down, 20), { ...EMPTY, kebele_name: 'Other' });
+
+  // Saved place of a full land in "Selam", changed to kebele-only "Selam" which occurs twice: must ask Master Data and return no chain.
+  const selamChain = {
+    lowest_level_value_id: '99900000001',
+    hierarchy: [
+      ...fullChain.hierarchy.slice(0, 4),
+      { level_id: 'l4', level: 'kebele', level_mnemonic: 'kebele', level_value_id: '99900000001', level_value_mnemonic: 'Selam' },
+    ],
+  };
+  let asked = 0;
+  const twoSelams = async (url, body) => {
+    asked += 1;
+    if (url.endsWith('get-all-g2p-geo-levels')) return { status: 200, json: async () => levels };
+    if (body.level_id === 'l4') {
+      return {
+        status: 200,
+        json: async () => [
+          { level_value_id: '99900000001', level_id: 'l4', level_value_mnemonic: 'Selam', parent_level_value_id: 'ET041703' },
+          { level_value_id: '99900000002', level_id: 'l4', level_value_mnemonic: 'Selam', parent_level_value_id: 'ET010104' },
+        ],
+      };
+    }
+    return { status: 200, json: async () => [] };
+  };
+  const changedToDup = await landLocation(
+    [{ kebele: 'Selam' }],
+    { geo_lowest_level_value_id: '99900000001', geo_code_hierarchy_json: selamChain, kebele_name: 'Selam' },
+    twoSelams,
+  );
+  assert.ok(asked > 0);
+  assert.deepEqual(changedToDup, { ...EMPTY, kebele_name: 'Selam' });
 });
 
 test('full kebele list is requested only for kebele-only rows, cached per page, and rejects cut-off lists', async () => {
@@ -221,63 +258,10 @@ test('the register of a section is read from its table or its place', () => {
   assert.equal(registerOf(table, 'geo-hierarchy'), undefined);
 });
 
-test('place queue keeps save order even when Master Data answers out of order, and a failure does not block later saves', async () => {
-  const queue = createPlaceQueue(500);
-  const written = [];
-  let releaseFirst;
-  const firstGate = new Promise((resolve) => { releaseFirst = resolve; });
-
-  const save1 = queue.enqueue(async () => {
-    await firstGate; // slow first look-up
-    written.push('first');
-  });
-  const save2 = queue.enqueue(async () => {
-    written.push('second');
-  });
-  // Even though save2 is already queued and has no wait, it must not write before save1 finishes.
-  await Promise.resolve();
-  assert.deepEqual(written, []);
-  releaseFirst();
-  await Promise.all([save1, save2]);
-  assert.deepEqual(written, ['first', 'second']);
-
-  // A failed save rejects its own caller and does not block the next save.
-  const failing = queue.enqueue(async () => { throw new Error('Section save failed'); });
-  const after = queue.enqueue(async () => { written.push('after-error'); });
-  await assert.rejects(failing, /Section save failed/);
-  await after;
-  assert.deepEqual(written, ['first', 'second', 'after-error']);
-});
-
-test('submit waits for running save and submits once; stops if the running save fails or runs late', async () => {
-  const queue = createPlaceQueue(80);
-  let submitted = 0;
-  let release;
-  const gate = new Promise((resolve) => { release = resolve; });
-  const save = queue.enqueue(() => gate);
-
-  // Two rapid Submit clicks while save is running: submit once after save finishes.
-  const click1 = queue.submit(() => { submitted += 1; });
-  const click2 = queue.submit(() => { submitted += 1; });
-  assert.equal(submitted, 0);
-  release();
-  await save;
-  assert.deepEqual(await Promise.all([click1, click2]), [true, false]);
-  assert.equal(submitted, 1);
-
-  // Running save fails: do not submit.
-  let releaseFail;
-  const failGate = new Promise((_, reject) => { releaseFail = () => reject(new Error('save failed')); });
-  const failing = queue.enqueue(() => failGate);
-  const blocked = queue.submit(() => { submitted += 1; });
-  releaseFail();
-  await assert.rejects(failing, /save failed/);
-  assert.equal(await blocked, false);
-  assert.equal(submitted, 1);
-
-  // Running save exceeds submit wait limit: do not submit.
-  const never = new Promise(() => {});
-  queue.enqueue(() => never);
-  assert.equal(await queue.submit(() => { submitted += 1; }), false);
-  assert.equal(submitted, 1);
+test('useLandPlace chains row saves in order and keeps failures from blocking the queue', () => {
+  const source = readFileSync(new URL('../ui/staff-ui/overrides/src/oan/widgets/useLandPlace.ts', import.meta.url), 'utf8');
+  assert.match(source, /const run = queue\.current\.then\(async \(\) => \{/);
+  assert.match(source, /queue\.current = run\.catch\(\(\) => \{\}\);/);
+  assert.match(source, /return run;/);
+  assert.doesNotMatch(source, /waitForSubmit|createPlaceQueue/);
 });

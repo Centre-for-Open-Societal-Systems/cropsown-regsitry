@@ -44,9 +44,8 @@ export default function IntakeFormSections({
   const t = useTranslations();
   const submit = useIncidentStop(sectionsConfig, schemaData, widgetStore, onSubmit);
 
-  const { save, steps, waitForSubmit } = useLandPlace(sectionsConfig, schemaData, showActions, onSectionSave);
+  const { save, steps } = useLandPlace(sectionsConfig, schemaData, showActions, onSectionSave);
   const saveSection = useOwnRows(sectionsConfig, schemaData, widgetStore, save); // rows keep their own fields
-  const onSubmitClick = () => waitForSubmit(submit);
 
   return (
     <RegistryWidgetProvider
@@ -75,7 +74,7 @@ export default function IntakeFormSections({
               {t('cancel')}
             </button>
             <button
-              onClick={onSubmitClick}
+              onClick={submit}
               className="px-8 py-2.5 rounded-full bg-neutral-first text-neutral-second font-bold text-[14px]
                    disabled:bg-secondary-second disabled:text-secondary-third disabled:cursor-not-allowed"
               disabled={isSubmitDisabled || !steps.length}

@@ -181,7 +181,6 @@ test('a reopened draft: its saved rows count until the form holds them, then wha
 test('the Submit of every intake form asks for the incidents, on the new form and on a reopened draft', () => {
   const shared = readFileSync(new URL('../ui/staff-ui/overrides/src/features/intake-form/components/IntakeFormSections.tsx', import.meta.url), 'utf8');
   assert.match(shared, /const submit = useIncidentStop\(sectionsConfig, schemaData, widgetStore, onSubmit\);/);
-  assert.match(shared, /const onSubmitClick = \(\) => waitForSubmit\(submit\);/);
-  assert.match(shared, /onClick=\{onSubmitClick\}/);
+  assert.match(shared, /onClick=\{submit\}/);
   assert.doesNotMatch(shared, /onClick=\{onSubmit\}/);
 });
