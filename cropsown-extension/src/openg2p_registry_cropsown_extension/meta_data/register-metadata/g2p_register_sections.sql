@@ -4986,7 +4986,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        ],
        "widget-data-add-label": "add_sowing_line",
        "widget-data-operations": {"add": true, "edit": true, "remove": true},
-       "widget-data-visible-columns": ["land_id", "cluster_land_id", "cluster_name", "cluster_id", "commodity", "area_sown", "cluster_area_sown", "sowing_date"],
+       "widget-data-visible-columns": ["land_id", "cluster_land_id", "cluster_name", "commodity", "area_sown", "cluster_area_sown", "sowing_date"],
        "widget-data-dialog-title-add": "Add Sowing",
        "widget-data-dialog-title-edit": "Edit Sowing"
       }

@@ -5,7 +5,6 @@ from seed_rows import sections, widgets
 TABLES = [
     ("cropsown_cluster_details_section_01", "cs_cluster_details_table", 5),
     ("cropsown_cultivation_cluster_details_section_01", "cs_cultivation_cluster_details_table", 5),
-    ("cropsown_sowing_details_section_01", "cs_sowing_details_table", 8),
 ]
 
 
