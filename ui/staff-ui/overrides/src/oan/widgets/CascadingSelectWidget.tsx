@@ -111,16 +111,18 @@ export function CascadingSelectWidget({ config: given }: { config: Config }) {
     if (cropBlocked) {
         return (
             <Field config={effective} required={!!effective['widget-required']}>
-                <Choices config={effective} value="" choices={[]} prompt={say('oan_crop_category_first', 'Choose a crop category first')} onPick={() => undefined} />
+                <Choices config={effective} value="" choices={[]} prompt={say('oan_crop_category_short', 'Category first')} onPick={() => undefined} />
                 <SaveError config={effective} value="" />
+                <Note>{say('oan_crop_category_first', 'Choose a crop category first.')}</Note>
             </Field>
         );
     }
     if (varietyBlocked) {
         return (
             <Field config={effective} required={!!effective['widget-required']}>
-                <Choices config={effective} value="" choices={[]} prompt={say('oan_variety_crop_first', 'Choose a crop first')} onPick={() => undefined} />
+                <Choices config={effective} value="" choices={[]} prompt={say('oan_variety_crop_short', 'Crop first')} onPick={() => undefined} />
                 <SaveError config={effective} value="" />
+                <Note>{say('oan_variety_crop_first', 'Choose a crop first.')}</Note>
             </Field>
         );
     }

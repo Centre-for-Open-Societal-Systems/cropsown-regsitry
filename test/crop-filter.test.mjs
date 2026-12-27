@@ -194,7 +194,11 @@ test('Crop and Variety block with their prompts only when the parent choice is e
   assert.equal(isVarietyBlocked(true, false, '', 'VAR_1'), false);
   assert.equal(isVarietyBlocked(true, true, '', ''), false);
   assert.equal(varietyFits([{ value_code: 'VAR_1', attributes: { crop: 'CROP_TEFF' } }], 'VAR_1', ''), false);
+  assert.match(select, /oan_crop_category_short/);
   assert.match(select, /oan_crop_category_first/);
+  assert.match(select, /oan_variety_crop_short/);
   assert.match(select, /oan_variety_crop_first/);
   assert.match(select, /oan_variety_none/);
+  assert.match(select, /<Note>\{say\('oan_crop_category_first', 'Choose a crop category first\.'\)\}<\/Note>/);
+  assert.match(select, /<Note>\{say\('oan_variety_crop_first', 'Choose a crop first\.'\)\}<\/Note>/);
 });
