@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SectionChanges } from '@openg2p/registry-widgets';
 import { withCsrfHeaders } from '@/shared/utils/csrf';
-import { landLocation, registerOf, rowsLeft, type Post } from './landLocation';
+import { createPlaceQueue, landLocation, registerOf, rowsLeft, type Post } from './landLocation';
 
 type Save = (changes: SectionChanges) => unknown;
 
@@ -26,6 +26,7 @@ export function useLandPlace(sections: any[], loaded: Record<string, any> | unde
     const steps = useMemo(() => (target ? sections.filter((section) => section !== target) : sections), [sections, target]);
     const rows = useRef<Record<string, any[]>>({}); // by section: its rows since its first save here
     const saved = useRef<Record<string, any> | undefined>(undefined); // the place since its first save here
+    const queue = useMemo(() => createPlaceQueue(), []);
 
     // The first save of a new form makes the draft, and only the save function of the next render knows it.
     // With the one from the click the place would start a second draft.
@@ -38,29 +39,34 @@ export function useLandPlace(sections: any[], loaded: Record<string, any> | unde
         return () => drawn.current?.();
     }, [turn]);
     const nextRender = () => new Promise<void>((resolve) => { drawn.current = resolve; setTurn((last) => last + 1); });
-    if (!target) return { save, steps };
+    const waitForSubmit = (onSubmit: () => unknown) => queue.submit(onSubmit);
+    if (!target) return { save, steps, waitForSubmit: (onSubmit: () => unknown) => onSubmit() };
 
     const sources: string[] = target['oan-from-land'];
     const rowsOf = (id: string): any[] => {
         const register = registerOf(sections.find((section) => section?.['section-id'] === id), 'dialog-table');
         return rows.current[id] ?? (register && loaded?.[register]?.records) ?? [];
     };
-    const saveBoth = async (changes: SectionChanges) => {
+    const saveBoth = (changes: SectionChanges) => {
         const id = String(changes.section_id);
-        if (!sources.includes(id)) {
-            await save(changes);
-            return;
-        }
+        if (!sources.includes(id)) return save(changes);
         const now = rowsLeft((changes.records ?? []) as any[]);
-        const before = saved.current ?? loaded?.[registerOf(target, 'geo-hierarchy') ?? ''];
-        // Asked while the rows are saved; it does not fail.
-        const asked = landLocation(sources.flatMap((source) => (source === id ? now : rowsOf(source))), before, post);
-        await save(changes);
-        rows.current[id] = now;
-        const place = await asked;
-        await nextRender();
-        await latest.current({ section_id: target['section-id'], records: [place] } as unknown as SectionChanges);
-        saved.current = place;
+        return queue.enqueue(async () => {
+            const before = saved.current ?? loaded?.[registerOf(target, 'geo-hierarchy') ?? ''];
+            // Read the rows when this save's turn comes; look up the place while the rows save.
+            const asked = landLocation(sources.flatMap((source) => (source === id ? now : rowsOf(source))), before, post);
+            try {
+                await latest.current(changes);
+            } catch (error) {
+                asked.catch(() => {});
+                throw error;
+            }
+            rows.current[id] = now;
+            const place = await asked;
+            await nextRender();
+            await latest.current({ section_id: target['section-id'], records: [place] } as unknown as SectionChanges);
+            saved.current = place;
+        });
     };
-    return { save: saveBoth, steps };
+    return { save: saveBoth, steps, waitForSubmit };
 }
