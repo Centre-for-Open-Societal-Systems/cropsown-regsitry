@@ -282,6 +282,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": true,
          "widget-data-path": "kebele",
          "oan-parent-column": "woreda",
+         "widget-data-options": {"action": "show", "condition": {"field": "kebele", "operator": "notEmpty"}},
          "widget-data-source": {
           "type": "api",
           "method": "POST",
@@ -328,7 +329,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-group": "Location details",
          "widget-label": "Plot latitude",
          "widget-readonly": true,
-         "widget-data-path": "latitude"
+         "widget-data-path": "latitude",
+         "widget-data-options": {"action": "show", "condition": {"field": "latitude", "operator": "notEmpty"}}
         },
         {
          "widget": "text",
@@ -338,7 +340,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-group": "Location details",
          "widget-label": "Plot longitude",
          "widget-readonly": true,
-         "widget-data-path": "longitude"
+         "widget-data-path": "longitude",
+         "widget-data-options": {"action": "show", "condition": {"field": "longitude", "operator": "notEmpty"}}
         },
         {
          "widget": "text",
@@ -1041,6 +1044,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": true,
          "widget-data-path": "kebele",
          "oan-parent-column": "woreda",
+         "widget-data-options": {"action": "show", "condition": {"field": "kebele", "operator": "notEmpty"}},
          "widget-data-source": {
           "type": "api",
           "method": "POST",
@@ -1089,7 +1093,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-group": "Address details",
          "widget-label": "Plot latitude",
          "widget-readonly": true,
-         "widget-data-path": "latitude"
+         "widget-data-path": "latitude",
+         "widget-data-options": {"action": "show", "condition": {"field": "latitude", "operator": "notEmpty"}}
         },
         {
          "widget": "text",
@@ -1099,7 +1104,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-group": "Address details",
          "widget-label": "Plot longitude",
          "widget-readonly": true,
-         "widget-data-path": "longitude"
+         "widget-data-path": "longitude",
+         "widget-data-options": {"action": "show", "condition": {"field": "longitude", "operator": "notEmpty"}}
         },
         {
          "widget": "text",
@@ -1519,6 +1525,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": true,
          "widget-data-path": "kebele",
          "oan-parent-column": "woreda",
+         "widget-data-options": {"action": "show", "condition": {"field": "kebele", "operator": "notEmpty"}},
          "widget-data-source": {
           "type": "api",
           "method": "POST",
@@ -1538,7 +1545,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-group": "Land details",
          "widget-label": "Kebele (other)",
          "widget-readonly": true,
-         "widget-data-path": "other_kebele"
+         "widget-data-path": "other_kebele",
+         "widget-data-options": {"action": "show", "condition": {"field": "other_kebele", "operator": "notEmpty"}}
         },
         {
          "widget": "text",
@@ -1548,7 +1556,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-group": "Land details",
          "widget-label": "Latitude",
          "widget-readonly": true,
-         "widget-data-path": "latitude"
+         "widget-data-path": "latitude",
+         "widget-data-options": {"action": "show", "condition": {"field": "latitude", "operator": "notEmpty"}}
         },
         {
          "widget": "text",
@@ -1558,7 +1567,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-group": "Land details",
          "widget-label": "Longitude",
          "widget-readonly": true,
-         "widget-data-path": "longitude"
+         "widget-data-path": "longitude",
+         "widget-data-options": {"action": "show", "condition": {"field": "longitude", "operator": "notEmpty"}}
         },
         {
          "widget": "select",
@@ -2137,6 +2147,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         {
          "widget": "select",
          "oan-fill": "land",
+         "oan-hide-when-empty": true,
          "column-key": "cluster_kebele",
          "widget-type": "input",
          "column-group": "Location details",
@@ -2176,6 +2187,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         {
          "widget": "text",
          "oan-fill": "land",
+         "oan-hide-when-empty": true,
          "column-key": "cluster_latitude",
          "widget-type": "input",
          "column-group": "Location details",
@@ -2190,6 +2202,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         {
          "widget": "text",
          "oan-fill": "land",
+         "oan-hide-when-empty": true,
          "column-key": "cluster_longitude",
          "widget-type": "input",
          "column-group": "Location details",
@@ -2521,6 +2534,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         {
          "widget": "select",
          "oan-fill": "land",
+         "oan-hide-when-empty": true,
          "column-key": "kebele",
          "widget-type": "input",
          "column-group": "Land details",
@@ -2546,6 +2560,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         {
          "widget": "text",
          "oan-fill": "land",
+         "oan-hide-when-empty": true,
          "column-key": "other_kebele",
          "widget-type": "input",
          "column-group": "Land details",
@@ -2560,6 +2575,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         {
          "widget": "text",
          "oan-fill": "land",
+         "oan-hide-when-empty": true,
          "column-key": "latitude",
          "widget-type": "input",
          "column-group": "Land details",
@@ -2574,6 +2590,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         {
          "widget": "text",
          "oan-fill": "land",
+         "oan-hide-when-empty": true,
          "column-key": "longitude",
          "widget-type": "input",
          "column-group": "Land details",
@@ -3755,6 +3772,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": true,
          "widget-data-path": "kebele",
          "oan-parent-column": "woreda",
+         "widget-data-options": {"action": "show", "condition": {"field": "kebele", "operator": "notEmpty"}},
          "widget-data-source": {
           "type": "api",
           "method": "POST",
@@ -3774,7 +3792,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-group": "Land details",
          "widget-label": "Kebele (other)",
          "widget-readonly": true,
-         "widget-data-path": "other_kebele"
+         "widget-data-path": "other_kebele",
+         "widget-data-options": {"action": "show", "condition": {"field": "other_kebele", "operator": "notEmpty"}}
         },
         {
          "widget": "text",
@@ -3784,7 +3803,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-group": "Land details",
          "widget-label": "Latitude",
          "widget-readonly": true,
-         "widget-data-path": "latitude"
+         "widget-data-path": "latitude",
+         "widget-data-options": {"action": "show", "condition": {"field": "latitude", "operator": "notEmpty"}}
         },
         {
          "widget": "text",
@@ -3794,7 +3814,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "column-group": "Land details",
          "widget-label": "Longitude",
          "widget-readonly": true,
-         "widget-data-path": "longitude"
+         "widget-data-path": "longitude",
+         "widget-data-options": {"action": "show", "condition": {"field": "longitude", "operator": "notEmpty"}}
         },
         {
          "widget": "select",
@@ -4411,6 +4432,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         {
          "widget": "select",
          "oan-fill": "land",
+         "oan-hide-when-empty": true,
          "column-key": "cluster_kebele",
          "widget-type": "input",
          "column-group": "Location details",
@@ -4450,6 +4472,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         {
          "widget": "text",
          "oan-fill": "land",
+         "oan-hide-when-empty": true,
          "column-key": "cluster_latitude",
          "widget-type": "input",
          "column-group": "Location details",
@@ -4464,6 +4487,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         {
          "widget": "text",
          "oan-fill": "land",
+         "oan-hide-when-empty": true,
          "column-key": "cluster_longitude",
          "widget-type": "input",
          "column-group": "Location details",
@@ -4766,6 +4790,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         {
          "widget": "select",
          "oan-fill": "land",
+         "oan-hide-when-empty": true,
          "column-key": "kebele",
          "widget-type": "input",
          "column-group": "Land details",
@@ -4791,6 +4816,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         {
          "widget": "text",
          "oan-fill": "land",
+         "oan-hide-when-empty": true,
          "column-key": "other_kebele",
          "widget-type": "input",
          "column-group": "Land details",
@@ -4805,6 +4831,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         {
          "widget": "text",
          "oan-fill": "land",
+         "oan-hide-when-empty": true,
          "column-key": "latitude",
          "widget-type": "input",
          "column-group": "Land details",
@@ -4819,6 +4846,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         {
          "widget": "text",
          "oan-fill": "land",
+         "oan-hide-when-empty": true,
          "column-key": "longitude",
          "widget-type": "input",
          "column-group": "Land details",

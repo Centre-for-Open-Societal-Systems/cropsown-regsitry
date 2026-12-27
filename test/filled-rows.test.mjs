@@ -260,50 +260,54 @@ const saveDialogRow = (columns, current, typed) => {
 };
 
 const ALL_PLACE_TABLES = [
-  ['planning crop', () => columnsOf('planning'), ['region', 'zone', 'woreda'], {}],
-  ['planning cluster', () => tablesOf().find((t) => t.some((c) => c['column-key'] === 'cluster_area_hectare') && !t.some((c) => c['oan-cluster-plan'])), ['region', 'zone', 'woreda'], {}],
-  ['cultivation crop', () => columnsOf('cultivation'), ['region', 'zone', 'woreda'], {}],
-  ['cultivation cluster', () => clusterTable, ['region', 'zone', 'woreda'], {}],
-  ['sowing crop', () => columnsOf('sowing'), ['region', 'zone', 'woreda'], { cluster_status: ['INDEPENDENT'] }],
-  ['sowing cluster', () => columnsOf('sowing'), ['cluster_region', 'cluster_zone', 'cluster_woreda'], { cluster_status: ['CLUSTERED'] }],
-  ['harvest crop', () => columnsOf('harvest'), ['region', 'zone', 'woreda'], { cluster_status: ['INDEPENDENT'] }],
-  ['harvest cluster', () => columnsOf('harvest'), ['cluster_region', 'cluster_zone', 'cluster_woreda'], { cluster_status: ['CLUSTERED'] }],
+  ['planning crop', () => columnsOf('planning'), ['region', 'zone', 'woreda', 'kebele', 'other_kebele', 'latitude', 'longitude'], {}],
+  ['planning cluster', () => tablesOf().find((t) => t.some((c) => c['column-key'] === 'cluster_area_hectare') && !t.some((c) => c['oan-cluster-plan'])), ['region', 'zone', 'woreda', 'kebele', 'latitude', 'longitude'], {}],
+  ['cultivation crop', () => columnsOf('cultivation'), ['region', 'zone', 'woreda', 'kebele', 'other_kebele', 'latitude', 'longitude'], {}],
+  ['cultivation cluster', () => clusterTable, ['region', 'zone', 'woreda', 'kebele', 'latitude', 'longitude'], {}],
+  ['sowing crop', () => columnsOf('sowing'), ['region', 'zone', 'woreda', 'kebele', 'other_kebele', 'latitude', 'longitude'], { cluster_status: ['INDEPENDENT'] }],
+  ['sowing cluster', () => columnsOf('sowing'), ['cluster_region', 'cluster_zone', 'cluster_woreda', 'cluster_kebele', 'cluster_latitude', 'cluster_longitude'], { cluster_status: ['CLUSTERED'] }],
+  ['harvest crop', () => columnsOf('harvest'), ['region', 'zone', 'woreda', 'kebele', 'other_kebele', 'latitude', 'longitude'], { cluster_status: ['INDEPENDENT'] }],
+  ['harvest cluster', () => columnsOf('harvest'), ['cluster_region', 'cluster_zone', 'cluster_woreda', 'cluster_kebele', 'cluster_latitude', 'cluster_longitude'], { cluster_status: ['CLUSTERED'] }],
 ];
 
-test('Region, Zone and Woreda hide when empty across all four forms; kebele, coordinates and area stay', () => {
-  const withAll = { region: 'ET01', zone: 'ET0101', woreda: 'ET010101', kebele: 'ET01010101' };
-  const kebeleOnly = { region: null, zone: null, woreda: null, kebele: 'Kebele X' };
-  const none = { region: null, zone: null, woreda: null, kebele: null };
+test('Region, Zone, Woreda, Kebele, Kebele (other) and land coordinates hide when empty across all four forms; area, sub-kebele and crop point stay', () => {
+  const withAll = { region: 'ET01', zone: 'ET0101', woreda: 'ET010101', kebele: 'ET01010101', other_kebele: 'Other K', latitude: '9.1', longitude: '38.7' };
+  const coordsOnly = { region: null, zone: null, woreda: null, kebele: null, other_kebele: null, latitude: '9.1', longitude: '38.7' };
+  const otherOnly = { region: null, zone: null, woreda: null, kebele: null, other_kebele: 'Other K', latitude: null, longitude: null };
+  const none = { region: null, zone: null, woreda: null, kebele: null, other_kebele: null, latitude: null, longitude: null };
   for (const [name, getColumns, keys, base] of ALL_PLACE_TABLES) {
     const columns = getColumns();
     const prefix = keys[0].startsWith('cluster_') ? 'cluster_' : '';
     const mapValues = (row) => Object.fromEntries(Object.entries(row).map(([k, v]) => [`${prefix}${k}`, v]));
     const full = { ...base, ...mapValues(withAll) };
-    const onlyK = { ...base, ...mapValues(kebeleOnly) };
+    const onlyCoords = { ...base, ...mapValues(coordsOnly) };
+    const onlyOther = { ...base, ...mapValues(otherOnly) };
     const empty = { ...base, ...mapValues(none) };
     const shownFull = dialogVisible(columns, full);
-    const shownKebele = dialogVisible(columns, onlyK);
+    const shownCoords = dialogVisible(columns, onlyCoords);
+    const shownOther = dialogVisible(columns, onlyOther);
     const shownEmpty = dialogVisible(columns, empty);
     for (const key of keys) {
+      const bare = key.replace(/^cluster_/, '');
       assert.ok(shownFull.has(key), `${name}: ${key} shown with value`);
-      assert.ok(!shownKebele.has(key), `${name}: ${key} hidden with kebele only`);
+      assert.equal(shownCoords.has(key), bare === 'latitude' || bare === 'longitude', `${name}: ${key} with coords only`);
+      assert.equal(shownOther.has(key), bare === 'other_kebele', `${name}: ${key} with Kebele (other) only`);
       assert.ok(!shownEmpty.has(key), `${name}: ${key} hidden with none`);
       const column = columns.find((c) => c['column-key'] === key);
       assert.equal(column['widget-readonly'], true, `${name}: ${key} stays read-only`);
       if (prefix || 'cluster_status' in base) assert.equal(column[HIDE_WHEN_EMPTY], true, `${name}: ${key}`);
       else assert.deepEqual(column['widget-data-options'], { action: 'show', condition: { field: key, operator: 'notEmpty' } }, `${name}: ${key}`);
     }
-    for (const keep of ['kebele', 'other_kebele', 'latitude', 'longitude', 'land_area']) {
-      const key = `${prefix}${keep}`;
-      if (!columns.some((c) => c['column-key'] === key)) continue;
-      assert.ok(shownEmpty.has(key), `${name}: ${key} stays visible`);
+    for (const keep of (prefix ? ['cluster_sub_kebele'] : ['land_area', 'sub_kebele', 'crop_map_location', 'crop_latitude', 'crop_longitude'])) {
+      if (!columns.some((c) => c['column-key'] === keep)) continue;
+      assert.ok(shownEmpty.has(keep), `${name}: ${keep} stays visible when empty`);
     }
   }
 });
 
 test('changing land in both directions and reopening a saved draft keeps only the current land place', () => {
-  const fullLand = { land_id: 'LAND-1', region: 'ET01', zone: 'ET0101', woreda: 'ET010101', kebele: 'K1', latitude: '9.1', longitude: '38.7' };
-  const kebeleLand = { land_id: 'LAND-2', region: null, zone: null, woreda: null, kebele: 'K2', latitude: null, longitude: null };
+  const fullLand = { land_id: 'LAND-1', region: 'ET01', zone: 'ET0101', woreda: 'ET010101', kebele: 'K1', other_kebele: 'Other K', latitude: '9.1', longitude: '38.7' };
+  const kebeleLand = { land_id: 'LAND-2', region: null, zone: null, woreda: null, kebele: 'K2', other_kebele: null, latitude: null, longitude: null };
   for (const [name, getColumns, keys, base] of ALL_PLACE_TABLES) {
     const columns = getColumns();
     const part = rowParts(columns).find((p) => keys[0].startsWith('cluster_') ? p.prefix === 'cluster_' : p.prefix === '');
@@ -311,15 +315,23 @@ test('changing land in both directions and reopening a saved draft keeps only th
     // Reopened draft keeps showing region, zone and woreda.
     for (const key of keys) assert.ok(dialogVisible(columns, draft).has(key), `${name}: reopened ${key}`);
     const once = new Set(shownColumns(draft, columns, platformShows));
-    // Switch from all three -> kebele only.
+    // Switch from all -> kebele only.
     const toKebele = saveDialogRow(columns, draft, landCells(kebeleLand, part));
     for (const key of keys) {
-      assert.ok(!(key in toKebele), `${name}: ${key} omitted after switching to kebele-only land`);
+      if (key === `${part.prefix}kebele`) assert.equal(toKebele[key], 'K2', `${name}: ${key} updated`);
+      else assert.ok(!(key in toKebele), `${name}: ${key} omitted after switching to kebele-only land`);
     }
     const sentToKebele = withoutFormerFields(toKebele, once, columns, platformShows);
     for (const key of keys) {
+      if (key === `${part.prefix}kebele`) continue;
       assert.equal(sentToKebele[key], null, `${name}: ${key} cleared on server after switching to kebele-only land`);
     }
+    // Switch to a land with nothing -> kebele hidden and cleared too.
+    const emptyLand = { land_id: 'LAND-3', region: null, zone: null, woreda: null, kebele: null, other_kebele: null, latitude: null, longitude: null };
+    const toEmpty = saveDialogRow(columns, draft, landCells(emptyLand, part));
+    for (const key of keys) assert.ok(!(key in toEmpty), `${name}: ${key} omitted for empty land`);
+    const sentToEmpty = withoutFormerFields(toEmpty, once, columns, platformShows);
+    for (const key of keys) assert.equal(sentToEmpty[key], null, `${name}: ${key} cleared on server for empty land`);
     // Switch back from kebele only -> all three.
     const toFull = saveDialogRow(columns, { ...sentToKebele, ...base }, landCells(fullLand, part));
     for (const key of keys) {

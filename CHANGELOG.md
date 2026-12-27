@@ -18,8 +18,9 @@ the git log and the pull requests.
 
 ### Changed
 
-- Region, Zone and Woreda in the row windows of Planning, Cultivation, Sowing and Harvest (crop and cluster rows) show
-  only when the land has a value for them; Kebele, Kebele (other), coordinates and area stay.
+- Region, Zone, Woreda, Kebele, Kebele (other), Latitude and Longitude (Plot latitude and Plot longitude in cluster
+  rows) of the land in the row windows of Planning, Cultivation, Sowing and Harvest show only when the land has a value
+  for them; total land area, Sub-kebele and the crop map point stay.
 - Crop category is required on the screen in Planning and Cultivation crop rows (ODK and file import are unchanged).
   Crop and Variety stay closed with a prompt until a crop category or crop is chosen, unless Master Data has no
   categories or the row already holds a value.
