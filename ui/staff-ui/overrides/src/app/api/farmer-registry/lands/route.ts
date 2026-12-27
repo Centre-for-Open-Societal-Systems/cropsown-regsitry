@@ -157,10 +157,10 @@ async function farmerLands(req: NextRequest) {
 	const farmers = await readAll(search, headers, origin, signal, { register_id: FARMER_REGISTER }, farmerId ? searchText : fanSearchText(searchText));
 	let matches: Set<string>;
 	if (farmerId) {
-		matches = new Set(farmers.filter((row) => row?.functional_record_id === farmerId && typeof row.internal_record_id === "string").map((row) => row.internal_record_id));
+		matches = new Set<string>(farmers.flatMap((row) => row?.functional_record_id === farmerId && typeof row.internal_record_id === "string" ? [row.internal_record_id] : []));
 	} else {
 		if (farmers.length && farmers.every((row) => !Object.hasOwn(row, "foundational_id"))) throw new LookupError("UNAVAILABLE");
-		matches = new Set(farmers.filter((row) => typeof row?.foundational_id === "string" && row.foundational_id.replace(/\s+/g, "") === fan && typeof row.internal_record_id === "string").map((row) => row.internal_record_id));
+		matches = new Set<string>(farmers.flatMap((row) => typeof row?.foundational_id === "string" && row.foundational_id.replace(/\s+/g, "") === fan && typeof row.internal_record_id === "string" ? [row.internal_record_id] : []));
 	}
 	const [recordId] = matches;
 	if (matches.size !== 1 || !recordId) throw new LookupError("FARMER_NOT_FOUND");
