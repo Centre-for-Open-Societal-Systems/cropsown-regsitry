@@ -6,6 +6,8 @@ the git log and the pull requests.
 
 ## [Unreleased]
 
+- Equal crop rows are allowed, and cross-stage date checks use the earliest available date.
+
 ### Fixed
 
 - A crop record now gets its place (or keeps the kebele name when no single match exists) when a picked land has only a kebele name or a kebele name under a woreda instead of a code. Row saves wait in order so a slow look-up cannot overwrite a newer place.
@@ -40,6 +42,12 @@ Database columns and stored values remain; no data is dropped or rewritten.
 - Cluster rows no longer compare their Land ID with the first crop row when the intake contains multiple lands.
 - The FAN field shows its 16-digit help text on hover.
 - The staff portal shows the ARTI logo and tab icon: openg2p-data is pinned to `7c216d4` (its PR #119; was `3a632bb`).
+- Intake form Previous and Next (G2R-919): a button that can be used has a filled, contrasting look with its label
+  and arrow; one that cannot is muted and cannot be clicked, tapped or reached with the keyboard. The first section
+  shows a muted Previous instead of none. Crop's own style on the platform's buttons; no core change.
+- Submissions has a visible List | Card switch beside the page arrows (G2R-918), in place of the three-dot menu:
+  List is the default, the active view is highlighted and one click switches; the search, sort and page stay.
+  Other lists and the user menu are unchanged. Crop's own Submissions page; no core change.
 - Several Crop services starting at the same time no longer fail while old text columns are converted to lists.
 - The headers of the crop record and of the Crop farmer record no longer carry who created and who last approved the
   record, nor when: a change request could alter it there. The values stay in the database, and for the rows of a crop
@@ -98,6 +106,8 @@ Database columns and stored values remain; no data is dropped or rewritten.
 
 ### Fixed
 
+- A Farmer's coded details (marital status, education level, language, disability, sources of income,
+  farming type) show the words of their Master Data lists, as in the Farmer Registry, instead of the stored codes.
 - Planning and Cultivation accept every crop of the list. The scientific names of Triticale, Pearl millet, Pigeon pea,
   Okra, Enset, Lemongrass, Spanish mint and Korerima hold ×, brackets or an apostrophe, and the section could not be
   saved with them. Local name accepts the same characters.
