@@ -226,9 +226,9 @@ export function cropLabel(item: Earlier, all: Earlier[], words: Words): string {
     return [name, area && `${area} ${words.unit}`, date.slice(0, 10)].filter(Boolean).join(' · ');
 }
 
-// "North cluster · CLTR/2026/00001 · Teff · 2025-06-01"
-export const clusterPlanLabel = ({ row }: Earlier, words: Words): string =>
-    [text(row.cluster_name) || text(row.reference), text(row.cluster_id), filled(row.primary_commodity) ? words.name(text(row.primary_commodity)) : '', when(row).slice(0, 10)]
+// A plan is identified by its cluster name and ID.
+export const clusterPlanLabel = ({ row }: Earlier): string =>
+    [text(row.cluster_name) || text(row.reference), text(row.cluster_id)]
         .filter(Boolean).join(' · ');
 
 // The land cells an earlier record sets, before one of its crops is chosen.

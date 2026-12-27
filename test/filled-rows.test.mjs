@@ -128,10 +128,15 @@ test('an inactive plan and a plan of another land do not count', () => {
 
 test('several plans of one land are all offered, by names a person can tell apart', () => {
   const plans = recordsOn(plansOf(planRow(), planRow({ internal_record_id: 'p2', cluster_id: 'CLTR/2026/00008', cluster_name: null, last_approved_at: '2026-05-02T00:00:00' })), landKey(farmerLand));
-  const words = { name: (code) => ({ CROP_COMMODITY_TEFF: 'Teff' })[code] ?? code };
-  assert.deepEqual(plans.map((plan) => clusterPlanLabel(plan, words)), [
-    'REF-1 · CLTR/2026/00008 · Teff · 2026-05-02', 'North cluster · CLTR/2026/00007 · Teff · 2026-05-01',
+  assert.deepEqual(plans.map((plan) => clusterPlanLabel(plan)), [
+    'REF-1 · CLTR/2026/00008', 'North cluster · CLTR/2026/00007',
   ]);
+});
+
+test('cluster plan labels leave out establishment and approval dates', () => {
+  const [first] = plansOf(planRow());
+  const dated = { ...first, row: { ...first.row, start_gc: '2025-06-01', last_approved_at: '2026-05-02T00:00:00' } };
+  assert.equal(clusterPlanLabel(dated), 'North cluster · CLTR/2026/00007');
 });
 
 test('another plan changes the Cluster ID and the details; what the first alone had goes', () => {

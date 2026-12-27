@@ -545,7 +545,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        ],
        "widget-data-add-label": "add_cluster_line",
        "widget-data-operations": {"add": true, "edit": true, "remove": true},
-       "widget-data-visible-columns": ["land_id", "cluster_name", "cluster_status", "cluster_area_hectare"],
+       "widget-data-visible-columns": ["land_id", "cluster_name", "cluster_id", "cluster_status", "cluster_area_hectare"],
        "widget-data-dialog-title-add": "Add Cluster",
        "widget-data-dialog-title-edit": "Edit Cluster"
       }
@@ -1308,7 +1308,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        ],
        "widget-data-add-label": "add_cluster_line",
        "widget-data-operations": {"add": true, "edit": true, "remove": true},
-       "widget-data-visible-columns": ["land_id", "cluster_name", "season", "cluster_area_hectare"],
+       "widget-data-visible-columns": ["land_id", "cluster_name", "cluster_id", "season", "cluster_area_hectare"],
        "widget-data-dialog-title-add": "Add cultivation cluster",
        "widget-data-dialog-title-edit": "Edit cultivation cluster"
       }
@@ -4899,7 +4899,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        ],
        "widget-data-add-label": "add_sowing_line",
        "widget-data-operations": {"add": true, "edit": true, "remove": true},
-       "widget-data-visible-columns": ["land_id", "cluster_land_id", "cluster_name", "commodity", "area_sown", "cluster_area_sown", "sowing_date"],
+       "widget-data-visible-columns": ["land_id", "cluster_land_id", "cluster_name", "cluster_id", "commodity", "area_sown", "cluster_area_sown", "sowing_date"],
        "widget-data-dialog-title-add": "Add Sowing",
        "widget-data-dialog-title-edit": "Edit Sowing"
       }

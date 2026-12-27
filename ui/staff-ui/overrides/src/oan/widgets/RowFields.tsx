@@ -166,7 +166,6 @@ export function LandPicker({ config, part }: { config: Config; part: PartView })
     const ownership = `${part.part.prefix}ownership_type`;
     const words = useWords(`${rowPrefix(config)}${ownership}`, part.part.land.includes(ownership) ? undefined : 'LAND_OWNERSHIP_TYPE');
     const listed = part.yes ? earlierLands(part.records).map((item) => item.row) : part.landList.map((item) => item.land);
-    const crops = useWords(`${rowPrefix(config)}primary_commodity`);
     const placeName = usePlaces([part.held, ...listed]);
     const heldLabel = part.land || Object.values(part.held).some((value) => value !== null && value !== undefined && value !== '')
         ? landLabel(part.held, words, placeName(part.held)) : '';
@@ -205,11 +204,14 @@ export function LandPicker({ config, part }: { config: Config; part: PartView })
                 onPick={part.pickLand}
             />
             {part.plans.length > 1 && (
-                <div className="mt-1">
+                <div className="mt-2">
+                    <label htmlFor={`${config['widget-id']}-plan`} className="mb-1 block text-sm owt-field-label font-medium">
+                        {say('oan_cluster_plan_pick', 'Choose an approved cluster plan')}
+                    </label>
                     <Choices
                         config={{ 'widget-id': `${config['widget-id']}-plan` }}
                         value={part.plan}
-                        choices={part.plans.map((item) => ({ value: item.key, label: clusterPlanLabel(item, crops) }))}
+                        choices={part.plans.map((item) => ({ value: item.key, label: clusterPlanLabel(item) }))}
                         prompt={say('oan_cluster_plan_pick', 'Choose an approved cluster plan')}
                         onPick={part.pickPlan}
                     />
