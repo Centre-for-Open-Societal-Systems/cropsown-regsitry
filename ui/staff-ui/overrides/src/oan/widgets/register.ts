@@ -1,6 +1,7 @@
 import { widgetRegistry } from '@openg2p/registry-widgets';
 import { GeoPointWidget } from './GeoPointWidget';
 import { installCalendarPopupPlacement } from './calendarPopup';
+import { EthiopianTwinWidget } from './EthiopianTwinWidget';
 
 // Native defaults remain registered; add only the domain map widget.
 widgetRegistry.register({ widget: 'oan-geo-point', component: GeoPointWidget as never });
@@ -34,6 +35,7 @@ widgetRegistry.register({ widget: 'dialog-table', component: OanTableWidget as n
 // The Ethiopian-calendar date popup is lifted out of clipping ancestors (the dialog
 // body, table scrollers), so it opens fully visible; one fix covers every date entry.
 installCalendarPopupPlacement();
+widgetRegistry.register({ widget: 'oan-ethiopian-twin', component: EthiopianTwinWidget as never });
 
 // Replaces the native text widget with a pass-through that adds the farmer look-up (Farmer ID,
 // FAN: G2R-922) and the pick of one of the farmer's plans (Cultivation Land ID: G2R-924) to the
