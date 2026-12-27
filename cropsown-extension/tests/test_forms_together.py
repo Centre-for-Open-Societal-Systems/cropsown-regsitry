@@ -123,7 +123,6 @@ def test_a_yes_without_an_earlier_record_names_the_question_the_form_asks(stage,
     assert message.endswith(f"or choose No for the question about an {asked}.")
 
 
-@pytest.mark.parametrize("stage", STAGES)
 @pytest.mark.parametrize("stage", ["planning", "cultivation"])
 def test_a_crop_without_a_variety_goes_through_with_it_empty(stage):
     columns = [c["column-key"] for c in widgets(SECTIONS[f"cs_{stage}_details"]) if "column-key" in c]
