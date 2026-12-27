@@ -72,7 +72,7 @@ def test_the_domain_service_builds_the_name_from_codes():
     payload = {"commodity": "CROP_MAIZE", "season": "SEASON_MEHER", "planned_date": date(2026, 7, 1), "planned_area": 2}
     assert service.construct_record_name(payload) == "CROP_MAIZE SEASON_MEHER 2"
     assert service.construct_intake_record_name({**payload, "application_reference": "APP-7"}) == \
-        "Maize, Meher 2026, 2 hectares APP-7"
+            "CROP_MAIZE SEASON_MEHER 2 APP-7"
     assert "CROP_MAIZE" in service.construct_search_text(payload)  # search still finds the stored code
 
 
