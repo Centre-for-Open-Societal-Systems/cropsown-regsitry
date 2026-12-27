@@ -1608,6 +1608,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         {
          "widget": "select",
          "oan-fill": "earlier",
+         "oan-required": true,
          "column-key": "crop_category",
          "widget-type": "input",
          "column-group": "Crop details",
@@ -3842,6 +3843,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         },
         {
          "widget": "select",
+         "oan-required": true,
          "column-key": "crop_category",
          "widget-type": "input",
          "column-group": "Crop details",

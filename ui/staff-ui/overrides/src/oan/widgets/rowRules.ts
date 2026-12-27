@@ -20,6 +20,7 @@ export const FILL = 'oan-fill';
 export const EARLIER_STAGES = 'oan-earlier-stages';
 export const VARIETY_OF = 'oan-variety-of';
 export const HIDE_WHEN_EMPTY = 'oan-hide-when-empty';
+export const OAN_REQUIRED = 'oan-required';
 
 type Row = Record<string, any>;
 type Column = Record<string, any>;
@@ -41,19 +42,27 @@ const filled = (value: unknown) => text(value) !== '';
 export const isNo = (value: unknown) => value === false || ['false', 'no'].includes(text(value).toLowerCase());
 export const isBlank = (value: unknown) => value === null || value === undefined || text(value) === '';
 
-// Columns for the open row window: a column marked "oan-hide-when-empty" stays hidden while its cell
-// is empty even when its metadata show rule (e.g. cluster_status) matches. That keeps both conditions
-// without replacing the cluster_status rule in metadata, where the platform cannot combine two rules.
+// Columns for the open row window: a column marked "oan-required" becomes required on the screen only
+// (never in metadata, where the server reads widget-required for every channel), and a column marked
+// "oan-hide-when-empty" stays hidden while its cell is empty even when its metadata show rule (e.g.
+// cluster_status) matches. That keeps both conditions without replacing the cluster_status rule in
+// metadata, where the platform cannot combine two rules.
 export function rowWindowColumns(columns: Column[], row: Row, shows: (options: any, values: Row) => boolean): Column[] {
     return columns.map((column) => {
-        if (!column[HIDE_WHEN_EMPTY]) return column;
-        const options = column['widget-data-options'];
-        if (options && !shows(options, row)) return column;
-        if (!isBlank(row[keyOf(column)])) return column;
-        return {
-            ...column,
-            'widget-data-options': { action: 'show', condition: { field: keyOf(column), operator: 'notEmpty' } },
-        };
+        let next = column;
+        if (column[OAN_REQUIRED] === true) {
+            next = { ...next, 'widget-required': true };
+        }
+        if (column[HIDE_WHEN_EMPTY]) {
+            const options = column['widget-data-options'];
+            if ((!options || shows(options, row)) && isBlank(row[keyOf(column)])) {
+                next = {
+                    ...next,
+                    'widget-data-options': { action: 'show', condition: { field: keyOf(column), operator: 'notEmpty' } },
+                };
+            }
+        }
+        return next;
     });
 }
 

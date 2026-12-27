@@ -1640,6 +1640,8 @@
   "oan_earlier_exists": "An approved record exists for this land and crop; change the answer to use it.",
   "oan_earlier_use": "Use the earlier record",
   "oan_crop_pick": "Choose a crop",
+  "oan_crop_category_first": "Choose a crop category first",
+  "oan_variety_crop_first": "Choose a crop first",
   "oan_crop_land_first": "Choose the land first.",
   "oan_variety_none": "No variety is listed for this crop; you can go on without one.",
   "oan_rows_change_title": "Empty the rows?",
