@@ -139,6 +139,16 @@ test('cluster plan labels leave out establishment and approval dates', () => {
   assert.equal(clusterPlanLabel(dated), 'North cluster · CLTR/2026/00007');
 });
 
+test('the approved cluster plan list is rendered directly below the Land ID choices', () => {
+  const fields = readFileSync(new URL('../ui/staff-ui/overrides/src/oan/widgets/RowFields.tsx', import.meta.url), 'utf8');
+  const picker = fields.indexOf('<Choices');
+  const plans = fields.indexOf('{part.plans.length > 1 && (');
+  const label = fields.indexOf('{clusterPlanLabel(item)}');
+  assert.ok(picker >= 0 && plans > picker && label > plans);
+  assert.match(fields.slice(plans, label), /fieldset className="mt-2 min-w-0 text-sm"/);
+  assert.match(fields.slice(plans, label), /break-words/);
+});
+
 test('another plan changes the Cluster ID and the details; what the first alone had goes', () => {
   const [first] = plansOf(planRow());
   const [second] = plansOf(planRow({ internal_record_id: 'p2', cluster_id: 'CLTR/2026/00008', cluster_name: 'South cluster', leader: null }));
