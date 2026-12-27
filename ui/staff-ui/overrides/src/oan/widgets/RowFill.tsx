@@ -224,13 +224,16 @@ function usePart(part: Part | undefined, env: Env): (PartView & { fill: RowFill 
 
     // --- the lands of the Farmer Registry ---
     const wantsLands = no && (opened.current.auto || state.changing);
-    const landsFor = wantsLands && env.otherFarmer === false && isCompleteId('farmer_id', farmerId) ? normalizeId('farmer_id', farmerId) : '';
+    const landsKind = isCompleteId('farmer_id', farmerId) ? 'farmer_id' : 'fayda_fan_id';
+    const landsRaw = landsKind === 'farmer_id' ? farmerId : env.fan;
+    const landsValue = normalizeId(landsKind, landsRaw);
+    const landsFor = wantsLands && env.otherFarmer === false && isCompleteId(landsKind, landsValue) ? `${landsKind}:${landsValue}` : '';
     const [answered, setAnswered] = useState<{ farmer: string; lands: Land[]; code: LandsState }>({ farmer: '', lands: [], code: 'idle' });
     useEffect(() => {
         if (!landsFor) return;
         let current = true;
         setAnswered((before) => (before.farmer === landsFor && before.code === 'ready' ? before : { farmer: landsFor, lands: [], code: 'loading' }));
-        farmerLands(post, landsFor).then((found) => {
+        farmerLands(post, landsKind, landsValue).then((found) => {
             if (!current) return;
             setAnswered('lands' in found ? { farmer: landsFor, lands: found.lands, code: 'ready' } : { farmer: landsFor, lands: [], code: found.code });
         });
@@ -383,7 +386,7 @@ function usePart(part: Part | undefined, env: Env): (PartView & { fill: RowFill 
         },
         changeLand: () => update({ changing: true }),
         retry: () => {
-            if (no) forgetLands(farmerId);
+            if (no) forgetLands(farmerId, env.fan);
             if (!no || part.clusterPlan) stageLists.delete(stagesKey);
             if (!records.length) setStages({ key: '', list: null });
             setAnswered({ farmer: '', lands: [], code: 'idle' });

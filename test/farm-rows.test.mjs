@@ -139,7 +139,7 @@ test('the lands are asked once per farmer for all rows', async () => {
     assert.deepEqual(body, { farmer_id: '1000000001' });
     return answer(200, { lands: [LAND] });
   };
-  const all = await Promise.all([1, 2, 3].map(() => farmerLands(post, 'FR-1000000001')));
+  const all = await Promise.all([1, 2, 3].map(() => farmerLands(post, 'farmer_id', 'FR-1000000001')));
   assert.equal(asked, 1);
   assert.deepEqual(all[2], { lands: [LAND] });
 });
@@ -154,11 +154,11 @@ test('each refusal has its own code, and is asked again on "Try again"', async (
     [200, {}, 'UNAVAILABLE'],
   ];
   for (const [i, [status, body, code]] of cases.entries()) {
-    assert.deepEqual(await farmerLands(async () => answer(status, body), `FR-200000000${i}`), { code });
-    assert.deepEqual(await farmerLands(async () => answer(200, { lands: [] }), `FR-200000000${i}`), { lands: [] });
+    assert.deepEqual(await farmerLands(async () => answer(status, body), 'farmer_id', `FR-200000000${i}`), { code });
+    assert.deepEqual(await farmerLands(async () => answer(200, { lands: [] }), 'farmer_id', `FR-200000000${i}`), { lands: [] });
   }
   const offline = async () => { throw new TypeError('offline'); };
-  assert.deepEqual(await farmerLands(offline, 'FR-2000000009'), { code: 'UNAVAILABLE' });
+  assert.deepEqual(await farmerLands(offline, 'farmer_id', 'FR-2000000009'), { code: 'UNAVAILABLE' });
 });
 
 test('an expired sign-in is renewed by one call to Crop, then the lands are asked once more', async () => {
@@ -172,7 +172,7 @@ test('an expired sign-in is renewed by one call to Crop, then the lands are aske
     }
     return renewed ? answer(200, { lands: [LAND] }) : answer(401, { code: 'SIGN_IN' });
   };
-  assert.deepEqual(await farmerLands(post, 'FR-3000000001'), { lands: [LAND] });
+  assert.deepEqual(await farmerLands(post, 'farmer_id', 'FR-3000000001'), { lands: [LAND] });
   assert.equal(urls.length, 3);
 });
 
