@@ -2706,7 +2706,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-path": "qty_sold",
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
          "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}}
-        },
+        }
        ],
        "widget-data-add-label": "add_harvest_line",
        "widget-data-operations": {"add": true, "edit": true, "remove": true},
