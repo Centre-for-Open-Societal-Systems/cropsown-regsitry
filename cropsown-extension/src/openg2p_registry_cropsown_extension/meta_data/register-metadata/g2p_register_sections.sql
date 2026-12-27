@@ -208,7 +208,9 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-type": "input",
          "widget-label": "establishing_date_ec",
          "widget-readonly": true,
-         "widget-data-path": "establishing_date_ec"
+         "widget-data-path": "establishing_date_ec",
+         "column-group": "Establishing date",
+         "column-visible-in-table": false
         },
         {
          "widget": "select",
@@ -962,7 +964,9 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-type": "input",
          "widget-label": "establishing_date_ec",
          "widget-readonly": true,
-         "widget-data-path": "establishing_date_ec"
+         "widget-data-path": "establishing_date_ec",
+         "column-group": "Establishing date",
+         "column-visible-in-table": false
         },
         {
          "widget": "select",
@@ -1713,12 +1717,14 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
         },
         {
          "widget": "oan-ethiopian-twin",
-         "column-key": "actual_cultivation_date_ec",
+         "column-key": "planned_date_ec",
          "widget-gregorian-field": "actual_cultivation_date",
          "widget-type": "input",
          "widget-label": "actual_cultivation_date_ec",
          "widget-readonly": true,
-         "widget-data-path": "actual_cultivation_date_ec"
+         "widget-data-path": "planned_date_ec",
+         "column-group": "Cultivation details",
+         "column-visible-in-table": false
         },
         {
          "widget": "number",
@@ -2229,7 +2235,9 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-type": "input",
          "widget-label": "cluster_harvest_date_ec",
          "widget-readonly": true,
-         "widget-data-path": "cluster_harvest_date_ec"
+         "widget-data-path": "cluster_harvest_date_ec",
+         "column-group": "Cluster details",
+         "column-visible-in-table": false
         },
         {
          "widget": "number",
@@ -2653,7 +2661,9 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-type": "input",
          "widget-label": "harvest_date_ec",
          "widget-readonly": true,
-         "widget-data-path": "harvest_date_ec"
+         "widget-data-path": "harvest_date_ec",
+         "widget-twin-save": true,
+         "column-group": "Crop details"
         },
         {
          "widget": "number",
@@ -3408,7 +3418,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-type": "input",
          "widget-label": "observation_date_ec",
          "widget-readonly": true,
-         "widget-data-path": "observation_date_ec"
+         "widget-data-path": "observation_date_ec",
+         "column-visible-in-table": false
         },
         {
          "widget": "select",
@@ -3932,7 +3943,9 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-type": "input",
          "widget-label": "planned_date_ec",
          "widget-readonly": true,
-         "widget-data-path": "planned_date_ec"
+         "widget-data-path": "planned_date_ec",
+         "column-group": "Crop planned inputs",
+         "column-visible-in-table": false
         },
         {
          "widget": "number",
@@ -4888,7 +4901,9 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-type": "input",
          "widget-label": "sowing_date_ec",
          "widget-readonly": true,
-         "widget-data-path": "sowing_date_ec"
+         "widget-data-path": "sowing_date_ec",
+         "column-group": "Sowing Details",
+         "column-visible-in-table": false
         },
         {
          "widget": "number",
@@ -5538,7 +5553,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
        "widget-type": "input",
        "widget-label": "Date of birth (Ethiopian calendar)",
        "widget-readonly": true,
-       "widget-data-path": "fa120001-0000-4000-8000-000000000001.birth_date_ec"
+       "widget-data-path": "fa120001-0000-4000-8000-000000000001.birth_date_ec",
+       "widget-twin-save": true
       },
       {
        "widget": "text",

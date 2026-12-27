@@ -113,6 +113,10 @@ PAIRS = {
 }
 # Shown in the row window only: a map that fills other columns, and the season of the crop record on a Harvest row.
 NOT_STORED = {"crop_map_location"}
+DISPLAY_ONLY_TWIN_EXCEPTIONS = {
+    "cluster_harvest_date_ec": "The Cluster register has no model or schema field for this separate date twin.",
+    "planned_date_ec": "Cultivation uses this shared paired-form column key for its actual-date twin; Cultivation has no matching schema field.",
+}
 NOT_STORED_IN_HARVEST = {"season", "cluster_season"}
 
 
@@ -132,6 +136,10 @@ def test_every_column_of_a_row_form_is_stored_or_a_known_exception():
                  "cluster": "Cluster", "cultivation_cluster": "CultivationCluster"}
     for name, mnemonic in registers.items():
         expected = NOT_STORED | (NOT_STORED_IN_HARVEST if name == "harvest" else set())
+        if name == "harvest":
+            expected |= DISPLAY_ONLY_TWIN_EXCEPTIONS.keys() & {"cluster_harvest_date_ec"}
+        if name == "cultivation":
+            expected |= DISPLAY_ONLY_TWIN_EXCEPTIONS.keys() & {"planned_date_ec"}
         assert set(form_columns(name)) - columns(mnemonic) <= expected, name
     assert not NOT_STORED_IN_HARVEST & columns("Harvest")  # stored now: then the forms can keep the row's own
 

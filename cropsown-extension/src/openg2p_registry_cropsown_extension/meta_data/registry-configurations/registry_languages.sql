@@ -3912,7 +3912,6 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
  "oan_plan_pick_none": "ለዚህ የሰብል ዓመት እና ወቅት የዚህ ገበሬ ዕቅድ እስካሁን በ Crop ውስጥ የለም። የዕቅዱን የመሬት መለያ ያስገቡ።",
  "oan_unit_hectare": "ሄክታር",
 
-
  "planned_date_ec": "የታቀደ ቀን (በኢትዮጵያ ዘመን አቆጣጠር)",
  "actual_cultivation_date_ec": "ትክክለኛ የእርሻ ቀን (በኢትዮጵያ ዘመን አቆጣጠር)",
  "sowing_date_ec": "የዘር ቀን (በኢትዮጵያ ዘመን አቆጣጠር)",
@@ -7830,7 +7829,6 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
  "oan_plan_pick_choose": "Karoora filadhu (lafa, waqtii fi midhaan)",
  "oan_plan_pick_none": "Karoorri qonnaan bulaa kanaa kan bara midhaanii fi waqtii kanaa amma iyyuu Crop keessa hin jiru. Lakkoofsa lafaa karoorichaa galchaa.",
  "oan_unit_hectare": "hektaara",
-
 
  "planned_date_ec": "Guyyaa karoorfame (Lakkoofsa bara Itoophiyaa)",
  "actual_cultivation_date_ec": "Guyyaa qophii lafaa dhugaa (Lakkoofsa bara Itoophiyaa)",
@@ -11750,7 +11748,6 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
  "oan_plan_pick_none": "ናይዚ ሓረስታይ ናይዚ ዓመተ እኽሊን ወቅትን መደብ ክሳብ ሕጂ ኣብ Crop የለን። ናይቲ መደብ መለለዪ መሬት ኣእትዉ።",
  "oan_unit_hectare": "ሄክታር",
 
-
  "planned_date_ec": "ዝተመደበ ዕለት (ብኣቆጻጽራ ኢትዮጵያ)",
  "actual_cultivation_date_ec": "ሓቀኛ ዕለት ምድላው መሬት (ብኣቆጻጽራ ኢትዮጵያ)",
  "sowing_date_ec": "ዕለት ምዝራእ (ብኣቆጻጽራ ኢትዮጵያ)",
@@ -15610,7 +15607,6 @@ INSERT INTO "public"."registry_languages" ("language_id","language_code","langua
  "oan_plan_pick_choose": "Choose a plan (plot, season and crop)",
  "oan_plan_pick_none": "No plan of this farmer for this crop year and season is in Crop yet; enter the Land ID of the plan.",
  "oan_unit_hectare": "hectares",
-
 
  "planned_date_ec": "Planned date (Ethiopian calendar)",
  "actual_cultivation_date_ec": "Actual cultivation date (Ethiopian calendar)",
