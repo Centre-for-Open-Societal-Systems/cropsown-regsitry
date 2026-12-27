@@ -1,9 +1,9 @@
 'use client';
 
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SectionChanges } from '@openg2p/registry-widgets';
 import { withCsrfHeaders } from '@/shared/utils/csrf';
-import { afterSave, landLocation, registerOf, type Post } from './landLocation';
+import { landLocation, registerOf, rowsLeft, type Post } from './landLocation';
 
 type Save = (changes: SectionChanges) => unknown;
 
@@ -26,6 +26,18 @@ export function useLandPlace(sections: any[], loaded: Record<string, any> | unde
     const steps = useMemo(() => (target ? sections.filter((section) => section !== target) : sections), [sections, target]);
     const rows = useRef<Record<string, any[]>>({}); // by section: its rows since its first save here
     const saved = useRef<Record<string, any> | undefined>(undefined); // the place since its first save here
+
+    // The first save of a new form makes the draft, and only the save function of the next render knows it.
+    // With the one from the click the place would start a second draft.
+    const latest = useRef(save);
+    const drawn = useRef<(() => void) | undefined>(undefined);
+    const [turn, setTurn] = useState(0);
+    useEffect(() => { latest.current = save; }, [save]);
+    useEffect(() => {
+        drawn.current?.();
+        return () => drawn.current?.();
+    }, [turn]);
+    const nextRender = () => new Promise<void>((resolve) => { drawn.current = resolve; setTurn((last) => last + 1); });
     if (!target) return { save, steps };
 
     const sources: string[] = target['oan-from-land'];
@@ -39,14 +51,15 @@ export function useLandPlace(sections: any[], loaded: Record<string, any> | unde
             await save(changes);
             return;
         }
-        const now = afterSave(rowsOf(id), (changes.records ?? []) as any[]);
+        const now = rowsLeft((changes.records ?? []) as any[]);
         const before = saved.current ?? loaded?.[registerOf(target, 'geo-hierarchy') ?? ''];
         // Asked while the rows are saved; it does not fail.
         const asked = landLocation(sources.flatMap((source) => (source === id ? now : rowsOf(source))), before, post);
         await save(changes);
         rows.current[id] = now;
         const place = await asked;
-        await save({ section_id: target['section-id'], records: [place] } as unknown as SectionChanges);
+        await nextRender();
+        await latest.current({ section_id: target['section-id'], records: [place] } as unknown as SectionChanges);
         saved.current = place;
     };
     return { save: saveBoth, steps };

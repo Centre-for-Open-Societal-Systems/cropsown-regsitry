@@ -27,16 +27,9 @@ export function registerOf(section: unknown, widget: 'dialog-table' | 'geo-hiera
     return undefined;
 }
 
-// The rows of a table after a save: the sent ones replace or follow the known ones, deleted ones go.
-export function afterSave(known: Row[], sent: Row[]): Row[] {
-    const rows = [...known];
-    for (const row of sent) {
-        const at = rows.findIndex((item) => filled(row.internal_record_id) && item.internal_record_id === row.internal_record_id);
-        if (at >= 0) rows.splice(at, 1, ...(row.edit_action === 'DELETE' ? [] : [row]));
-        else if (row.edit_action !== 'DELETE') rows.push(row);
-    }
-    return rows;
-}
+// The rows a table has after a save. It sends all of them; one that was added and removed again is not
+// among them, and the server deletes rows that are not sent.
+export const rowsLeft = (sent: Row[]): Row[] => sent.filter((row) => row.edit_action !== 'DELETE');
 
 // The server writes the levels and their names from the chain and leaves out what the chain has not:
 // they are sent empty, so that nothing of an earlier place stays.

@@ -5,7 +5,7 @@ import test from 'node:test';
 
 // The app's build adds the extension; Node does not.
 registerHooks({ resolve: (name, context, next) => next(name === './geoChain' ? `${name}.ts` : name, context) });
-const { afterSave, landLocation, registerOf } = await import('../ui/staff-ui/overrides/src/oan/widgets/landLocation.ts');
+const { landLocation, registerOf, rowsLeft } = await import('../ui/staff-ui/overrides/src/oan/widgets/landLocation.ts');
 
 const LEVELS = [
   { level_id: 'l1', level_mnemonic: 'REGION', parent_level_id: null },
@@ -80,13 +80,14 @@ test('the same unit keeps the saved chain without asking, also one saved as text
   assert.ok(asked.length);
 });
 
-test('a save changes, adds and removes rows by their id and keeps their order', () => {
-  const known = [{ internal_record_id: 'a', n: 1 }, { internal_record_id: 'b', n: 1 }];
-  assert.deepEqual(afterSave(known, [{ internal_record_id: 'b', n: 2, edit_action: 'UPDATE' }]).map((row) => row.n), [1, 2]);
-  assert.deepEqual(afterSave(known, [{ internal_record_id: 'a', edit_action: 'DELETE' }, { internal_record_id: 'c', edit_action: 'ADD' }])
-    .map((row) => row.internal_record_id), ['b', 'c']);
-  assert.deepEqual(afterSave([], [{ internal_record_id: 'x', edit_action: 'DELETE' }]), []);
-  assert.equal(known.length, 2);
+test('a land added, saved and removed again no longer gives the place', async () => {
+  const other = { ...land, internal_record_id: 'b', land_id: 'LAND-2', region: 'R2', zone: 'Z2', woreda: null, kebele: null };
+  // The table leaves such a row out; one that came with the draft is sent as deleted.
+  for (const sent of [[{ ...other, edit_action: 'ADD' }], [{ ...land, internal_record_id: 'a', edit_action: 'DELETE' }, other]]) {
+    const rows = rowsLeft(sent);
+    assert.deepEqual(rows.map((row) => row.land_id), ['LAND-2']);
+    assert.deepEqual(units(await landLocation(rows, { geo_lowest_level_value_id: 'K1' }, masterData().post)), ['R2', 'Z2']);
+  }
 });
 
 test('only the location of Planning is marked, with the sections of its own form', () => {
