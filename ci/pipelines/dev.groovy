@@ -113,12 +113,11 @@ pipeline {
         }
 
         stage('Checkout dashboard-api') {
-            when { not { anyOf { branch 'main'; branch 'staging' } } }
             // TEMPORARY: cropsown-registry-dashboard-api has not been merged to its
             // staging branch yet, so staging builds skip it ('Update staging
             // images' never uses the dashboard-api image). Drop this `when` once
-            // it is merged.
-            when { not { branch 'staging' } }
+            // it is merged. Main skips it because that branch has no Dockerfile.
+            when { not { anyOf { branch 'main'; branch 'staging' } } }
             steps {
                 script {
                     // A PR build (BRANCH_NAME PR-<n>) matches on its source branch.
@@ -143,12 +142,11 @@ pipeline {
         }
 
         stage('Checkout dashboard-ui') {
-            when { not { anyOf { branch 'main'; branch 'staging' } } }
             // TEMPORARY: cropsown-registry-dashboard-ui has not been merged to its
             // staging branch yet, so staging builds skip it ('Update staging
             // images' never uses the dashboard-ui image). Drop this `when` once
-            // it is merged.
-            when { not { branch 'staging' } }
+            // it is merged. Main skips it because that branch has no Dockerfile.
+            when { not { anyOf { branch 'main'; branch 'staging' } } }
             steps {
                 script {
                     // A PR build (BRANCH_NAME PR-<n>) matches on its source branch.
