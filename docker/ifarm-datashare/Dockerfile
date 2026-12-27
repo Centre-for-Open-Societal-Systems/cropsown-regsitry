@@ -22,8 +22,17 @@ COPY integrations/ifarm-datashare/pyproject.toml /app/pyproject.toml
 COPY integrations/ifarm-datashare/src/ /app/src/
 RUN pip install "/app[kafka]" \
     && rm -rf /app \
-    && python -m ifarm_datashare.locations --ref "${OPENG2P_DATA_REF}" \
-        --legacy-ref "${OPENG2P_LEGACY_DATA_REF}" /usr/share/ifarm-datashare/kebele_codes.csv \
+    && { attempt=1; while :; do \
+        log_file=$(mktemp); \
+        python -m ifarm_datashare.locations --ref "${OPENG2P_DATA_REF}" \
+            --legacy-ref "${OPENG2P_LEGACY_DATA_REF}" /usr/share/ifarm-datashare/kebele_codes.csv >"$log_file" 2>&1; command_status=$?; \
+        cat "$log_file"; \
+        if [ "$command_status" -eq 0 ]; then rm -f "$log_file"; break; fi; \
+        if [ "$attempt" -ge 3 ] || ! grep -Fq 'HTTP Error 503: Backend.max_conn reached' "$log_file"; then rm -f "$log_file"; exit "$command_status"; fi; \
+        rm -f "$log_file"; \
+        if [ "$attempt" -eq 1 ]; then sleep 10; else sleep 30; fi; \
+        attempt=$((attempt + 1)); \
+    done; } \
     && python -c "import confluent_kafka, ifarm_datashare; print('confluent-kafka', confluent_kafka.version()[0])" \
     && useradd --uid 1000 --create-home --shell /usr/sbin/nologin ifarm \
     && mkdir -p /data /etc/ifarm-datashare \

@@ -23,8 +23,17 @@ ARG OPENG2P_LEGACY_DATA_REF=6fd66b59b792980e32121587c33252b9d43275d0
 COPY cropsown-extension/ /app/cropsown-extension/
 COPY docker/celery/build_ifarm_kebele_codes.py /tmp/build_ifarm_kebele_codes.py
 RUN pip install --no-cache-dir /app/cropsown-extension \
-    && python /tmp/build_ifarm_kebele_codes.py \
-        --ref "${OPENG2P_DATA_REF}" --legacy-ref "${OPENG2P_LEGACY_DATA_REF}" /usr/share/cropsown/ifarm_kebele_codes.csv \
+    && { attempt=1; while :; do \
+        log_file=$(mktemp); \
+        python /tmp/build_ifarm_kebele_codes.py \
+            --ref "${OPENG2P_DATA_REF}" --legacy-ref "${OPENG2P_LEGACY_DATA_REF}" /usr/share/cropsown/ifarm_kebele_codes.csv >"$log_file" 2>&1; command_status=$?; \
+        cat "$log_file"; \
+        if [ "$command_status" -eq 0 ]; then rm -f "$log_file"; break; fi; \
+        if [ "$attempt" -ge 3 ] || ! grep -Fq 'HTTP Error 503: Backend.max_conn reached' "$log_file"; then rm -f "$log_file"; exit "$command_status"; fi; \
+        rm -f "$log_file"; \
+        if [ "$attempt" -eq 1 ]; then sleep 10; else sleep 30; fi; \
+        attempt=$((attempt + 1)); \
+    done; } \
     && rm /tmp/build_ifarm_kebele_codes.py
 
 # Native dynamic import hook; platform worker and launcher remain unchanged. Registers the
