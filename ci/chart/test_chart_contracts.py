@@ -34,6 +34,36 @@ class ChartContracts(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         return [document for document in yaml.safe_load_all(result.stdout) if document]
 
+    def test_partner_api_and_worker_have_their_own_awe_settings_and_secret_refs(self):
+        settings = values()["registry"]
+        common = {
+            "AWE_ENABLED", "AWE_BASE_URL", "AWE_DEFAULT_CALLBACK_URL",
+            "AWE_CALLBACK_SECRET_ID", "AWE_HTTP_TIMEOUT_SECONDS",
+        }
+        partner = settings["partnerApi"]
+        worker = settings["celeryWorker"]
+        for component, env, prefix in (
+            ("partner API", partner["envVars"], "REGISTRY_PARTNER_API_"),
+            ("worker", worker["envVars"], "REGISTRY_CELERY_WORKERS_"),
+        ):
+            with self.subTest(component=component):
+                for name in common:
+                    self.assertIn(prefix + name, env)
+        self.assertIn("REGISTRY_CELERY_WORKERS_AWE_TOKEN_URL", worker["envVars"])
+        self.assertIn("REGISTRY_CELERY_WORKERS_AWE_TOKEN_ISSUER_BASE_URL", worker["envVars"])
+        self.assertIn("REGISTRY_CELERY_WORKERS_AWE_CLIENT_ID", worker["envVars"])
+        for component, settings_for_process, secret_names in (
+            ("partner API", partner, {"REGISTRY_PARTNER_API_AWE_CALLBACK_HMAC_SECRET"}),
+            ("worker", worker, {"REGISTRY_CELERY_WORKERS_AWE_CALLBACK_HMAC_SECRET",
+                                 "REGISTRY_CELERY_WORKERS_AWE_CLIENT_SECRET"}),
+        ):
+            with self.subTest(component=component):
+                refs = settings_for_process.get("envVarsFrom", {})
+                for name in secret_names:
+                    self.assertIn(name, refs)
+                    self.assertIn("secretKeyRef", refs[name])
+                    self.assertNotIn("value", refs[name])
+
     def test_the_celery_worker_replaces_its_database_connections_at_every_use(self):
         # Its task modules run on separate event loops and share the pool.
         self.assertEqual(values()["registry"]["celeryWorker"]["envVars"]["REGISTRY_CELERY_WORKERS_DB_POOL_RECYCLE"], "0")

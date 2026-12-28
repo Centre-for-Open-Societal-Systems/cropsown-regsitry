@@ -121,7 +121,7 @@ answer now; removing them needs a data migration and is left for a later change.
 
 Consent: the Crop partner's Consent Manager policy must allow the subject type `farmer_id`.
 
-## Platform gaps worked around (registry-platform 1.2.2-rc.625)
+## Platform gaps worked around (registry-platform 1.3.2)
 
 * `pipeline_change_request.py`: the platform stores every repeated delivery, so a Farmer notice with an event ID
   already stored returns the first receipt; the Celery worker lacks the section payload validator and never starts the approval

@@ -14,11 +14,9 @@
 #   KUBECONFIG=<staging kubeconfig> AWS_ACCOUNT_ID=<id> ./ci/staging-run-db-seed.sh 0.0.0-staging.12            # dry run
 #   KUBECONFIG=<staging kubeconfig> AWS_ACCOUNT_ID=<id> ./ci/staging-run-db-seed.sh 0.0.0-staging.12 --apply
 #
-# What db-seed loads: the registry metadata SQL (rows that exist only report
-# "duplicate key"), the AWE approval config and callback secret, and the
-# Ethiopia geo hierarchy into master_data (the image always applies it; its
-# mnemonics are unique). MinIO image/template uploads, the platform's generic geo
-# loader and sample data stay off.
+# What db-seed loads: registry metadata SQL (rows that exist only report
+# "duplicate key"), the AWE approval config and callback secret. The platform
+# seed uploads templates to Garage. Sample data stays off.
 #
 # Before applying, every Secret and key the Job reads is checked in the
 # namespace: a missing one leaves the pod in CreateContainerConfigError, so the
@@ -90,10 +88,8 @@ helm template "$RELEASE" "$CHART" -n "$NS" -f "$WORK/values.yaml" \
   --set registry.dbSeed.enabled=true \
   --set registry.dbSeed.image.repository="$IMAGE_REPO" \
   --set registry.dbSeed.image.tag="$TAG" \
-  --set registry.dbSeed.loadGeoData=false \
   --set registry.dbSeed.loadSampleData=false \
   --set registry.dbSeed.loadImages=false \
-  --set registry.dbSeed.loadTemplates=false \
   --show-only charts/registry/templates/db-seed/job.yaml > "$WORK/job.yaml"
 
 # The Job has no imagePullSecrets of its own (the dev deploy relies on the

@@ -12,7 +12,7 @@ Jenkins. Never run `helm` or `psql` against an environment by hand.
 | dashboard API and UI | `crop` | See [dashboard delivery](dashboard-delivery.md). |
 
 Image names follow [`ci/image_names.py`](../ci/image_names.py). Farmer, Livestock and the shared Commons services
-(Keycloak, AWE, ODK Central, MinIO, PostgreSQL) are separate releases with their own delivery.
+(Keycloak, AWE, ODK Central, Garage, PostgreSQL) are separate releases with their own delivery.
 
 On install and on every upgrade, the post-install hooks replay the seed (`meta_data/`, `awe_meta_data/`) and run the
 sanity smoke tests (`test/sanity`). The seed is written to be replayed: every INSERT has ON CONFLICT.

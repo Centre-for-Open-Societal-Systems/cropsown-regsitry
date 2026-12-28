@@ -28,7 +28,7 @@ from openg2p_registry_core.models import (
     IncomingRawDataPayload,
 )
 from openg2p_registry_core.services import g2p_ingest_service
-from openg2p_registry_core.errors import G2PRegistryException
+from openg2p_registry_core.errors import G2PRegistryErrorCodes, G2PRegistryException
 from openg2p_registry_core.services import G2PIngestService
 
 from openg2p_registry_cropsown_extension.pipeline_change_request import PROFILE_MODEL as PROFILE, install_farmer_ingest
@@ -101,13 +101,19 @@ def pipeline(monkeypatch):
     async def registered_sender(self, mnemonic):
         return SimpleNamespace(partner_id=f"partner-{mnemonic}")
 
+    async def verified_signature(partner_id, signature, payload):
+        if signature != "signed":
+            raise G2PRegistryException(G2PRegistryErrorCodes.INVALID_REQUEST.value[1],
+                                       message="Partner signature verification failed")
+
     saved_components = list(component_registry)
     monkeypatch.setattr(g2p_ingest_service, "get_async_session_maker", lambda: sessions)
     monkeypatch.setattr(G2PIngestService, "_get_partner_from_partner_mnemonic", registered_sender)
     PatternMatcher()
     install_farmer_ingest()
     yield SimpleNamespace(
-        ingest=lambda raw: asyncio.run(G2PIngestService.get_component().ingest_data(PROFILE, copy.deepcopy(raw))),
+        ingest=lambda raw: asyncio.run(G2PIngestService.get_component().ingest_data(
+            PROFILE, copy.deepcopy(raw), verify_signature=True, signature_verifier=verified_signature)),
         run=lambda statement: asyncio.run(_scalars(sessions, statement)),
         key_path_for_message_id=lambda path: asyncio.run(_execute(
             sessions, update(IncomingModelKeyPath).values(key_path_for_message_id=path))),
@@ -136,6 +142,17 @@ def test_the_same_notice_twice_is_stored_once_and_gets_the_same_receipt(pipeline
     assert again == first
     assert stored_rows(pipeline) == ["approval-1"]
     assert len(pipeline.run(select(IncomingRawDataPayload.ingest_id))) == 1
+
+
+def test_a_repeated_notice_with_an_invalid_signature_is_refused(pipeline):
+    first = pipeline.ingest(notice("approval-1", envelope_id="delivery-1"))
+    invalid = notice("approval-1", envelope_id="delivery-2")
+    invalid["body"]["header"]["signature"] = "wrong"
+    with pytest.raises(G2PRegistryException, match="signature verification failed"):
+        pipeline.ingest(invalid)
+    assert stored_rows(pipeline) == ["approval-1"]
+    assert pipeline.ingest(notice("approval-1", envelope_id="delivery-3")) == first
+    assert len(stored_rows(pipeline)) == 1
 
 
 def test_a_notice_with_a_new_event_id_still_goes_through(pipeline):

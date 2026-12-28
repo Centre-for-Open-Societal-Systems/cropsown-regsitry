@@ -2,8 +2,13 @@
 # The image is the platform's db-seed with the Crop Sown extension's metadata,
 # AWE policies and templates in place of the reference extension's. The native
 # entrypoint applies the whole tree (meta_data, awe_meta_data, templates).
-ARG RP_VERSION=1.2.2-rc.625
+ARG RP_VERSION=1.3.2
 FROM openg2p/openg2p-registry-db-seed:${RP_VERSION}
+
+# Platform 1.3.2 otherwise loads approval policies only with sample data.
+# This registry needs its production AWE policies on every fresh install.
+ENV LOAD_AWE_POLICIES=true
+
 RUN rm -rf /seed/meta_data/* /seed/awe_meta_data/* /seed/templates/* /seed/seed-data/*
 COPY cropsown-extension/src/openg2p_registry_cropsown_extension/meta_data/ /seed/meta_data/
 COPY cropsown-extension/src/openg2p_registry_cropsown_extension/templates/ /seed/templates/

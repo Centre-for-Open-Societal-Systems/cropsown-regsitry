@@ -1,7 +1,7 @@
 """Close the platform's gaps around what the ingestion pipeline does with a Farmer's messages.
 
 A repeated notice (same event ID) is stored once: the platform stores every delivery
-(install_farmer_ingest). And the platform's Celery worker (registry-platform 1.2.2-rc.625), when it turns an UPDATE from the pipeline into
+(install_farmer_ingest). And the platform's Celery worker (registry-platform 1.3.2), when it turns an UPDATE from the pipeline into
 a change request, has two gaps that this module closes for the Celery worker only:
 
 * it never creates the section payload validator that creating the request calls, so every pipeline
@@ -24,6 +24,7 @@ import importlib
 import logging
 import re
 from collections.abc import Mapping
+from contextvars import ContextVar
 from datetime import datetime
 
 from sqlalchemy import func, or_, select
@@ -117,23 +118,41 @@ def install_farmer_ingest() -> bool:
         return False
 
     def refuse(message):
-        raise G2PRegistryException(code=G2PRegistryErrorCodes.INVALID_REQUEST.value[1], message=message)
+        raise G2PRegistryException(G2PRegistryErrorCodes.INVALID_REQUEST.value[1], message=message)
 
     class RepeatedDelivery(Exception):
         def __init__(self, correlation_id, template_store_id):
             self.result = correlation_id, template_store_id
 
+    repeated_result = ContextVar("cropsown_repeated_ingest_result", default=None)
+
     class FarmerIngestService(G2PIngestService):
         async def ingest_data(self, *args, **kwargs):
+            token = repeated_result.set(None)
+            signature_verifier = kwargs.get("signature_verifier")
+            if kwargs.get("verify_signature", False) and signature_verifier is not None:
+                async def checked_signature_verifier(partner_id, signature, payload):
+                    await signature_verifier(partner_id, signature, payload)
+                    prior = repeated_result.get()
+                    if prior is not None:
+                        raise RepeatedDelivery(*prior)
+
+                kwargs["signature_verifier"] = checked_signature_verifier
             try:
                 return await super().ingest_data(*args, **kwargs)
             except RepeatedDelivery as delivery:
                 return delivery.result
+            finally:
+                repeated_result.reset(token)
 
         # Overrides a private platform method because the platform has no hook between receiving a
         # message and storing it. Remove this when the platform ignores a repeated message ID itself.
-        async def _match_model_signature_pattern(self, data_model_id, ingest_data, session):
-            match = await super()._match_model_signature_pattern(data_model_id, ingest_data, session)
+        async def _match_model_signature_pattern(
+            self, data_model_id, ingest_data, session, require_signature=True
+        ):
+            match = await super()._match_model_signature_pattern(
+                data_model_id, ingest_data, session, require_signature=require_signature
+            )
             model = await session.get(DataModel, data_model_id)
             if model.data_model_mnemonic not in (PROFILE_MODEL, CHANGED_MODEL, IFARM_MODEL):
                 return match
@@ -176,7 +195,10 @@ def install_farmer_ingest() -> bool:
                 if model.response_template_document_id:
                     template_store_id = await G2PTemplateService.get_component().resolve_template_store_id(
                         session, model.response_template_document_id)
-                raise RepeatedDelivery(earlier, template_store_id)
+                if require_signature:
+                    repeated_result.set((earlier, template_store_id))
+                else:
+                    raise RepeatedDelivery(earlier, template_store_id)
             return match
 
     if type(G2PIngestService.get_component()).__name__ != FarmerIngestService.__name__:

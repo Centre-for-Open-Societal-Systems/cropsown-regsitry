@@ -1,24 +1,32 @@
 global:
+  consentSubjectIdTypes:
+    UIN: FAYDA_FAN
   registryVariant: cropsown-registry
-  registryHostname: crop-registry.development.oanstaging.com
-  minioHost: minio-farmer.development.oanstaging.com
+  agentUserPassword: ''
+  registryHostname: 'crop-registry.{{ tpl .Values.global.baseDomain $ }}'
+  s3ServiceName: 'garage.{{ tpl .Values.global.baseDomain $ }}'
+  s3Port: "443"
+  s3Secret: commons-s3
+  s3SecretKey: root-password
+  s3Secure: true
   idGeneratorHostname: '{{ .Release.Name }}-id-generator.{{ .Release.Namespace }}.svc.cluster.local'
-  aweHostname: awe.development.oanstaging.com
-  aweBaseUrl: http://commons-services-awe.commons.svc.cluster.local
+  aweHostname: 'awe.{{ tpl .Values.global.baseDomain $ }}'
+  aweBaseUrl: http://commons-services-awe
   aweDefaultCallbackUrl: http://{{ .Release.Name }}-staff-portal-api.{{ .Release.Namespace
     }}.svc.cluster.local/awe/webhooks/decision
-  baseDomain: development.oanstaging.com
+  baseDomain: '{{ .Release.Namespace }}.openg2p.org'
   keycloakRealm: staff
-  keycloakInternalUrl: http://commons-keycloak.commons.svc.cluster.local:80
-  postgresqlHost: commons-postgresql.commons.svc.cluster.local
-  minioSecure: true
-  iamServiceUrl: http://commons-services-iam-staff-portal-api.commons.svc.cluster.local
-  masterDataApiUrl: http://commons-services-master-data-api.commons.svc.cluster.local
-  partnerManagementApiUrl: http://commons-services-pm-partner-api.commons.svc.cluster.local
-  partnerManagementAdminApiUrl: http://commons-services-pm-staff-portal-api.commons.svc.cluster.local
-  consentManagerUrl: http://commons-services-cm-partner-api.commons.svc.cluster.local
-  consentManagerStaffUrl: http://commons-services-cm-api.commons.svc.cluster.local
-  auditManagerUrl: http://commons-services-auditmanager.commons.svc.cluster.local:80
+  keycloakInternalUrl: http://commons-keycloak:80
+  postgresqlHost: commons-postgresql
+  partnerSignatureValidationEnabled: true
+  consentEnforcementEnabled: true
+  iamServiceUrl: http://commons-services-iam-staff-portal-api
+  masterDataApiUrl: http://commons-services-master-data-api
+  partnerManagementApiUrl: http://commons-services-pm-partner-api
+  partnerManagementAdminApiUrl: http://commons-services-pm-staff-portal-api
+  consentManagerUrl: http://commons-services-cm-partner-api
+  consentManagerStaffUrl: http://commons-services-cm-api
+  auditManagerUrl: http://commons-services-auditmanager:80
   idGeneratorInternalUrl: http://{{ .Release.Name }}-id-generator.{{ .Release.Namespace
     }}.svc.cluster.local/v1
   idGeneratorApiUrl: http://{{ .Release.Name }}-id-generator.{{ .Release.Namespace
@@ -29,14 +37,18 @@ global:
   notificationBackendUrl: ''
   notificationWebsocketUrl: ''
   notificationProviderUrl: ''
-  staffPortalBaseUrl: https://crop-registry.development.oanstaging.com
+  staffPortalBaseUrl: 'https://{{ tpl .Values.global.registryHostname $ }}'
+  # Public Farmer Registry staff API used by the lookup form. If empty, the
+  # form cannot look up a Farmer and the lookup does not run. Set the server's
+  # value to the Farmer Registry's public HTTPS address; the namespaces differ.
+  farmerStaffApiUrl: ''
 registry:
   global:
     # The sample staff users' Keycloak password. No default (the platform's is 'pass'): sample-data environments
     # supply it from a secret store; an empty value creates no usable sample login.
     aweApproverUserPassword: ''
   staffApi:
-    # Startup mirrors the base image CMD of openg2p/openg2p-registry-staff-api 1.2.2 (docker/staff-api/Dockerfile in
+    # Startup mirrors the base image CMD of openg2p/openg2p-registry-staff-api 1.3.2 (docker/staff-api/Dockerfile in
     # registry-platform, the platform line this chart pins), except that ";" after migrate is "&&" and the server start
     # is prefixed with "exec". With ";" a failed migrate was swallowed: gunicorn started and the pod went Ready on an
     # empty schema. Now a failed migrate exits non-zero and the pod crash-loops until it works. Revisit when the platform
@@ -56,29 +68,27 @@ registry:
           export PGPASSWORD="${REGISTRY_STAFF_PORTAL_API_DB_PASSWORD}"
           until [ "$(psql -h "${REGISTRY_STAFF_PORTAL_API_DB_HOSTNAME}" -p "${REGISTRY_STAFF_PORTAL_API_DB_PORT:-5432}" -U "${REGISTRY_STAFF_PORTAL_API_DB_USERNAME}" -d "${REGISTRY_STAFF_PORTAL_API_DB_DBNAME:-registrydb}" -tAc "select has_schema_privilege(current_user,'public','CREATE')")" = t ]; do sleep 3; done
     image:
-      repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/cropsown-registry/staff-api
-      tag: develop-88@sha256:4132c53e98e1082ec38e2694efb8aa6f4c1a1abd76011842e60d797254773f83
+      repository: eoan/cropsown-registry/staff-api-1.3.2
+      tag: 0.0.0-develop
     envVars:
       KEYCLOAK_BASE_URL: '{{ tpl .Values.global.keycloakBaseUrl $ }}'
       KEYCLOAK_REALM: '{{ tpl (default "staff" .Values.global.keycloakRealm) $ }}'
       AUTH_CLIENT_ID: '{{ tpl (default (printf "%s-staff-portal" .Release.Name) .Values.global.authClientId)
         $ }}'
-      REGISTRY_STAFF_PORTAL_API_AUTH_REDIS_URL: redis://commons-redis-master.commons.svc.cluster.local:6379/0
-      REGISTRY_CORE_REGISTRANT_AUTH_REDIS_URL: redis://commons-redis-master.commons.svc.cluster.local:6379/0
-      REGISTRY_STAFF_PORTAL_API_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
-      REGISTRY_STAFF_PORTAL_API_MASTER_DATA_API_URL: http://commons-services-master-data-api.commons.svc.cluster.local
-      REGISTRY_STAFF_PORTAL_API_PARTNER_MGMT_API_URL: http://commons-services-pm-partner-api.commons.svc.cluster.local
-      REGISTRY_STAFF_PORTAL_API_PARTNER_MGMT_ADMIN_API_URL: http://commons-services-pm-staff-portal-api.commons.svc.cluster.local
-      REGISTRY_STAFF_PORTAL_API_AWE_BASE_URL: http://commons-services-awe.commons.svc.cluster.local
+      REGISTRY_STAFF_PORTAL_API_AUTH_REDIS_URL: redis://commons-redis-master:6379/0
+      REGISTRY_STAFF_PORTAL_API_REGISTRANT_AUTH_REDIS_URL: redis://commons-redis-master:6379/0
+      REGISTRY_STAFF_PORTAL_API_DB_HOSTNAME: commons-postgresql
+      REGISTRY_STAFF_PORTAL_API_MASTER_DATA_API_URL: http://commons-services-master-data-api
+      REGISTRY_STAFF_PORTAL_API_PARTNER_MGMT_API_URL: http://commons-services-pm-partner-api
+      REGISTRY_STAFF_PORTAL_API_PARTNER_MGMT_ADMIN_API_URL: http://commons-services-pm-staff-portal-api
+      REGISTRY_STAFF_PORTAL_API_AWE_BASE_URL: http://commons-services-awe
       REGISTRY_STAFF_PORTAL_API_AWE_DEFAULT_CALLBACK_URL: http://{{ .Release.Name
         }}-staff-portal-api.{{ .Release.Namespace }}.svc.cluster.local/awe/webhooks/decision
-      REGISTRY_STAFF_PORTAL_API_AUDIT_MANAGER_URL: http://commons-services-auditmanager.commons.svc.cluster.local:80
-      COMMON_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
+      REGISTRY_STAFF_PORTAL_API_AUDIT_MANAGER_URL: http://commons-services-auditmanager:80
+      COMMON_DB_HOSTNAME: commons-postgresql
       NOTIFICATION_ENABLED: 'false'
       NOTIFICATION_PROVIDER_URL: ''
-      REGISTRY_STAFF_PORTAL_API_MASTER_DATA_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
-      REGISTRY_CORE_MASTER_DATA_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
-      REGISTRY_CORE_VALIDATE_ATTRIBUTE_VALUES: 'true'
+      REGISTRY_STAFF_PORTAL_API_MASTER_DATA_DB_HOSTNAME: commons-postgresql
       REGISTRY_STAFF_PORTAL_API_VALIDATE_ATTRIBUTE_VALUES: 'true'
     envVarsFrom:
       AUTH_CLIENT_SECRET:
@@ -87,15 +97,15 @@ registry:
             $ }}'
           key: '{{ tpl (default "client_secret" .Values.global.authClientSecretKey)
             $ }}'
-    hostname: staff-crop.development.oanstaging.com
+    hostname: 'staff-crop.{{ tpl .Values.global.baseDomain $ }}'
     istio:
       virtualservice:
-        host: staff-crop.development.oanstaging.com
-        gateway: istio-system/development
+        host: 'staff-crop.{{ tpl .Values.global.baseDomain $ }}'
+        gateway: internal
       gateway:
-        host: staff-crop.development.oanstaging.com
+        host: 'staff-crop.{{ tpl .Values.global.baseDomain $ }}'
   partnerApi:
-    # Startup mirrors the base image CMD of openg2p/openg2p-registry-partner-api 1.2.2 (docker/partner-api/Dockerfile in
+    # Startup mirrors the base image CMD of openg2p/openg2p-registry-partner-api 1.3.2 (docker/partner-api/Dockerfile in
     # registry-platform, the platform line this chart pins), except that ";" after migrate is "&&" and the server start
     # is prefixed with "exec". With ";" a failed migrate was swallowed: gunicorn started and the pod went Ready on an
     # empty schema. Now a failed migrate exits non-zero and the pod crash-loops until it works. Revisit when the platform
@@ -115,56 +125,78 @@ registry:
           export PGPASSWORD="${REGISTRY_PARTNER_API_DB_PASSWORD}"
           until [ "$(psql -h "${REGISTRY_PARTNER_API_DB_HOSTNAME}" -p "${REGISTRY_PARTNER_API_DB_PORT:-5432}" -U "${REGISTRY_PARTNER_API_DB_USERNAME}" -d "${REGISTRY_PARTNER_API_DB_DBNAME:-registrydb}" -tAc "select has_schema_privilege(current_user,'public','CREATE')")" = t ]; do sleep 3; done
     image:
-      repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/cropsown-registry/partner-api
-      tag: develop-88@sha256:36f3bd02e1d7f7160791b0a8fe1a3290ae4d85c5cc613f69b857b2301eb99662
-    hostname: partner-crop.development.oanstaging.com
+      repository: eoan/cropsown-registry/partner-api-1.3.2
+      tag: 0.0.0-develop
+    hostname: 'partner-crop.{{ tpl .Values.global.baseDomain $ }}'
     istio:
       virtualservice:
-        host: partner-crop.development.oanstaging.com
-        gateway: istio-system/development
+        host: 'partner-crop.{{ tpl .Values.global.baseDomain $ }}'
+        gateway: internal
       gateway:
-        host: partner-crop.development.oanstaging.com
+        host: 'partner-crop.{{ tpl .Values.global.baseDomain $ }}'
     envVars:
-      REGISTRY_PARTNER_API_KEYMANAGER_API_BASE_URL: http://commons-services-keymanager.commons.svc.cluster.local/v1/keymanager
-      REGISTRY_PARTNER_API_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
-      REGISTRY_PARTNER_API_MASTER_DATA_API_URL: http://commons-services-master-data-api.commons.svc.cluster.local
-      REGISTRY_PARTNER_API_PARTNER_MGMT_API_URL: http://commons-services-pm-partner-api.commons.svc.cluster.local
-      REGISTRY_PARTNER_API_PARTNER_MGMT_ADMIN_API_URL: http://commons-services-pm-staff-portal-api.commons.svc.cluster.local
-      REGISTRY_PARTNER_API_AUDIT_MANAGER_URL: http://commons-services-auditmanager.commons.svc.cluster.local:80
-      COMMON_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
+      REGISTRY_PARTNER_API_KEYMANAGER_API_BASE_URL: http://commons-services-keymanager/v1/keymanager
+      REGISTRY_PARTNER_API_DB_HOSTNAME: commons-postgresql
+      REGISTRY_PARTNER_API_MASTER_DATA_API_URL: http://commons-services-master-data-api
+      REGISTRY_PARTNER_API_PARTNER_MGMT_API_URL: http://commons-services-pm-partner-api
+      REGISTRY_PARTNER_API_PARTNER_MGMT_ADMIN_API_URL: http://commons-services-pm-staff-portal-api
+      REGISTRY_PARTNER_API_AUDIT_MANAGER_URL: http://commons-services-auditmanager:80
+      COMMON_DB_HOSTNAME: commons-postgresql
       NOTIFICATION_ENABLED: 'false'
       NOTIFICATION_PROVIDER_URL: ''
       KEYCLOAK_BASE_URL: '{{ tpl .Values.global.keycloakBaseUrl $ }}'
-      REGISTRY_PARTNER_API_MASTER_DATA_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
-      REGISTRY_CORE_VALIDATE_ATTRIBUTE_VALUES: 'true'
+      REGISTRY_PARTNER_API_MASTER_DATA_DB_HOSTNAME: commons-postgresql
+      REGISTRY_PARTNER_API_VALIDATE_ATTRIBUTE_VALUES: 'true'
+      REGISTRY_PARTNER_API_AWE_ENABLED: '{{ .Values.global.aweEnabled }}'
+      REGISTRY_PARTNER_API_AWE_BASE_URL: '{{ tpl .Values.global.aweBaseUrl $ }}'
+      REGISTRY_PARTNER_API_AWE_DEFAULT_CALLBACK_URL: '{{ tpl .Values.global.aweDefaultCallbackUrl $ }}'
+      REGISTRY_PARTNER_API_AWE_CALLBACK_SECRET_ID: '{{ tpl .Values.global.aweCallbackSecretId $ }}'
+      REGISTRY_PARTNER_API_AWE_HTTP_TIMEOUT_SECONDS: '{{ .Values.global.aweHttpTimeoutSeconds }}'
+    envVarsFrom:
+      REGISTRY_PARTNER_API_AWE_CALLBACK_HMAC_SECRET:
+        secretKeyRef:
+          name: '{{ tpl .Values.global.aweCallbackHmacSecretName $ }}'
+          key: '{{ .Values.global.aweCallbackHmacSecretKey }}'
   celeryWorker:
     image:
-      repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/cropsown-registry/celery
-      tag: develop-88@sha256:dab5d392746d1580402a1ff02c61af7ed8e2dcfd317bcae166705d81e4cf625b
+      repository: eoan/cropsown-registry/celery-1.3.2
+      tag: 0.0.0-develop
     envVars:
       # The worker's task modules each run their own event loop but share pooled database connections, and a
       # connection only works on the loop that opened it: 0 replaces it at every use. The pool then logs
       # "Exception terminating connection" often; that is expected. Remove when the platform no longer pools
       # connections across its task loops.
       REGISTRY_CELERY_WORKERS_DB_POOL_RECYCLE: '0'
-      REGISTRY_CELERY_WORKERS_MASTER_DATA_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
+      REGISTRY_CELERY_WORKERS_MASTER_DATA_DB_HOSTNAME: commons-postgresql
       CELERY_OPTS: worker -Q registry_worker_queue --concurrency=8 --loglevel=info
-      REGISTRY_CELERY_WORKERS_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
-      REGISTRY_CELERY_WORKERS_MASTER_DATA_API_URL: http://commons-services-master-data-api.commons.svc.cluster.local
-      REGISTRY_CELERY_WORKERS_PARTNER_MGMT_API_URL: http://commons-services-pm-partner-api.commons.svc.cluster.local
-      REGISTRY_CELERY_WORKERS_PARTNER_MGMT_ADMIN_API_URL: http://commons-services-pm-staff-portal-api.commons.svc.cluster.local
-      REGISTRY_CELERY_WORKERS_AWE_BASE_URL: http://commons-services-awe.commons.svc.cluster.local
+      REGISTRY_CELERY_WORKERS_DB_HOSTNAME: commons-postgresql
+      REGISTRY_CELERY_WORKERS_MASTER_DATA_API_URL: http://commons-services-master-data-api
+      REGISTRY_CELERY_WORKERS_PARTNER_MGMT_API_URL: http://commons-services-pm-partner-api
+      REGISTRY_CELERY_WORKERS_PARTNER_MGMT_ADMIN_API_URL: http://commons-services-pm-staff-portal-api
+      REGISTRY_CELERY_WORKERS_AWE_BASE_URL: http://commons-services-awe
       REGISTRY_CELERY_WORKERS_AWE_DEFAULT_CALLBACK_URL: http://{{ .Release.Name }}-staff-portal-api.{{
         .Release.Namespace }}.svc.cluster.local/awe/webhooks/decision
+      REGISTRY_CELERY_WORKERS_AWE_ENABLED: '{{ .Values.global.aweEnabled }}'
+      REGISTRY_CELERY_WORKERS_AWE_HTTP_TIMEOUT_SECONDS: '{{ .Values.global.aweHttpTimeoutSeconds }}'
+      REGISTRY_CELERY_WORKERS_AWE_CALLBACK_SECRET_ID: '{{ tpl .Values.global.aweCallbackSecretId $ }}'
       REGISTRY_CELERY_WORKERS_AWE_TOKEN_ISSUER_BASE_URL: '{{ tpl .Values.global.keycloakBaseUrl $ }}'
       REGISTRY_CELERY_WORKERS_AWE_TOKEN_URL: '{{ tpl .Values.global.keycloakIssuerUrl $ }}/protocol/openid-connect/token'
-      COMMON_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
+      REGISTRY_CELERY_WORKERS_AWE_CLIENT_ID: '{{ tpl .Values.global.authClientId $ }}'
+      COMMON_DB_HOSTNAME: commons-postgresql
       NOTIFICATION_ENABLED: 'false'
       NOTIFICATION_PROVIDER_URL: ''
       KEYCLOAK_BASE_URL: '{{ tpl .Values.global.keycloakBaseUrl $ }}'
-      REGISTRY_CORE_VALIDATE_ATTRIBUTE_VALUES: 'true'
       # Celery loads its settings before the core attribute validator is imported.
       REGISTRY_CELERY_WORKERS_VALIDATE_ATTRIBUTE_VALUES: 'true'
+    envVarsFrom:
+      REGISTRY_CELERY_WORKERS_AWE_CALLBACK_HMAC_SECRET:
+        secretKeyRef:
+          name: '{{ tpl .Values.global.aweCallbackHmacSecretName $ }}'
+          key: '{{ .Values.global.aweCallbackHmacSecretKey }}'
+      REGISTRY_CELERY_WORKERS_AWE_CLIENT_SECRET:
+        secretKeyRef:
+          name: '{{ tpl .Values.global.authClientSecret $ }}'
+          key: '{{ tpl .Values.global.authClientSecretKey $ }}'
   celeryBeat:
     # Gate the producer on the same Redis broker that Celery uses.
     initContainers: |
@@ -189,27 +221,24 @@ registry:
           {{- $context := merge (dict "Values" (merge (deepCopy .Values.celeryBeat) (dict "global" .Values.global))) $ }}
           {{- include "celeryBeat.baseEnvVars" (dict "envVars" $broker "context" $context) | nindent 4 }}
     image:
-      repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/cropsown-registry/celery
-      tag: develop-88@sha256:dab5d392746d1580402a1ff02c61af7ed8e2dcfd317bcae166705d81e4cf625b
+      repository: eoan/cropsown-registry/celery-1.3.2
+      tag: 0.0.0-develop
     envVars:
       CELERY_OPTS: worker --beat --concurrency=2 --loglevel=info --schedule=/tmp/celery-beat-schedule.db
-      COMMON_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
+      COMMON_DB_HOSTNAME: commons-postgresql
       NOTIFICATION_ENABLED: 'false'
       NOTIFICATION_PROVIDER_URL: ''
-      REGISTRY_CELERY_BEAT_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
-      REGISTRY_CELERY_BEAT_MASTER_DATA_DB_HOSTNAME: commons-postgresql.commons.svc.cluster.local
-      REGISTRY_CORE_VALIDATE_ATTRIBUTE_VALUES: 'true'
+      REGISTRY_CELERY_BEAT_DB_HOSTNAME: commons-postgresql
+      REGISTRY_CELERY_BEAT_MASTER_DATA_DB_HOSTNAME: commons-postgresql
+      REGISTRY_CELERY_BEAT_VALIDATE_ATTRIBUTE_VALUES: 'true'
   dbSeed:
     image:
-      repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/cropsown-registry/db-seed
-      tag: develop-88@sha256:2c05fd28022a844e00f93e4c7b14470315c62fe5ea25f29d4f9f93bce88b05c5
-    envVars:
-    loadGeoData: false
+      repository: eoan/cropsown-registry/db-seed-1.3.2
+      tag: 0.0.0-develop
     loadSampleData: false
     # The Crop db-seed image ships no /seed/upload_images.py (profile images belong to
     # Farmer sample data), so image loading stays off.
     loadImages: false
-    loadTemplates: true
   iamRegister:
     applicationDescription: Crop Sown Registry
   idgenerator:
@@ -228,44 +257,44 @@ registry:
       istio:
         virtualservice:
           host: '{{ tpl .Values.global.idGeneratorHostname $ }}'
-          gateway: istio-system/development
+          gateway: internal
         gateway:
           host: '{{ tpl .Values.global.idGeneratorHostname $ }}'
     postgres-init:
       postgresql:
-        host: commons-postgresql.commons.svc.cluster.local
+        host: commons-postgresql
   staffUi:
-    iamPublicUrl: https://staff-iam.development.oanstaging.com
-    partnerIngestUrl: https://partner-crop.development.oanstaging.com/partner/ingest_data?data_model=dcivc
+    iamPublicUrl: https://staff-iam.{{ tpl .Values.global.baseDomain $ }}
+    partnerIngestUrl: https://partner-crop.{{ tpl .Values.global.baseDomain $ }}/partner/ingest_data?data_model=dcivc
     envVars:
       KEEP_ALIVE_TIMEOUT: '3660000'
-      COOKIE_DOMAIN: .development.oanstaging.com
-      IAM_URL: https://staff-iam.development.oanstaging.com
-      APP_URL: https://crop-registry.development.oanstaging.com
-      REDIRECT_URL: https://crop-registry.development.oanstaging.com
-      VERIFY_SERVICE_URL: https://crop-registry.development.oanstaging.com/v1/verify
-      CSP_SRC_IMG: 'self blob: data: https://minio-farmer.development.oanstaging.com
+      COOKIE_DOMAIN: .{{ tpl .Values.global.baseDomain $ }}
+      IAM_URL: https://staff-iam.{{ tpl .Values.global.baseDomain $ }}
+      APP_URL: https://{{ tpl .Values.global.registryHostname $ }}
+      REDIRECT_URL: https://{{ tpl .Values.global.registryHostname $ }}
+      VERIFY_SERVICE_URL: https://{{ tpl .Values.global.registryHostname $ }}/v1/verify
+      CSP_SRC_IMG: 'self blob: data: https://{{ tpl .Values.global.s3ServiceName $ }}
         https://tile.openstreetmap.org'
-      MASTERDATA_BACKEND_API_URL: http://commons-services-master-data-api.commons.svc.cluster.local
-      FARMER_STAFF_API_URL: http://farmer-registry-staff-portal-api.farmer.svc.cluster.local
-      PARTNER_INGEST_URL: https://partner-crop.development.oanstaging.com/partner/ingest_data?data_model=dcivc
+      MASTERDATA_BACKEND_API_URL: http://commons-services-master-data-api
+      FARMER_STAFF_API_URL: '{{ tpl .Values.global.farmerStaffApiUrl $ }}'
+      PARTNER_INGEST_URL: https://partner-crop.{{ tpl .Values.global.baseDomain $ }}/partner/ingest_data?data_model=dcivc
       NOTIFICATION_BACKEND_URL: ''
       NOTIFICATION_WEBSOCKET_URL: ''
     image:
-      repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/cropsown-registry/staff-ui
-      tag: develop-88@sha256:c9c2ddd36b9679d5abc16c90a989c0bcbef4c844892bf779d89f0e129a18b5e8
-    hostname: crop-registry.development.oanstaging.com
+      repository: eoan/cropsown-registry/staff-ui-1.3.2
+      tag: 0.0.0-develop
+    hostname: '{{ tpl .Values.global.registryHostname $ }}'
     istio:
       virtualservice:
-        host: crop-registry.development.oanstaging.com
-        gateway: istio-system/development
+        host: '{{ tpl .Values.global.registryHostname $ }}'
+        gateway: internal
       gateway:
-        host: crop-registry.development.oanstaging.com
+        host: '{{ tpl .Values.global.registryHostname $ }}'
   sanity:
     enabled: true
     image:
-      repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/cropsown-registry/sanity-tests
-      tag: develop-88@sha256:82a90a27d571712cf8f8aa92e851c847f871ff8b1246112f499b4e6827e5a7b3
+      repository: eoan/cropsown-registry/sanity-tests-1.3.2
+      tag: 0.0.0-develop
     regType: CropSown
     regRecordType: spdci-extensions-dci:CropSown
     searchText: SANITY-CROPSOWN-0001
@@ -276,14 +305,14 @@ registry:
     crSectionId: cropsown_cropsown_record_section_01
   keycloak-init:
     keycloak:
-      url: http://commons-keycloak.commons.svc.cluster.local:80
+      url: http://commons-keycloak:80
   postgres-init:
     postgresql:
-      host: commons-postgresql.commons.svc.cluster.local
+      host: commons-postgresql
   beneApi:
     istio:
       virtualservice:
-        gateway: istio-system/development
+        gateway: internal
 reporting:
   db:
     host: ''
@@ -311,9 +340,8 @@ reporting:
 dashboardApi:
   enabled: false
   image:
-    digest: sha256:397cef051fa9e4dc67262986363edbc91844ef23b85dceefd1024b3f4d15a782
-    repository: 379220350808.dkr.ecr.ap-south-1.amazonaws.com/openg2p/cropsown-registry/dashboard-api
-    tag: develop-88
+    repository: eoan/cropsown-registry/dashboard-api
+    tag: 0.0.0-develop
   replicas: 1
   workers: 2
   dbPool:

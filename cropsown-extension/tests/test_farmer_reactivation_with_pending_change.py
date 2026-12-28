@@ -11,6 +11,8 @@ from datetime import datetime
 from pathlib import Path
 
 import pytest
+from fastapi_cache import FastAPICache
+from fastapi_cache.backends.inmemory import InMemoryBackend
 from jinja2 import Environment
 from seed_rows import rows
 from sqlalchemy import select
@@ -59,6 +61,8 @@ def seeded(model, row):
 def reactivate(monkeypatch):
     """Returns run(farmer_names, waiting_change, notice_names) -> what the notice left behind."""
     from openg2p_fastapi_common.context import component_registry
+
+    FastAPICache.init(InMemoryBackend())
 
     models = importlib.import_module(package.__name__ + ".register_domain.models")
     for name, module in (("", package),

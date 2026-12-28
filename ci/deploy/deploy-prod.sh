@@ -86,7 +86,7 @@ helm history "$release" -n "$ns" --max 3
 echo "== prerequisites (oan-helm environments/ati/install/crop.sh)"
 missing=""
 for s in registry-db-admin commons-keycloak master-data-db-user awe-db-user commons-services-staff-portal \
-         audit-manager consent-manager commons-minio ecr-creds crop-farmer-lookup-signing-ed25519; do
+         audit-manager consent-manager commons-s3 ecr-creds crop-farmer-lookup-signing-ed25519; do
   kubectl -n "$ns" get secret "$s" -o name > /dev/null 2>&1 || missing="$missing $s"
 done
 [ -z "$missing" ] || { echo "STOP: missing Secrets in $ns:$missing" >&2; exit 1; }
