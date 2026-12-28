@@ -10,9 +10,9 @@ def test_the_crop_sown_list_shows_fan_and_excludes_fin():
     columns = sorted(json.loads(schema["search_result_schema"]), key=lambda c: c["order"])
     assert [c["order"] for c in columns] == list(range(1, len(columns) + 1))
     names = [c["field_name"] for c in columns]
-    assert names[0] == "farmer_name"
+    # The list and the cards show the first six only.
+    assert names[:6] == ["farmer_name", "farmer_id", "region_name", "zone_name", "woreda_name", "kebele_name"]
     assert columns[0]["display_label"] == "Farmer name"
-    assert names[1] == "farmer_id"
     assert "fayda_fan_id" in names
     assert "fayda_fin" not in names
     assert columns[names.index("fayda_fan_id")]["display_label"] == "Fayda Alias Number (FAN)"
