@@ -152,7 +152,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Season",
          "widget-readonly": false,
          "widget-data-path": "season",
-         "oan-season-dates": {"start": "start_gc", "end": "end_gc", "year": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.crop_year"},
+         "oan-season-dates": {"start": "start_gc", "end": "end_gc", "year": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.crop_year", "crop": "primary_commodity", "land": ["region", "zone", "woreda", "kebele"]},
          "widget-data-source": {
           "type": "api",
           "method": "POST",
@@ -938,7 +938,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Season",
          "widget-readonly": false,
          "widget-data-path": "season",
-         "oan-season-dates": {"start": "start_gc", "end": "end_gc", "year": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.crop_year"},
+         "oan-season-dates": {"start": "start_gc", "end": "end_gc", "year": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.crop_year", "crop": "primary_commodity", "land": ["region", "zone", "woreda", "kebele"]},
          "widget-data-source": {
           "type": "api",
           "method": "POST",
@@ -1627,7 +1627,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Season",
          "widget-readonly": false,
          "widget-data-path": "season",
-         "oan-season-dates": {"start": "start_gc", "end": "end_gc", "year": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.crop_year"},
+         "oan-season-dates": {"start": "start_gc", "end": "end_gc", "year": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.crop_year", "crop": "commodity", "land": ["region", "zone", "woreda", "kebele"]},
          "widget-data-options": {"action": "require", "condition": {"field": "is_planning_record_created", "value": false, "operator": "equals"}},
          "widget-data-source": {
           "type": "api",
@@ -3842,7 +3842,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-required": true,
          "widget-data-path": "season",
-         "oan-season-dates": {"start": "start_gc", "end": "end_gc", "year": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.crop_year"},
+         "oan-season-dates": {"start": "start_gc", "end": "end_gc", "year": "6b06a95a-9a6c-5a33-a33d-c1625716c59c.crop_year", "crop": "commodity", "land": ["region", "zone", "woreda", "kebele"]},
          "widget-data-source": {
           "type": "api",
           "method": "POST",
