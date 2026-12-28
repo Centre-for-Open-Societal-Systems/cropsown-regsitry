@@ -94,7 +94,7 @@ test('an unchanged season fills empty dates, and without Master Data dates touch
 });
 
 test('every Season column that sits with Start and End dates fills them, and they can still be typed', () => {
-  const marks = sections.match(/"oan-season-dates": \{"start": "start_gc", "end": "end_gc", "year": "[^"]+"\}/g) ?? [];
+  const marks = sections.match(/"oan-season-dates": \{"start": "start_gc", "end": "end_gc", "year": "[^"]+"[^}]*\}/g) ?? [];
   assert.equal(marks.length, 4);
   for (const key of ['start_gc', 'end_gc']) {
     const columns = sections.match(new RegExp(`"widget-readonly": (true|false),\\s*"widget-data-path": "${key}"`, 'g')) ?? [];
