@@ -3,7 +3,7 @@
 #
 # The Jenkinsfile's Deploy to Dev stage runs this on the oan-ci-deploy-agent-1 node with the
 # crop-dev-kubeconfig credential (the crop-ci service account of the RKE2 cluster
-# at the configured API endpoint, set up by ci/k8s/crop-ci-dev.yaml). It is a script,
+# at https://10.0.1.58:6443, set up by ci/k8s/crop-ci-dev.yaml). It is a script,
 # not inline Groovy, so a deploy by hand is the same command:
 #
 #   KUBECONFIG=<kubeconfig> AWS_ACCOUNT_ID=<id> ./ci/deploy-crop-dev.sh 0.0.0-develop.42
@@ -14,7 +14,7 @@
 #   2. Verify the exact central chart archive and public values.
 #   3. Write the values this build owns: image tags, and every public host on
 #      <namespace>.openg2p.test (the subchart defaults them to .openg2p.org
-#      placeholders, which broke Keycloak, Garage and IAM).
+#      placeholders, which broke Keycloak, MinIO and IAM).
 #   4. helm upgrade --install, layering those values over the live release's own
 #      values, so settings made on the release are kept.
 #   5. While helm waits on the post-upgrade hooks, print the release's Jobs every
@@ -31,17 +31,18 @@
 #   DASHBOARD_API_ECR default eoan/cropsown-registry/dashboard-api (ci/image_names.py)
 #   HELM_RELEASE     default cropsown-registry
 #   HELM_NAMESPACE   default crop
-#   EXPECTED_SERVER  optional API endpoint check (unset or empty disables it)
+#   EXPECTED_SERVER  default https://10.0.1.58:6443 — refuse any other API server
+#                    (empty disables the check)
 #   BUILT_CHART_DIR  folder with the archive this build packaged (Jenkins sets it)
 #   Chart/profile: otherwise ci/deploy/oan-chart.json (immutable COSS oan-helm archive)
 #   BASE_DOMAIN      default <namespace>.openg2p.test (as a helm template) â€” the
 #                    other hosts (idgenerator, awe, dashboard-api); not the
-#                    portal/API public hosts, Keycloak or Garage below
+#                    portal/API public hosts, Keycloak or MinIO below
 #   KEYCLOAK_URL     default https://keycloak.development.oanstaging.com â€” the
 #                    Keycloak the APIs call (staff API's AWE token, approvers)
-#   S3_SERVICE_NAME       default garage.development.oanstaging.com â€” the shared
+#   S3_SERVICE_NAME  default garage.development.oanstaging.com â€” the shared
 #                    object store, Garage since 20 Nov 2026 (templates bucket, documents,
-#                    browser pre-signed URLs); garage-farmer.development is an alias for it
+#                    browser pre-signed URLs); minio-farmer.development is an alias for it
 #   REGISTRY_HOST    default crop-registry.development.oanstaging.com (staff UI)
 #   STAFF_API_HOST   default staff-crop.development.oanstaging.com
 #   PARTNER_API_HOST default partner-crop.development.oanstaging.com
@@ -73,7 +74,7 @@ AWS_REGION="${AWS_REGION:-ap-south-1}"
 DASHBOARD_API_ECR="${DASHBOARD_API_ECR:-$(python3 ci/image_names.py repository dashboard-api)}"
 HELM_RELEASE="${HELM_RELEASE:-cropsown-registry}"
 HELM_NAMESPACE="${HELM_NAMESPACE:-crop}"
-EXPECTED_SERVER="${EXPECTED_SERVER-}"
+EXPECTED_SERVER="${EXPECTED_SERVER-https://10.0.1.58:6443}"
 # Unset means the dev default; set but EMPTY means "do not touch the release's
 # hosts" (staging, whose hosts are not <namespace>.openg2p.test).
 BASE_DOMAIN="${BASE_DOMAIN-{{ .Release.Namespace \}\}.openg2p.test}"
@@ -84,13 +85,15 @@ PARTNER_API_HOST="${PARTNER_API_HOST:-partner-crop.development.oanstaging.com}"
 FARMER_STAFF_API_URL="${FARMER_STAFF_API_URL:-http://farmer-registry-staff-portal-api.farmer.svc.cluster.local}"
 STAFF_IAM_URL="${STAFF_IAM_URL:-https://staff-iam.development.oanstaging.com}"
 COOKIE_DOMAIN="${COOKIE_DOMAIN:-.development.oanstaging.com}"
-# Keycloak and Garage are commons' public names. The <namespace>.openg2p.test ones
+# Keycloak and MinIO are commons' public names. The <namespace>.openg2p.test ones
 # resolve nowhere in the cluster: finalize failed on keycloak.crop.openg2p.test
 # ("Name does not resolve") and ingestion could not load its templates from
-# garage-api.crop.openg2p.test.
+# minio-api.crop.openg2p.test.
 KEYCLOAK_URL="${KEYCLOAK_URL:-https://keycloak.development.oanstaging.com}"
 S3_SERVICE_NAME="${S3_SERVICE_NAME:-garage.development.oanstaging.com}"
 RUN_DB_SEED="${RUN_DB_SEED:-true}"
+# The 1.3.2 db-seed image copies the ODK and DCI templates into /seed/templates;
+# its native entrypoint always uploads that directory to the templates bucket.
 RUN_SANITY="${RUN_SANITY:-false}"
 # iam-register takes its token from the PUBLIC Keycloak URL
 # (https://keycloak.<namespace>.openg2p.test), which pods cannot reach here, so
