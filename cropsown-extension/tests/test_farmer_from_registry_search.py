@@ -4,6 +4,7 @@ The intake template turns the answer's farmer_reference block into the Farmer se
 Submit decide when a Farmer this registry does not hold is asked for. No network, no database."""
 import asyncio
 import json
+import logging
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -242,10 +243,15 @@ def test_the_gate_refuses_an_inactive_local_farmer_without_asking_the_farmer_reg
     assert gate.asked == []
 
 
-@pytest.mark.parametrize("fan", ["1234567890123456", "1234 5678 9012 3456"])
-def test_same_or_other_fan_on_local_copy_is_decided_without_registry_search(monkeypatch, fan):
+@pytest.mark.parametrize("fan, refused", [
+    ("1234567890123456", False),
+    ("1234 5678 9012 3456", False),
+    ("9999999999999999", True),
+])
+def test_local_fan_decides_same_and_different_fan_without_registry_search(monkeypatch, fan, refused):
     gate = _Gate(monkeypatch, ("1234567890123456", "ACTIVE"), True)
-    assert gate.run(fan) is None
+    result = gate.run(fan)
+    assert ("does not belong" in (result or "")) is refused
     assert not gate.queries
 
 
@@ -268,28 +274,61 @@ def test_fan_registry_answer(response, refused, count, monkeypatch):
     assert len(gate.queries) == count
 
 
+@pytest.mark.parametrize("first", [
+    "FARMER_REFERENCE_NOT_FOUND",
+    "FARMER_REFERENCE_SOURCE_INACTIVE",
+    "FARMER_REFERENCE_SOURCE_NOT_APPROVED",
+])
 @pytest.mark.parametrize("second, refused", [
-    ({"farmer_id": "FR-0000000002", "fan": None}, True),
+    ({"farmer_id": "FR-0123456789", "fan": "9999999999999999"}, True),
+    ({"farmer_id": "FR-0123456789", "fan": "1234567890123456"}, False),
     ({"farmer_id": "FR-0123456789", "fan": None}, False),
     (FarmerReferenceError("FARMER_REFERENCE_NOT_FOUND"), False),
 ])
-def test_farmer_id_registry_followup(second, refused, monkeypatch):
+def test_farmer_id_registry_followup(first, second, refused, monkeypatch):
     gate = _Gate(monkeypatch, (None, "ACTIVE"), True)
-    gate.responses = [FarmerReferenceError("FARMER_REFERENCE_NOT_FOUND"), second]
+    gate.responses = [FarmerReferenceError(first), second]
     result = gate.run("1234567890123456")
     assert ("does not belong" in (result or "")) is refused
-    assert len(gate.queries) == 2
+    assert gate.queries == [(None, "1234567890123456"), ("FR-0123456789", None)]
 
 
+@pytest.mark.parametrize("code, reason", [
+    ("FARMER_REFERENCE_LOOKUP_UNAVAILABLE", "could not be reached"),
+    ("FARMER_REFERENCE_RESPONSE_REJECTED", "could not be verified"),
+])
 @pytest.mark.parametrize("answer_no", [1, 2])
 @pytest.mark.parametrize("ask", [True, False])
-def test_unreachable_or_unverifiable_registry_answer_stops_search_and_only_holds_approval(monkeypatch, answer_no, ask):
+def test_unreachable_or_unverifiable_registry_answer_stops_search_and_only_holds_approval(
+    monkeypatch, code, reason, answer_no, ask
+):
     gate = _Gate(monkeypatch, (None, "ACTIVE"), True)
-    failure = FarmerReferenceError("FARMER_REFERENCE_LOOKUP_UNAVAILABLE")
+    failure = FarmerReferenceError(code)
     gate.responses = ([failure] if answer_no == 1 else [FarmerReferenceError("FARMER_REFERENCE_NOT_FOUND"), failure])
     result = gate.run("1234567890123456", ask=ask)
     assert len(gate.queries) == answer_no
-    assert ("could not be reached" in (result or "")) is ask
+    assert (reason in (result or "")) is ask
+
+
+@pytest.mark.parametrize("duplicate, responses, ask", [
+    (True, [], True),
+    (False, [{"farmer_id": "FR-0000000002", "fan": "1234567890123456"}], True),
+    (False, [FarmerReferenceError("FARMER_REFERENCE_NOT_FOUND"),
+             {"farmer_id": "FR-0123456789", "fan": "9999999999999999"}], False),
+    (False, [FarmerReferenceError("FARMER_REFERENCE_RESPONSE_REJECTED")], True),
+    (False, [FarmerReferenceError("FARMER_REFERENCE_LOOKUP_UNAVAILABLE")], True),
+])
+def test_fan_and_other_farmer_id_are_absent_from_sentence_and_logs(
+    monkeypatch, caplog, duplicate, responses, ask
+):
+    caplog.set_level(logging.DEBUG)
+    gate = _Gate(monkeypatch, (None, "ACTIVE"), True, duplicate=duplicate)
+    gate.responses = list(responses)
+    result = gate.run("1234 5678 9012 3456", ask=ask) or ""
+    assert result
+    for secret in ("1234567890123456", "1234 5678 9012 3456", "9999999999999999", "FR-0000000002"):
+        assert secret not in result
+        assert secret not in caplog.text
 
 
 def test_fetching_off_no_fan_and_no_registry_queries(monkeypatch):
