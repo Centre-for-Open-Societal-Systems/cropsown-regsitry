@@ -40,9 +40,11 @@ Farmer Registry change ──profile notice──▶ WebSub receiver ─▶ inge
     always required), point the binding at `registry.change_request.cropsown-farmer.default`, or at any policy
     it builds.
 * **What the screen checks.** The first step looks up each complete Farmer ID or FAN in Crop and fills only an empty
-  paired field. When both are complete, it checks the pair against Crop and then asks the Farmer Registry if Crop
-  found no difference. A clear difference shows a message under the Farmer ID; an unanswered lookup shows no mismatch
-  message. A clear difference also stops Submit with the same message, so no lands are shown; a failed or unanswered check lets Submit continue. This screen message does not replace the server check.
+  paired field. When both are complete, it checks the pair against Crop and asks the Farmer Registry only when Crop
+  cannot compare the pair. A clear difference shows a message under the Farmer ID and keeps the rows from showing
+  lands; a failed, unanswered, or incomparable check shows no mismatch message. Submit runs the same check and waits
+  up to 8 s: a clear difference stops Submit with the same message; a failed, unanswered, or incomparable check lets
+  Submit continue. This screen message does not replace the server check.
 * **Submit, then approval.** If the Farmer is already in Crop, Submit and approval compare the entered FAN with the
   FAN in Crop's copy of that Farmer. They do not ask the Farmer Registry; if the copy has no FAN, there is no
   comparison. If the Farmer is not in Crop yet, Submit asks the Farmer Registry and refuses only when it clearly

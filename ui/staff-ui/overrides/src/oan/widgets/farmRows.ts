@@ -183,6 +183,8 @@ export async function placeOf(request: Handler, land: Row): Promise<string> {
 // --- the farmer's lands in the Farmer Registry ------------------------------------------------
 
 export type LandsCode = 'BAD_FARMER_ID' | 'SIGN_IN' | 'NO_ACCESS' | 'FARMER_NOT_FOUND' | 'FARMER_MISMATCH' | 'UNAVAILABLE';
+export type LandsState = 'idle' | 'loading' | 'ready' | 'NO_FARMER' | 'OTHER_FARMER' | LandsCode;
+export type EarlierState = 'idle' | 'need' | 'loading' | 'ready' | 'error' | 'OTHER_FARMER';
 export type LandsAnswer = { lands: Row[] } | { code: LandsCode };
 export type Post = (url: string, body: Record<string, unknown>) => Promise<{ status: number; json(): Promise<unknown> }>;
 
@@ -250,6 +252,41 @@ export function farmerPairCheck(request: Handler | undefined, post: Post, id: un
     return shared(farmerPairs, key, () => checkFarmerPair(request, post, id, fan), (answer) => answer !== null, now);
 }
 export function forgetFarmerPair(id: unknown, fan: unknown): void { farmerPairs.delete(normalizeId('farmer_id', id) + '|' + normalizeId('fayda_fan_id', fan)); }
+
+// What useOtherFarmer gives its readers: null only while the check is running. A finished check
+// without a comparison, or one that failed, is false so rows never stay on loading.
+export function otherFarmerValue(
+    pair: string,
+    settled: { pair: string; attempt: number; other: boolean | null } | null,
+    attempt = 0,
+): boolean | null {
+    if (!pair) return false;
+    if (!settled || settled.pair !== pair || settled.attempt !== attempt) return null;
+    return settled.other === true;
+}
+
+export function landsStateOf(
+    wantsLands: boolean,
+    otherFarmer: boolean | null,
+    landsFor: string,
+    answered: { farmer: string; code: LandsState },
+): LandsState {
+    if (landsFor) return landsAnswerIsCurrent(answered.farmer, landsFor) ? answered.code : 'loading';
+    if (wantsLands) return otherFarmer ? 'OTHER_FARMER' : otherFarmer === null ? 'loading' : 'NO_FARMER';
+    return 'idle';
+}
+
+export function earlierStateOf(
+    asks: boolean,
+    otherFarmer: boolean | null,
+    stagesKey: string,
+    stagesKeyAnswered: string,
+    hasList: boolean,
+): EarlierState {
+    if (asks && !stagesKey) return otherFarmer ? 'OTHER_FARMER' : otherFarmer === null ? 'loading' : 'need';
+    if (stagesKey) return stagesKeyAnswered !== stagesKey ? 'loading' : hasList ? 'ready' : 'error';
+    return 'idle';
+}
 
 // The pending check owns the gate through its eight-second limit, so a late answer cannot double-submit.
 export async function submitUnlessMismatch(check: () => Promise<boolean | null>, submit: () => void, gate: { current: boolean }, timeoutMs = 8000): Promise<boolean> {

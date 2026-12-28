@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useRef } from 'react';
+import { dataSourceRequestHandler } from '@/shared/services';
 import { post, useSay } from './RowFill';
 import { farmerPairCheck, submitWithFarmerPair, topValue } from './farmRows';
 import { toast } from 'react-toastify';
@@ -23,7 +24,7 @@ export function useIncidentStop(sections: unknown, saved: Record<string, any> | 
             if (stale.length) toast.warn(`${say(...STALE)} ${stale.join(', ')}`);
             if (!missing.length && !stale.length) submit();
         };
-        void submitWithFarmerPair(farmerId, fan, () => farmerPairCheck(undefined, post, farmerId, fan), finish, gate)
+        void submitWithFarmerPair(farmerId, fan, () => farmerPairCheck(dataSourceRequestHandler, post, farmerId, fan), finish, gate)
             .then((mismatch) => mismatch && toast.warn(say('oan_farmer_mismatch', 'The Farmer ID and the FAN belong to different farmers, so no lands are shown.')));
     }, [saved, say, sections, store, submit]);
 }
