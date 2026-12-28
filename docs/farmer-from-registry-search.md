@@ -39,17 +39,22 @@ Farmer Registry change ──profile notice──▶ WebSub receiver ─▶ inge
   * The levels are the ministry's: edit that policy's stages in the AWE editor (a stage without `skip_if` is
     always required), point the binding at `registry.change_request.cropsown-farmer.default`, or at any policy
     it builds.
-* **Submit, then approval.** A Crop record whose Farmer is not in the Farmer register is submitted as usual. With
-  `REGISTRY_FARMER_REFERENCE_DCI_URL` set, Submit sends the notice above (`request_farmer`, `crop_intake_service.py`).
-  The approval is refused until the Farmer has been added: the decision call is stopped before the workflow engine
-  records it (`awe_proxy.py`), and each attempt searches the Farmer Registry and, if it accepts the Farmer, asks again
-  (at most one message per farmer a minute). If it refuses (not found, inactive, not approved) or cannot be reached,
-  the approver is told that reason. Rejecting never waits. With the setting unset, such a record can be submitted but
-  not approved. Submit also asks the Farmer Registry about a Farmer not here yet, with or without a FAN, and waits up
-  to 8 s: an inactive Farmer, or a FAN that is not theirs, is refused there. For any other answer, or none, the record
-  is submitted and the reason is told at approval. A record entered with only a Farmer ID takes the Farmer's FAN at
-  Submit, or at approval when the Farmer arrives later. Records approved before this keep an empty FAN, and a search
-  by FAN does not find them.
+* **What the screen checks.** The first step looks up each complete Farmer ID or FAN in Crop and fills only an empty
+  paired field. When both are complete, it checks the pair against Crop and then asks the Farmer Registry if Crop
+  found no difference. A clear difference shows a message under the Farmer ID; an unanswered lookup shows no mismatch
+  message. This screen message does not replace the server check.
+* **Submit, then approval.** If the Farmer is already in Crop, Submit and approval compare the entered FAN with the
+  FAN in Crop's copy of that Farmer. They do not ask the Farmer Registry; if the copy has no FAN, there is no
+  comparison. If the Farmer is not in Crop yet, Submit asks the Farmer Registry and refuses only when it clearly
+  answers that the Farmer is inactive or the FAN is not theirs. An unanswered or incomplete answer lets Submit
+  through; approval then waits for the Farmer to arrive. With `REGISTRY_FARMER_REFERENCE_DCI_URL` set, Submit also
+  sends the notice above (`request_farmer`, `crop_intake_service.py`). The approval is refused until the Farmer has
+  been added: the decision call is stopped before the workflow engine records it (`awe_proxy.py`), and each attempt
+  searches the Farmer Registry until the Farmer arrives or it clearly answers that the Farmer is inactive or the FAN
+  is not theirs (at most one message per farmer a minute). Rejecting never waits. With the setting unset, such a
+  record can be submitted but not approved. A record entered with only a Farmer ID takes the Farmer's FAN at Submit,
+  or at approval when the Farmer arrives later. Records approved before this keep an empty FAN, and a search by FAN
+  does not find them.
 * **Intake auto-approve (accepted tradeoff).** The pipeline-only Farmer intake form is bound to a policy that
   approves without a task. What guards it is that no human can use that form and that the details come from a signed
   Farmer Registry message: the search answer the enricher verified, or the profile notice. Anyone who may post to

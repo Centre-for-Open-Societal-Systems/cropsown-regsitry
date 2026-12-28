@@ -139,7 +139,11 @@ export function useOtherFarmer(request: Handler | undefined, farmerId: unknown, 
     useEffect(() => {
         if (!pair || !request) return;
         let current = true;
-        shared(farmerChecks, pair, () => isOtherFarmer(request, farmerId, fan), (other) => !other)
+        shared(farmerChecks, pair, async () => {
+            if (await isOtherFarmer(request, farmerId, fan)) return true;
+            const answer = await farmerLands(post, 'farmer_id', farmerId, undefined, fan);
+            return 'code' in answer && answer.code === 'FARMER_MISMATCH';
+        }, () => true)
             .catch(() => false) // the look-up failed: the server still checks the pair
             .then((other) => current && setAnswer({ pair, other }));
         return () => {
@@ -227,13 +231,14 @@ function usePart(part: Part | undefined, env: Env): (PartView & { fill: RowFill 
     const landsIdentityValue = landsIdentity(farmerId, env.fan);
     const landsKind = landsIdentityValue?.kind ?? 'farmer_id';
     const landsValue = landsIdentityValue?.value ?? '';
-    const landsFor = wantsLands && env.otherFarmer === false && landsIdentityValue ? `${landsKind}:${landsValue}` : '';
+    const landsFor = wantsLands && env.otherFarmer === false && landsIdentityValue
+        ? `${landsKind}:${landsValue}${landsIdentityValue.fan ? `|${landsIdentityValue.fan}` : ''}` : '';
     const [answered, setAnswered] = useState<{ farmer: string; lands: Land[]; code: LandsState }>({ farmer: '', lands: [], code: 'idle' });
     useEffect(() => {
         if (!landsFor) return;
         let current = true;
         setAnswered((before) => (before.farmer === landsFor && before.code === 'ready' ? before : { farmer: landsFor, lands: [], code: 'loading' }));
-        farmerLands(post, landsKind, landsValue).then((found) => {
+        farmerLands(post, landsKind, landsValue, undefined, landsIdentityValue?.fan).then((found) => {
             if (!current) return;
             setAnswered('lands' in found ? { farmer: landsFor, lands: found.lands, code: 'ready' } : { farmer: landsFor, lands: [], code: found.code });
         });

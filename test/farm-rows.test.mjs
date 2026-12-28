@@ -103,6 +103,19 @@ test('a Farmer ID and FAN of two farmers are noticed', async () => {
   assert.equal(await isOtherFarmer(request, FARMER, ''), false);
 });
 
+test('a Crop copy without a FAN asks the Farmer Registry about the complete pair', async () => {
+  const farmerWithoutFan = cropRecord('no-fan', { fayda_fan_id: '' });
+  const { request } = register([], [farmerWithoutFan]);
+  assert.equal(await isOtherFarmer(request, FARMER, FAN), false, 'Crop has no FAN to compare');
+  let sent;
+  const answer = await farmerLands(async (_url, body) => {
+    sent = body;
+    return { status: 409, json: async () => ({ code: 'FARMER_MISMATCH' }) };
+  }, 'farmer_id', FARMER, undefined, FAN);
+  assert.deepEqual(sent, { farmer_id: '0000000001', fan: FAN });
+  assert.deepEqual(answer, { code: 'FARMER_MISMATCH' });
+});
+
 // Codes as the Farmer Registry has them; the names are made up.
 const PLACES = {
   'l1|': [['ET07', 'Region Seven']], 'l2|ET07': [['ET0701', 'Zone Seven']], 'l3|ET0701': [['ET070112', 'Woreda Seven']],
@@ -153,10 +166,25 @@ test('a FAN is sent by itself, and Farmer ID and FAN keep separate answers', asy
   await farmerLands(post, 'fayda_fan_id', '9000000000000091');
   assert.deepEqual(sent, [{ farmer_id: '1000000091' }, { fan: '9000000000000091' }]);
   assert.deepEqual(landsIdentity('', '9000000000000091'), { kind: 'fayda_fan_id', value: '9000000000000091' });
-  assert.deepEqual(landsIdentity('FR-1000000091', '9000000000000092'), { kind: 'farmer_id', value: 'FR-1000000091' });
+  assert.deepEqual(landsIdentity('FR-1000000091', '9000000000000092'), { kind: 'farmer_id', value: 'FR-1000000091', fan: '9000000000000092' });
   assert.equal(landsIdentity('', ''), null);
   assert.equal(landsAnswerIsCurrent('fayda_fan_id:9000000000000091', 'fayda_fan_id:9000000000000092'), false);
   assert.equal(landsAnswerIsCurrent('fayda_fan_id:9000000000000091', 'fayda_fan_id:9000000000000091'), true);
+});
+
+test('both identifiers go to the lands route and a kept answer is not reused for another pair', async () => {
+  const sent = [];
+  const post = async (_url, body) => {
+    sent.push(body);
+    return sent.length === 1 ? answer(409, { code: 'FARMER_MISMATCH' }) : answer(200, { lands: [LAND] });
+  };
+  assert.deepEqual(await farmerLands(post, 'farmer_id', 'FR-3000000001', undefined, '9000000000000001'), { code: 'FARMER_MISMATCH' });
+  assert.deepEqual(await farmerLands(post, 'farmer_id', 'FR-3000000001', undefined, '9000000000000001'), { code: 'FARMER_MISMATCH' });
+  assert.deepEqual(await farmerLands(post, 'farmer_id', 'FR-3000000001', undefined, '9000000000000002'), { lands: [LAND] });
+  assert.deepEqual(sent, [
+    { farmer_id: '3000000001', fan: '9000000000000001' },
+    { farmer_id: '3000000001', fan: '9000000000000002' },
+  ]);
 });
 
 test('each refusal has its own code, and is asked again on "Try again"', async () => {
@@ -164,6 +192,7 @@ test('each refusal has its own code, and is asked again on "Try again"', async (
     [400, { code: 'BAD_FARMER_ID' }, 'BAD_FARMER_ID'],
     [403, { code: 'NO_ACCESS' }, 'NO_ACCESS'],
     [404, { code: 'FARMER_NOT_FOUND' }, 'FARMER_NOT_FOUND'],
+    [409, { code: 'FARMER_MISMATCH' }, 'FARMER_MISMATCH'],
     [404, null, 'UNAVAILABLE'], // a portal without the route
     [502, { code: 'UNAVAILABLE' }, 'UNAVAILABLE'],
     [200, {}, 'UNAVAILABLE'],

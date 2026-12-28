@@ -171,22 +171,26 @@ export async function placeOf(request: Handler, land: Row): Promise<string> {
 
 // --- the farmer's lands in the Farmer Registry ------------------------------------------------
 
-export type LandsCode = 'BAD_FARMER_ID' | 'SIGN_IN' | 'NO_ACCESS' | 'FARMER_NOT_FOUND' | 'UNAVAILABLE';
+export type LandsCode = 'BAD_FARMER_ID' | 'SIGN_IN' | 'NO_ACCESS' | 'FARMER_NOT_FOUND' | 'FARMER_MISMATCH' | 'UNAVAILABLE';
 export type LandsAnswer = { lands: Row[] } | { code: LandsCode };
 export type Post = (url: string, body: Record<string, unknown>) => Promise<{ status: number; json(): Promise<unknown> }>;
 
-const LANDS_CODES: Record<number, LandsCode> = { 400: 'BAD_FARMER_ID', 401: 'SIGN_IN', 403: 'NO_ACCESS', 404: 'FARMER_NOT_FOUND' };
+const LANDS_CODES: Record<number, LandsCode> = { 400: 'BAD_FARMER_ID', 401: 'SIGN_IN', 403: 'NO_ACCESS', 404: 'FARMER_NOT_FOUND', 409: 'FARMER_MISMATCH' };
 
-export function landsIdentity(farmerId: unknown, fan: unknown): { kind: 'farmer_id' | 'fayda_fan_id'; value: string } | null {
-    if (isCompleteId('farmer_id', farmerId)) return { kind: 'farmer_id', value: normalizeId('farmer_id', farmerId) };
+export function landsIdentity(farmerId: unknown, fan: unknown): { kind: 'farmer_id' | 'fayda_fan_id'; value: string; fan?: string } | null {
+    if (isCompleteId('farmer_id', farmerId)) return {
+        kind: 'farmer_id', value: normalizeId('farmer_id', farmerId),
+        ...(isCompleteId('fayda_fan_id', fan) ? { fan: normalizeId('fayda_fan_id', fan) } : {}),
+    };
     if (isCompleteId('fayda_fan_id', fan)) return { kind: 'fayda_fan_id', value: normalizeId('fayda_fan_id', fan) };
     return null;
 }
 
 export const landsAnswerIsCurrent = (answeredIdentity: string, wantedIdentity: string) => !!wantedIdentity && answeredIdentity === wantedIdentity;
 
-async function askLands(post: Post, kind: 'farmer_id' | 'fayda_fan_id', id: string): Promise<LandsAnswer> {
-    const response = await post('/api/farmer-registry/lands', kind === 'farmer_id' ? { farmer_id: id } : { fan: id });
+async function askLands(post: Post, kind: 'farmer_id' | 'fayda_fan_id', id: string, fan?: string): Promise<LandsAnswer> {
+    const requestBody = kind === 'farmer_id' ? { farmer_id: id, ...(fan ? { fan } : {}) } : { fan: id };
+    const response = await post('/api/farmer-registry/lands', requestBody);
     const body = (await response.json().catch(() => null)) as any;
     if (response.status === 200 && Array.isArray(body?.lands)) return { lands: body.lands };
     // A portal without the route also answers 404, without a code.
@@ -195,26 +199,28 @@ async function askLands(post: Post, kind: 'farmer_id' | 'fayda_fan_id', id: stri
 }
 
 const landsOf: Answers<LandsAnswer> = new Map();
-const landsKey = (kind: 'farmer_id' | 'fayda_fan_id', value: unknown) => `${kind}:${kind === 'farmer_id' ? normalizeId(kind, value).replace(/^FR-/, '') : normalizeId(kind, value)}`;
+const landsKey = (kind: 'farmer_id' | 'fayda_fan_id', value: unknown, fan?: unknown) =>
+    `${kind}:${kind === 'farmer_id' ? normalizeId(kind, value).replace(/^FR-/, '') : normalizeId(kind, value)}${isCompleteId('farmer_id', value) && isCompleteId('fayda_fan_id', fan) ? `|${normalizeId('fayda_fan_id', fan)}` : ''}`;
 // Asked once per farmer for all rows. An answer without a land to pick is not kept: the user may add it.
-export function farmerLands(post: Post, kind: 'farmer_id' | 'fayda_fan_id', value: unknown, now?: () => number): Promise<LandsAnswer> {
-    const key = landsKey(kind, value);
+export function farmerLands(post: Post, kind: 'farmer_id' | 'fayda_fan_id', value: unknown, now?: () => number, fan?: unknown): Promise<LandsAnswer> {
+    const key = landsKey(kind, value, fan);
     const id = kind === 'farmer_id' ? normalizeId(kind, value).replace(/^FR-/, '') : normalizeId(kind, value);
     const ask = async (): Promise<LandsAnswer> => {
         try {
-            const first = await askLands(post, kind, id);
+            const first = await askLands(post, kind, id, isCompleteId('fayda_fan_id', fan) ? normalizeId('fayda_fan_id', fan) : undefined);
             if (!('code' in first) || first.code !== 'SIGN_IN') return first;
             // Any call to Crop itself renews an expired sign-in; then once more.
             await post('/api/attributes/values', { attribute_id: 'CROP_SEASON', page_size: 1 });
-            return await askLands(post, kind, id);
+            return await askLands(post, kind, id, isCompleteId('fayda_fan_id', fan) ? normalizeId('fayda_fan_id', fan) : undefined);
         } catch {
             return { code: 'UNAVAILABLE' };
         }
     };
-    return shared(landsOf, key, ask, (found) => 'lands' in found && found.lands.some(canPick), now);
+    return shared(landsOf, key, ask, (found) => (isCompleteId('farmer_id', value) && isCompleteId('fayda_fan_id', fan))
+        || ('lands' in found && found.lands.some(canPick)), now);
 }
 // "Try again": the next question goes to the Farmer Registry, whatever is kept.
 export const forgetLands = (farmerId: unknown, fan?: unknown) => {
-    if (isCompleteId('farmer_id', farmerId)) landsOf.delete(landsKey('farmer_id', farmerId));
+    if (isCompleteId('farmer_id', farmerId)) landsOf.delete(landsKey('farmer_id', farmerId, fan));
     if (isCompleteId('fayda_fan_id', fan)) landsOf.delete(landsKey('fayda_fan_id', fan));
 };

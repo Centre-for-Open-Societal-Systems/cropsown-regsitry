@@ -19,6 +19,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector, useStore } from 'react-redux';
 import { useTranslations } from 'next-intl';
 import { TextInputWidget, setValues, useWidgetContext, type WidgetRootState } from '@openg2p/registry-widgets';
+import { withCsrfHeaders } from '@/shared/utils/csrf';
 import {
     FARMER_LOOKUP,
     PLAN_PICK,
@@ -49,13 +50,20 @@ import { GreyField, LandPicker, Note } from './RowFields';
 import { useOtherFarmer, useRow, useSay } from './RowFill';
 import { LAND_PICKER } from './rowRules';
 import { useRowsGuard } from './useRowsGuard';
+import { farmerLands, type Post } from './farmRows';
 
 type Config = Record<string, any>;
 
 const DELAY_MS = 400;
+const lookupWrittenFarmerIds = new Map<string, string>();
 // The cells each row's last picked plan set are kept outside the fields (lookups.ts), which are
 // mounted again when a section or row dialog reopens.
 const say = (t: ReturnType<typeof useTranslations>, key: string, fallback: string) => (t.has(key) ? t(key) : fallback);
+const post: Post = (url, body) => fetch(url, {
+    method: 'POST', credentials: 'include',
+    headers: withCsrfHeaders('POST', { 'Content-Type': 'application/json' }),
+    body: JSON.stringify(body),
+});
 
 function useHandler(): Handler | undefined {
     return (useWidgetContext() as { dataSourceRequestHandler?: Handler }).dataSourceRequestHandler;
@@ -69,37 +77,62 @@ function FarmerLookupField({ config }: { config: Config }) {
     const mark = config[FARMER_LOOKUP] as { kind: IdKind; other: string };
     const widgetId = String(config['widget-id'] ?? '');
     const path = String(config['widget-data-path'] ?? '');
+    const pairScope = path.split('.').slice(0, -1).join('.');
     const values = useSelector((state: WidgetRootState) => state.widget.values as Record<string, unknown>);
     const value = shownValue(values, path, widgetId);
     const other = shownValue(values, path, mark.other);
-    const [state, setState] = useState<{ status: 'idle' | 'looking' | 'found' | 'missing'; details?: FarmerDetails }>({ status: 'idle' });
+    const [state, setState] = useState<{ status: 'idle' | 'looking' | 'found' | 'missing' | 'registryMissing'; details?: FarmerDetails }>({ status: 'idle' });
 
     const box = useRef<HTMLDivElement>(null);
     const last = useRef<string | undefined>(undefined);
+    const initialized = useRef(false);
     const typed = () => !!box.current?.contains(document.activeElement);
     // The store as it is now: the other field's effect may just have written to it.
     const now = () => store.getState().widget.values as Record<string, unknown>;
     const writeOther = (next: string) => dispatch(setValues(fieldWrite(now(), path, mark.other, next) as never));
 
     useEffect(() => {
-        const step = onIdChange(mark.kind, last.current, value, shownValue(now(), path, mark.other), typed());
+        setState({ status: 'idle' });
+        const currentOther = shownValue(now(), path, mark.other);
+        if (!initialized.current) {
+            lookupWrittenFarmerIds.delete(pairScope);
+            initialized.current = true;
+        }
+        if (mark.kind === 'farmer_id' && typed()) lookupWrittenFarmerIds.delete(pairScope);
+        const canClearFarmerId = mark.kind === 'fayda_fan_id'
+            && lookupWrittenFarmerIds.get(pairScope) === String(currentOther ?? '').replace(/\s+/g, '').toUpperCase();
+        const step = onIdChange(mark.kind, last.current, value, currentOther, typed(), canClearFarmerId);
         // Emptied before the look-up runs, so the old farmer's identifier cannot be saved with this one.
-        if (step.empty) writeOther('');
+        if (step.empty) {
+            writeOther('');
+            lookupWrittenFarmerIds.delete(pairScope);
+        }
         if (!request || !step.lookUp) {
             setState({ status: 'idle' });
             return;
         }
         let current = true;
-        const before = shownValue(now(), path, mark.other);
         const timer = setTimeout(() => {
             setState({ status: 'looking' });
             findFarmer(request, mark.kind, value)
-                .then((record) => {
+                .then(async (record) => {
                     if (!current) return;
-                    if (!record) return setState({ status: 'missing' });
+                    if (!record) {
+                        const farmerId = mark.kind === 'farmer_id' ? value : shownValue(now(), path, mark.other);
+                        const fan = mark.kind === 'fayda_fan_id' ? value : shownValue(now(), path, mark.other);
+                        const checked = isCompleteId('farmer_id', farmerId) && isCompleteId('fayda_fan_id', fan)
+                            ? await farmerLands(post, 'farmer_id', farmerId, undefined, fan)
+                            : await farmerLands(post, mark.kind, value);
+                        if (!current) return;
+                        if ('code' in checked && checked.code === 'FARMER_MISMATCH') return setState({ status: 'idle' });
+                        return setState({ status: 'code' in checked && checked.code === 'FARMER_NOT_FOUND' ? 'registryMissing' : 'missing' });
+                    }
                     const details = farmerDetails(record);
-                    const fill = lateOtherId(mark.kind, details, before, shownValue(now(), path, mark.other));
-                    if (fill) writeOther(fill);
+                    const fill = lateOtherId(mark.kind, details, shownValue(now(), path, mark.other));
+                    if (fill) {
+                        writeOther(fill);
+                        if (mark.kind === 'fayda_fan_id') lookupWrittenFarmerIds.set(pairScope, fill.replace(/\s+/g, '').toUpperCase());
+                    }
                     setState({ status: 'found', details });
                 })
                 .catch(() => current && setState({ status: 'idle' }));
@@ -110,6 +143,10 @@ function FarmerLookupField({ config }: { config: Config }) {
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [value, request]);
+
+    useEffect(() => {
+        setState((current) => current.status === 'missing' || current.status === 'registryMissing' ? { status: 'idle' } : current);
+    }, [other]);
 
     // After the effect above, which reads what stood beside before this change.
     useEffect(() => {
@@ -144,6 +181,9 @@ function FarmerLookupField({ config }: { config: Config }) {
                         'This farmer is not in Crop yet; the details are fetched from the Farmer Registry after you submit the intake.',
                     )}
                 </p>
+            )}
+            {state.status === 'registryMissing' && (
+                <Note alert>{say(t, 'oan_land_farmer_not_found', 'The Farmer Registry shows no active farmer matching this number.')}</Note>
             )}
         </div>
     );
