@@ -1,4 +1,4 @@
-"""The process settings prefix is selected before core resolves its shared settings."""
+"""The running 1.3.2 process settings class owns AWE configuration resolution."""
 
 import importlib
 import sys
@@ -15,6 +15,11 @@ import pytest
     ],
 )
 def test_awe_settings_uses_the_running_process_prefix(monkeypatch, module_name, prefix):
+    # The test image is based on staff-api but also includes the platform's
+    # partner-api and worker packages. Prevent imports from silently resolving
+    # process configuration through the unrelated staff API.
+    monkeypatch.setitem(sys.modules, "openg2p_registry_staff_api", None)
+
     from openg2p_fastapi_common.context import config_registry
     from openg2p_registry_core.config import Settings as CoreSettings
 
@@ -51,10 +56,7 @@ def test_awe_settings_uses_the_running_process_prefix(monkeypatch, module_name, 
     monkeypatch.setenv(prefix + "VALIDATE_ATTRIBUTE_VALUES", "true")
     monkeypatch.setenv("REGISTRY_CORE_VALIDATE_ATTRIBUTE_VALUES", "false")
 
-    # The platform main module creates its process Settings first. Core's
-    # get_config(strict=False) then returns this registered subclass instance.
-    process_settings = importlib.import_module(module_name).Settings
-    process_config = process_settings.get_config()
+    process_config = importlib.import_module(module_name).Settings.get_config()
     from openg2p_registry_core.helpers import get_awe_settings
 
     resolved = get_awe_settings()

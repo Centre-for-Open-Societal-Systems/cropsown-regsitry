@@ -21,7 +21,7 @@ connectorDefinitions:
     - Farmer registry farmer-profile changed v1 receiver
   definitions:
     - name: Farmer registry search response v1 receiver
-      # The Farmer Registry's answer to Crop's asynchronous DCI search (POST /dci/async/search), published to
+      # The Farmer Registry's answer to Crop's asynchronous DCI search (POST /dci/registry/async/search), published to
       # Crop's PARTNER topic. The answer is already signed by the Farmer Registry, so it is forwarded as it is
       # (sign_registry_payload false) and the platform verifies that signature against partner
       # PARTNER_FARMER_REGISTRY (addons/commons-partners). Seeds: meta_data/register-metadata.

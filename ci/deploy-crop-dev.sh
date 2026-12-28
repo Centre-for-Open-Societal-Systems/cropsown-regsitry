@@ -3,7 +3,7 @@
 #
 # The Jenkinsfile's Deploy to Dev stage runs this on the oan-ci-deploy-agent-1 node with the
 # crop-dev-kubeconfig credential (the crop-ci service account of the RKE2 cluster
-# at the configured API endpoint). It is a script,
+# at the configured API endpoint, set up by ci/k8s/crop-ci-dev.yaml). It is a script,
 # not inline Groovy, so a deploy by hand is the same command:
 #
 #   KUBECONFIG=<kubeconfig> AWS_ACCOUNT_ID=<id> ./ci/deploy-crop-dev.sh 0.0.0-develop.42
@@ -31,24 +31,26 @@
 #   DASHBOARD_API_ECR default eoan/cropsown-registry/dashboard-api (ci/image_names.py)
 #   HELM_RELEASE     default cropsown-registry
 #   HELM_NAMESPACE   default crop
-#                    (empty disables the check)
+#   EXPECTED_SERVER  optional API endpoint check (unset or empty disables it)
 #   BUILT_CHART_DIR  folder with the archive this build packaged (Jenkins sets it)
 #   Chart/profile: otherwise ci/deploy/oan-chart.json (immutable COSS oan-helm archive)
 #   BASE_DOMAIN      default <namespace>.openg2p.test (as a helm template) â€” the
 #                    other hosts (idgenerator, awe, dashboard-api); not the
 #                    portal/API public hosts, Keycloak or Garage below
+#   KEYCLOAK_URL     default https://keycloak.development.oanstaging.com â€” the
 #                    Keycloak the APIs call (staff API's AWE token, approvers)
+#   S3_SERVICE_NAME       default garage.development.oanstaging.com â€” the shared
 #                    object store, Garage since 20 Nov 2026 (templates bucket, documents,
-#                    browser pre-signed URLs); use the Garage public address configured by Commons
-#   REGISTRY_HOST    default <release>.<baseDomain> (staff UI)
-#   STAFF_API_HOST   default staff.<baseDomain>
-#   PARTNER_API_HOST default partner.<baseDomain>
-#   STAFF_IAM_URL    default https://staff-iam.<baseDomain>
-#   COOKIE_DOMAIN    default .<baseDomain>
+#                    browser pre-signed URLs); garage-farmer.development is an alias for it
+#   REGISTRY_HOST    default crop-registry.development.oanstaging.com (staff UI)
+#   STAFF_API_HOST   default staff-crop.development.oanstaging.com
+#   PARTNER_API_HOST default partner-crop.development.oanstaging.com
+#   STAFF_IAM_URL    default https://staff-iam.development.oanstaging.com
+#   COOKIE_DOMAIN    default .development.oanstaging.com
 #   RUN_DB_SEED      true|false, default true   run the db-seed hook Job
-#   RUN_SANITY       true|false, default false  run the sanity seed + e2e hook Jobs
+#   RUN_SANITY       true|false, default false  run the platform smoke-check hook
 #   RUN_IAM_REGISTER true|false, default false  run the IAM registration hook Job
-#   #   DASHBOARD_API    true|false, default true   deploy the cs_rpt_* reporting views and
+#   DASHBOARD_API    true|false, default true   deploy the cs_rpt_* reporting views and
 #                                               cropsown-registry-dashboard-api (image
 #                                               ${DASHBOARD_API_ECR}:<tag>)
 #   HELM_TIMEOUT     default 40m
@@ -71,33 +73,29 @@ AWS_REGION="${AWS_REGION:-ap-south-1}"
 DASHBOARD_API_ECR="${DASHBOARD_API_ECR:-$(python3 ci/image_names.py repository dashboard-api)}"
 HELM_RELEASE="${HELM_RELEASE:-cropsown-registry}"
 HELM_NAMESPACE="${HELM_NAMESPACE:-crop}"
-EXPECTED_SERVER="${EXPECTED_SERVER:?set EXPECTED_SERVER to the intended Kubernetes API endpoint}"
+EXPECTED_SERVER="${EXPECTED_SERVER-}"
 # Unset means the dev default; set but EMPTY means "do not touch the release's
 # hosts" (staging, whose hosts are not <namespace>.openg2p.test).
-BASE_DOMAIN="${BASE_DOMAIN:?set BASE_DOMAIN for this deployment}"
-# Canonical public hosts use the configured public domain and Istio Gateway.
-REGISTRY_HOST="${REGISTRY_HOST:-${HELM_RELEASE}.${BASE_DOMAIN}}"
-STAFF_API_HOST="${STAFF_API_HOST:-staff.${BASE_DOMAIN}}"
-PARTNER_API_HOST="${PARTNER_API_HOST:-partner.${BASE_DOMAIN}}"
-STAFF_IAM_URL="${STAFF_IAM_URL:-https://staff-iam.${BASE_DOMAIN}}"
-COOKIE_DOMAIN="${COOKIE_DOMAIN:-.${BASE_DOMAIN}}"
+BASE_DOMAIN="${BASE_DOMAIN-{{ .Release.Namespace \}\}.openg2p.test}"
+# Canonical public hosts use the shared development wildcard and Istio Gateway.
+REGISTRY_HOST="${REGISTRY_HOST:-crop-registry.development.oanstaging.com}"
+STAFF_API_HOST="${STAFF_API_HOST:-staff-crop.development.oanstaging.com}"
+PARTNER_API_HOST="${PARTNER_API_HOST:-partner-crop.development.oanstaging.com}"
+FARMER_STAFF_API_URL="${FARMER_STAFF_API_URL:-http://farmer-registry-staff-portal-api.farmer.svc.cluster.local}"
+STAFF_IAM_URL="${STAFF_IAM_URL:-https://staff-iam.development.oanstaging.com}"
+COOKIE_DOMAIN="${COOKIE_DOMAIN:-.development.oanstaging.com}"
 # Keycloak and Garage are commons' public names. The <namespace>.openg2p.test ones
 # resolve nowhere in the cluster: finalize failed on keycloak.crop.openg2p.test
 # ("Name does not resolve") and ingestion could not load its templates from
-# garage.<baseDomain>.
-KEYCLOAK_URL="${KEYCLOAK_URL:-https://keycloak.${BASE_DOMAIN}}"
-S3_SERVICE_NAME="${S3_SERVICE_NAME:-garage.${BASE_DOMAIN}}"
+# garage-api.crop.openg2p.test.
+KEYCLOAK_URL="${KEYCLOAK_URL:-https://keycloak.development.oanstaging.com}"
+S3_SERVICE_NAME="${S3_SERVICE_NAME:-garage.development.oanstaging.com}"
 RUN_DB_SEED="${RUN_DB_SEED:-true}"
 RUN_SANITY="${RUN_SANITY:-false}"
 # iam-register takes its token from the PUBLIC Keycloak URL
 # (https://keycloak.<namespace>.openg2p.test), which pods cannot reach here, so
 # it retries 30 times and holds the deploy. The app is registered already.
 RUN_IAM_REGISTER="${RUN_IAM_REGISTER:-false}"
-# db-seed's image and template loaders upload to Garage at global.s3ServiceName.
-# The ODK and DCI transform templates are read from Garage, not from the image,
-# so a deploy that skips the upload keeps running the old templates (crop ran
-# its 15 October ODK template until this was turned back on). Livestock uploads
-# to the same Garage host on every deploy.
 # The reporting views the dashboard service reads, and the service itself
 # (templates/reporting-views*.yaml, templates/dashboard-api.yaml).
 DASHBOARD_API="${DASHBOARD_API:-true}"
@@ -234,7 +232,7 @@ else
   # whatever the release already carries.
   echo "BASE_DOMAIN is empty: leaving the release's host values untouched."
 fi
-# The portal and APIs are served on the configured public names, not
+# The portal and its APIs are served on the public oanstaging.com names, not
 # BASE_DOMAIN. Written on every deploy, after the live release's values: an
 # earlier deploy stored the .openg2p.test ones on the release, and layering
 # current-values.yaml would otherwise keep putting them back â€” the VirtualService
@@ -248,6 +246,7 @@ global:
   s3Secret: commons-s3
   s3SecretKey: root-password
   s3Secure: true
+  farmerStaffApiUrl: '${FARMER_STAFF_API_URL}'
 registry:
   staffApi:
     hostname: '${STAFF_API_HOST}'
@@ -289,7 +288,7 @@ registry:
       COOKIE_DOMAIN: '${COOKIE_DOMAIN}'
 EOF
 VALUE_FILES+=(-f "$WORK/ci-public.yaml")
-echo "public hosts: ui=${REGISTRY_HOST} staff-api=${STAFF_API_HOST} partner-api=${PARTNER_API_HOST}  iam=${STAFF_IAM_URL}  cookie=${COOKIE_DOMAIN}  keycloak=${KEYCLOAK_URL}  object-store=${S3_SERVICE_NAME}"
+echo "public hosts: ui=${REGISTRY_HOST} staff-api=${STAFF_API_HOST} partner-api=${PARTNER_API_HOST}  iam=${STAFF_IAM_URL}  cookie=${COOKIE_DOMAIN}  keycloak=${KEYCLOAK_URL}  S3=${S3_SERVICE_NAME} Farmer=${FARMER_STAFF_API_URL}"
 # The pull secret goes on the namespace's `default` ServiceAccount, which every
 # pod in this release uses, NOT through global.imagePullSecrets: with that value
 # set, the idgenerator subchart (0.0.0-develop.42) renders
@@ -320,7 +319,7 @@ registry:
     enabled: ${RUN_DB_SEED}
     # The crop db-seed image carries configuration only (no /seed/upload_images.py).
     loadImages: false
-      image: {repository: '${IMAGE[db-seed]}', tag: '${TAG}'}
+    image: {repository: '${IMAGE[db-seed]}', tag: '${TAG}'}
   sanity:
     enabled: ${RUN_SANITY}
     image: {repository: '${IMAGE[sanity-tests]}', tag: '${TAG}'}
@@ -344,7 +343,7 @@ if [ "$DASHBOARD_API" = "true" ] && [ -n "$BASE_DOMAIN" ]; then
     gateway: internal
 EOF
 fi
-echo "hooks: db-seed=${RUN_DB_SEED}  sanity=${RUN_SANITY}  iam-register=${RUN_IAM_REGISTER}  reporting-views/dashboard-api=${DASHBOARD_API}"
+echo "hooks: db-seed=${RUN_DB_SEED} (images=false)  sanity=${RUN_SANITY}  iam-register=${RUN_IAM_REGISTER}  reporting-views/dashboard-api=${DASHBOARD_API}"
 
 # The live release's values (hostnames, Keycloak/IAM wiring set on the release).
 # Only a missing release â€” a first install â€” may go ahead without them.
@@ -389,7 +388,7 @@ BG_PIDS+=("$!")
   set +x
   while :; do
     sleep 60
-    echo "--- $(date -u +%H:%M:%S) UTC: ${HELM_RELEASE} jobs (hooks run: db-seed, sanity seeds, iam-register, sanity e2e) ---"
+    echo "--- $(date -u +%H:%M:%S) UTC: ${HELM_RELEASE} jobs (hooks run: db-seed, sanity smoke-check, iam-register) ---"
     kubectl get jobs "${NS[@]}" --no-headers 2>/dev/null | grep -E "^${HELM_RELEASE}-" || true
   done
 ) &

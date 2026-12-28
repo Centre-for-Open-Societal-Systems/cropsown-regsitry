@@ -29,6 +29,34 @@ Commons Base as release `commons` and Commons Services as release
 Management; the Keymanager service of Commons is not needed. Optional dashboard
 components remain disabled until their images and configuration are provided.
 
+### Secrets
+
+Install Commons Base (`commons`) and Commons Services (`commons-services`) first
+in this namespace. They create the required Secrets below. The listed keys are
+the keys consumed by this chart; keep the Secret names and keys unchanged.
+
+| Secret | Required keys | Created by |
+| --- | --- | --- |
+| `commons-keycloak` | `admin-password` | Commons Base |
+| `commons-postgresql` | `postgres-password` | Commons Base |
+| `commons-s3` | `root-user`, `root-password`, `readonly-user`, `readonly-password` | Commons Base |
+| `awe-db-user` | `awe-db-user-password` | Commons Services |
+
+The Crop chart creates its own `cropsown-registry-staff-portal` Secret with
+`client_secret`, `cropsown-registry-awe-callback-hmac` with `hmac-secret`, and
+the registry and ID-generator database Secrets during installation. They do not
+need to be created first.
+
+Optional Secrets are `commons-novu` (`api-key` and `novu-secret-key`, Commons
+Base) when notifications are enabled, `commons-services-staff-portal`
+(`client_secret`, Commons Services) for Partner Management admin calls,
+`staff-portal` (`client_secret`, Commons Base) for legacy IAM calls,
+`cropsown-registry-odk-credentials` (`username` and `password`, supplied by
+the ODK operator) when the ODK integration is enabled, and the Farmer-reference
+signing key Secret referenced
+by `REGISTRY_FARMER_REFERENCE_SIGNING_KEY_FILE` when signed Farmer lookup is
+configured.
+
 See [included services](https://github.com/Centre-for-Open-Societal-Systems/oan-helm/blob/main/docs/service-catalog.md),
 [readiness](https://github.com/Centre-for-Open-Societal-Systems/oan-helm/blob/main/docs/readiness.md) and
 [Rancher instructions](https://github.com/Centre-for-Open-Societal-Systems/oan-helm/blob/main/docs/rancher-dev.md).
