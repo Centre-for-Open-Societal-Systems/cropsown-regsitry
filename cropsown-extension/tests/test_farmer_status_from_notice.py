@@ -189,9 +189,9 @@ class StatusPolicyTests(unittest.TestCase):
         for section_id in ("cropsown_farmer_identity_section_01", "cropsown_farmer_record_header"):
             binding = bound_policy(section_id)
             self.assertEqual(binding["policy_key"], policy_key)
-            self.assertEqual(binding["context_field_names"], '["change_type", "source"]')
+            self.assertIsNone(binding["context_field_names"])
             self.assertEqual([stage["stage_order"] for stage in policy_stages(policy_key)], [1, 2])
-            self.assertEqual(len(workflow_stages_for(section_id, "UPDATE", "farmer-registry")), 2)
+            self.assertEqual(len(workflow_stages_for(section_id)), 2)
 
     def test_registration_date_widget_does_not_default_to_today(self):
         text = (SEEDS / "register-metadata" / "g2p_register_sections.sql").read_text()

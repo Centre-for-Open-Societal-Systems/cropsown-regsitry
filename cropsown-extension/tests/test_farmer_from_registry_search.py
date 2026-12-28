@@ -138,7 +138,7 @@ def test_seeded_rows_route_farmer_changes_through_both_officer_stages():
     for section_id in sections:
         binding = bound_policy(section_id)
         assert binding["policy_key"] == expected
-        assert binding["context_field_names"] == '["change_type", "source"]'
+        assert binding["context_field_names"] is None
         stages = policy_stages(binding["policy_key"])
         assert [stage["stage_order"] for stage in stages] == [1, 2]
         assert all(stage["skip_if"] is None and stage["mode"] == "any-n" and stage["mode_value"] == 1
@@ -146,8 +146,7 @@ def test_seeded_rows_route_farmer_changes_through_both_officer_stages():
         approvers = policy_approvers(binding["policy_key"])
         assert set(approvers) == {1, 2}
         assert all(approvers[order] for order in (1, 2))
-        assert len(workflow_stages_for(section_id, "UPDATE", "farmer-registry")) == 2
-        assert len(workflow_stages_for(section_id, "UPDATE", "staff")) == 2
+        assert len(workflow_stages_for(section_id)) == 2
 
     intake = "registry.intake_form.cropsown-farmer.auto-approve"
     (intake_binding,) = [row for row in rows("g2p_registry_awe_policy_configurations")

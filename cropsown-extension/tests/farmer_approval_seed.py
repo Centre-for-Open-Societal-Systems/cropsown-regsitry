@@ -73,12 +73,11 @@ def policy_approvers(policy_key):
     return result
 
 
-def workflow_stages_for(section_id, change_type, source):
+def workflow_stages_for(section_id):
     binding = bound_policy(section_id)
-    context = dict(zip(json.loads(binding["context_field_names"] or "[]"), (change_type, source)))
     stages = policy_stages(binding["policy_key"])
     pending = [stage for stage in stages if not (stage["skip_if"] is not None
-               and _jsonlogic(stage["skip_if"], context))]
+               and _jsonlogic(stage["skip_if"], {}))]
     # AWE creates a task when at least one stage remains; otherwise it approves
     # the request through the all_stages_skipped path.
     return pending

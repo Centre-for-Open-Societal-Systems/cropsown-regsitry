@@ -56,11 +56,10 @@ engine's signed decision reaches `approve_submission_with_session` and
 ## Farmer changes from other registries go through review
 
 The Farmer register's identity and record status section bindings name
-`registry.change_request.cropsown-farmer.default`, with `context_field_names` kept
-as `["change_type", "source"]`. This policy has two officer stages with no skip
-condition, so changes from other registries wait for both stages. The binding rows
-retain their IDs so seed upserts apply the setting to existing databases. The
-Farmer-reference intake form keeps its separate auto-approve binding for new farmers.
+`registry.change_request.cropsown-farmer.default`. This policy has two officer stages
+with no skip condition, so changes from other registries wait for both stages. The
+binding rows retain their IDs so seed upserts apply the setting to existing databases.
+The Farmer-reference intake form keeps its separate auto-approve binding for new farmers.
 
 Existing requests keep the policy they started with. The policy definition is
 mirrored in `configuration/farmer-reference-awe-policy.json`.
