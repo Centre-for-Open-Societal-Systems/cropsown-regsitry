@@ -239,7 +239,7 @@ class CropIntakeService(RequiredFieldsMixin, DirectApprovalClosed, G2PIntakeForm
             result.is_valid = not result.issues
         return result
 
-    async def approval_hold(self, submission_id, session):
+    async def approval_hold(self, submission_id, session, ask=True):
         """Why this intake cannot be approved yet, or None. A Farmer that is still not here is asked for again."""
         try:
             row, _ = await self._crop_root(submission_id, session)
@@ -247,7 +247,7 @@ class CropIntakeService(RequiredFieldsMixin, DirectApprovalClosed, G2PIntakeForm
             return ROW_REQUIRED
         if row is None:
             return None
-        return await farmer_gate(session, row.farmer_id, row.fayda_fan_id)
+        return await farmer_gate(session, row.farmer_id, row.fayda_fan_id, ask=ask)
 
     @staticmethod
     async def _fill_farmer_name(row, session):
@@ -263,7 +263,7 @@ class CropIntakeService(RequiredFieldsMixin, DirectApprovalClosed, G2PIntakeForm
 
     async def approve_submission_with_session(self, submission_id, session, approved_by=None):
         # The workflow engine's decision; the decision call is refused earlier (awe_proxy.py).
-        held = await self.approval_hold(submission_id, session)
+        held = await self.approval_hold(submission_id, session, ask=False)
         if held:
             _refuse(held)
         row, _ = await self._crop_root(submission_id, session)

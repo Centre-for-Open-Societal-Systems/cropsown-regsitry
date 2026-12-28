@@ -450,9 +450,61 @@ def test_submit_lets_unreachable_registry_through_and_approval_holds_with_real_f
             patch.object(intake, "fetching_enabled", return_value=True), \
             patch.object(SEARCH, "search", Mock(side_effect=unavailable)):
         svc, session = _real_gate_service(row(fayda_fan_id=FAN))
+        held = run(svc.approval_hold("s", session))
+        assert held and "could not be reached" in held and FAN not in held
+
+
+def test_approval_goes_through_when_registry_becomes_unreachable_after_click():
+    unavailable = intake.FarmerReferenceError("FARMER_REFERENCE_LOOKUP_UNAVAILABLE")
+    with patch.object(intake, "local_farmer", AsyncMock(return_value=(None, "ACTIVE"))), \
+            patch.object(intake, "fetching_enabled", return_value=True), \
+            patch.object(SEARCH, "search", Mock(side_effect=[
+                {"farmer_id": GOOD, "fan": FAN},
+                unavailable,
+            ])):
+        svc, session = _real_gate_service(row(fayda_fan_id=FAN))
+        assert run(svc.approval_hold("s", session)) is None
+        result, platform = approve(svc, session)
+        assert result == "approved"
+        platform.assert_awaited_once()
+
+
+def test_approval_refuses_wrong_pair_at_second_check_even_after_click_passed():
+    with patch.object(intake, "local_farmer", AsyncMock(return_value=(None, "ACTIVE"))), \
+            patch.object(intake, "fetching_enabled", return_value=True), \
+            patch.object(SEARCH, "search", Mock(side_effect=[
+                {"farmer_id": GOOD, "fan": FAN},
+                {"farmer_id": "FR-0000000002", "fan": FAN},
+            ])):
+        svc, session = _real_gate_service(row(fayda_fan_id=FAN))
+        assert run(svc.approval_hold("s", session)) is None
         with pytest.raises(G2PRegistryException) as caught:
             approve(svc, session)
-        assert "could not be reached" in caught.value.message
+        assert f"does not belong to farmer {GOOD}" in caught.value.message
+        assert FAN not in caught.value.message and "FR-0000000002" not in caught.value.message
+
+
+def test_approval_hold_holds_when_registry_is_unreachable_at_click():
+    unavailable = intake.FarmerReferenceError("FARMER_REFERENCE_LOOKUP_UNAVAILABLE")
+    with patch.object(intake, "local_farmer", AsyncMock(return_value=(None, "ACTIVE"))), \
+            patch.object(intake, "fetching_enabled", return_value=True), \
+            patch.object(SEARCH, "search", Mock(side_effect=unavailable)):
+        svc, session = _real_gate_service(row(fayda_fan_id=FAN))
+        held = run(svc.approval_hold("s", session))
+        assert held and "could not be reached" in held and FAN not in held
+
+
+def test_approval_still_holds_farmer_not_in_crop_at_second_check():
+    with patch.object(intake, "local_farmer", AsyncMock(return_value=None)), \
+            patch.object(intake, "fetching_enabled", return_value=True), \
+            patch.object(intake, "request_farmer", AsyncMock()) as ask, \
+            patch.object(SEARCH, "search", Mock()) as search:
+        svc, session = _real_gate_service(row(fayda_fan_id=FAN))
+        with pytest.raises(G2PRegistryException) as caught:
+            approve(svc, session)
+        assert f"The farmer {GOOD} is being added from the Farmer Registry" in caught.value.message
+        ask.assert_not_awaited()
+        search.assert_not_called()
 
 
 def test_submit_of_an_unknown_farmer_asks_for_it_once_and_goes_through():
