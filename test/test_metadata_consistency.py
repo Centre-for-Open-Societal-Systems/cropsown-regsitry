@@ -254,6 +254,7 @@ def test_season_dates_have_display_only_ethiopian_twins_in_every_row_form():
         for source in ("start_gc", "end_gc"):
             twin_key = f"{source}_ec"
             assert keys.index(twin_key) == keys.index(source) + 1, (name, source)
+            assert found[source]["column-group"] == found[twin_key]["column-group"], (name, source)  # one line of the window
             twin = found[twin_key]
             assert twin == {
                 "widget": "oan-ethiopian-twin",
@@ -263,7 +264,7 @@ def test_season_dates_have_display_only_ethiopian_twins_in_every_row_form():
                 "widget-label": "start_gc_ec" if source == "start_gc" else "end_gc_ec",
                 "widget-readonly": True,
                 "widget-data-path": twin_key,
-                "column-group": "Season details",
+                "column-group": "Start date" if source == "start_gc" else "End date",
                 "column-visible-in-table": False,
             }, (name, twin_key)
 

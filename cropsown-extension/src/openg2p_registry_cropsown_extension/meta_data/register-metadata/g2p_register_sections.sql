@@ -167,6 +167,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget": "date",
          "oan-fill": "earlier",
          "column-key": "start_gc",
+         "column-group": "Start date",
          "widget-type": "input",
          "widget-label": "Start date",
          "widget-readonly": false,
@@ -182,13 +183,14 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "start_gc_ec",
          "widget-readonly": true,
          "widget-data-path": "start_gc_ec",
-         "column-group": "Season details",
+         "column-group": "Start date",
          "column-visible-in-table": false
         },
         {
          "widget": "date",
          "oan-fill": "earlier",
          "column-key": "end_gc",
+         "column-group": "End date",
          "widget-type": "input",
          "widget-label": "End date",
          "widget-readonly": false,
@@ -204,7 +206,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "end_gc_ec",
          "widget-readonly": true,
          "widget-data-path": "end_gc_ec",
-         "column-group": "Season details",
+         "column-group": "End date",
          "column-visible-in-table": false
         },
         {
@@ -951,6 +953,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget": "date",
          "oan-fill": "earlier",
          "column-key": "start_gc",
+         "column-group": "Start date",
          "widget-type": "input",
          "widget-label": "Start date",
          "widget-readonly": false,
@@ -966,13 +969,14 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "start_gc_ec",
          "widget-readonly": true,
          "widget-data-path": "start_gc_ec",
-         "column-group": "Season details",
+         "column-group": "Start date",
          "column-visible-in-table": false
         },
         {
          "widget": "date",
          "oan-fill": "earlier",
          "column-key": "end_gc",
+         "column-group": "End date",
          "widget-type": "input",
          "widget-label": "End date",
          "widget-readonly": false,
@@ -988,7 +992,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "end_gc_ec",
          "widget-readonly": true,
          "widget-data-path": "end_gc_ec",
-         "column-group": "Season details",
+         "column-group": "End date",
          "column-visible-in-table": false
         },
         {
@@ -1640,7 +1644,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "oan-fill": "earlier",
          "column-key": "start_gc",
          "widget-type": "input",
-         "column-group": "Season details",
+         "column-group": "Start date",
          "widget-label": "Start date",
          "widget-readonly": false,
          "widget-data-path": "start_gc",
@@ -1655,7 +1659,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "start_gc_ec",
          "widget-readonly": true,
          "widget-data-path": "start_gc_ec",
-         "column-group": "Season details",
+         "column-group": "Start date",
          "column-visible-in-table": false
         },
         {
@@ -1663,7 +1667,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "oan-fill": "earlier",
          "column-key": "end_gc",
          "widget-type": "input",
-         "column-group": "Season details",
+         "column-group": "End date",
          "widget-label": "End date",
          "widget-readonly": false,
          "widget-data-path": "end_gc",
@@ -1678,7 +1682,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "end_gc_ec",
          "widget-readonly": true,
          "widget-data-path": "end_gc_ec",
-         "column-group": "Season details",
+         "column-group": "End date",
          "column-visible-in-table": false
         },
         {
@@ -3854,7 +3858,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "oan-fill": "earlier",
          "column-key": "start_gc",
          "widget-type": "input",
-         "column-group": "Season details",
+         "column-group": "Start date",
          "widget-label": "Start date",
          "widget-readonly": false,
          "widget-data-path": "start_gc",
@@ -3869,7 +3873,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "start_gc_ec",
          "widget-readonly": true,
          "widget-data-path": "start_gc_ec",
-         "column-group": "Season details",
+         "column-group": "Start date",
          "column-visible-in-table": false
         },
         {
@@ -3877,7 +3881,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "oan-fill": "earlier",
          "column-key": "end_gc",
          "widget-type": "input",
-         "column-group": "Season details",
+         "column-group": "End date",
          "widget-label": "End date",
          "widget-readonly": false,
          "widget-data-path": "end_gc",
@@ -3892,7 +3896,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "end_gc_ec",
          "widget-readonly": true,
          "widget-data-path": "end_gc_ec",
-         "column-group": "Season details",
+         "column-group": "End date",
          "column-visible-in-table": false
         },
         {
