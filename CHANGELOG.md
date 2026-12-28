@@ -6,6 +6,7 @@ the git log and the pull requests.
 
 ## [Unreleased]
 
+- Crop Sown lists show Farmer name first, followed by Farmer ID.
 - Equal crop rows are allowed, and cross-stage date checks use the earliest available date.
 
 ### Fixed
