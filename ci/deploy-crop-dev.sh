@@ -31,7 +31,7 @@
 #   DASHBOARD_API_ECR default eoan/cropsown-registry/dashboard-api (ci/image_names.py)
 #   HELM_RELEASE     default cropsown-registry
 #   HELM_NAMESPACE   default crop
-#   EXPECTED_SERVER  default https://10.0.1.58:6443 — refuse any other API server
+#   EXPECTED_SERVER  default https://10.0.1.58:6443 â€” refuse any other API server
 #                    (empty disables the check)
 #   BUILT_CHART_DIR  folder with the archive this build packaged (Jenkins sets it)
 #   Chart/profile: otherwise ci/deploy/oan-chart.json (immutable COSS oan-helm archive)
