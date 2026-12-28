@@ -15,7 +15,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useTranslations } from 'next-intl';
 import { DialogTableWidget, getValueByPath, setValueByPath, setValues, shouldShowWidget, useWidgetContext, type WidgetRootState } from '@openg2p/registry-widgets';
 import { withCsrfHeaders } from '@/shared/utils/csrf';
-import { farmerLands, farmerStages, forgetLands, isOtherFarmer, landsAnswerIsCurrent, landsIdentity, shared, stagesKeyOf, topValue, type Answers, type LandsCode, type Post } from './farmRows';
+import { farmerLands, farmerPairCheck, farmerStages, forgetFarmerPair, forgetLands, landsAnswerIsCurrent, landsIdentity, shared, stagesKeyOf, topValue, type Answers, type LandsCode, type Post } from './farmRows';
 import { isCompleteId, isYes, normalizeId, type Handler } from './lookups';
 import {
     FILL,
@@ -106,7 +106,7 @@ export function useRow(config: Config): RowView | null {
     return row && String(config['widget-id'] ?? '').startsWith(row.prefix) ? row : null;
 }
 
-const post: Post = (url, body) =>
+export const post: Post = (url, body) =>
     fetch(url, {
         method: 'POST',
         credentials: 'include',
@@ -125,30 +125,22 @@ const storage = () => {
 };
 
 const stageLists: Answers<Stage[]> = new Map();
-const farmerChecks: Answers<boolean> = new Map();
-const pairOf = (farmerId: unknown, fan: unknown) => `${normalizeId('farmer_id', farmerId)}|${normalizeId('fayda_fan_id', fan)}`;
 
 // What each open row got from an earlier record, by cell. Read at once, before the next render.
 const broughtCells = new Map<string, Cells>();
 
-/** Whether the Farmer ID and FAN are of two farmers; null while that is being looked up. */
+/** Whether the Farmer ID and FAN are of two farmers; null while no real comparison is available. */
 export function useOtherFarmer(request: Handler | undefined, farmerId: unknown, fan: unknown): boolean | null {
     const both = !!request && isCompleteId('farmer_id', farmerId) && isCompleteId('fayda_fan_id', fan);
-    const pair = both ? pairOf(farmerId, fan) : '';
-    const [answer, setAnswer] = useState<{ pair: string; other: boolean }>({ pair: '', other: false });
+    const pair = both ? normalizeId('farmer_id', farmerId) + '|' + normalizeId('fayda_fan_id', fan) : '';
+    const [answer, setAnswer] = useState<{ pair: string; other: boolean | null }>({ pair: '', other: null });
     useEffect(() => {
         if (!pair || !request) return;
         let current = true;
-        shared(farmerChecks, pair, async () => {
-            if (await isOtherFarmer(request, farmerId, fan)) return true;
-            const answer = await farmerLands(post, 'farmer_id', farmerId, undefined, fan);
-            return 'code' in answer && answer.code === 'FARMER_MISMATCH';
-        }, () => true)
-            .catch(() => false) // the look-up failed: the server still checks the pair
+        farmerPairCheck(request, post, farmerId, fan)
+            .catch(() => null)
             .then((other) => current && setAnswer({ pair, other }));
-        return () => {
-            current = false;
-        };
+        return () => { current = false; };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [pair, request]);
     return answer.pair === pair ? answer.other : pair ? null : false;
@@ -391,7 +383,7 @@ function usePart(part: Part | undefined, env: Env): (PartView & { fill: RowFill 
         },
         changeLand: () => update({ changing: true }),
         retry: () => {
-            if (no) forgetLands(farmerId, env.fan);
+            if (no) { forgetLands(farmerId, env.fan); forgetFarmerPair(farmerId, env.fan); }
             if (!no || part.clusterPlan) stageLists.delete(stagesKey);
             if (!records.length) setStages({ key: '', list: null });
             setAnswered({ farmer: '', lands: [], code: 'idle' });

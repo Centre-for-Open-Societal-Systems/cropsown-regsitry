@@ -9,6 +9,10 @@ const {
   HARVEST_REGISTER,
   STAGE_REGISTERS,
   farmerLands,
+  farmerPairCheck,
+  forgetFarmerPair,
+  submitUnlessMismatch,
+  submitWithFarmerPair,
   landsIdentity,
   landsAnswerIsCurrent,
   farmerStages,
@@ -198,8 +202,11 @@ test('each refusal has its own code, and is asked again on "Try again"', async (
     [200, {}, 'UNAVAILABLE'],
   ];
   for (const [i, [status, body, code]] of cases.entries()) {
-    assert.deepEqual(await farmerLands(async () => answer(status, body), 'farmer_id', `FR-200000000${i}`), { code });
-    assert.deepEqual(await farmerLands(async () => answer(200, { lands: [] }), 'farmer_id', `FR-200000000${i}`), { lands: [] });
+    const id = `FR-200000000${i}`;
+    const answerPost = async () => answer(status, body);
+    assert.deepEqual(await farmerLands(answerPost, 'farmer_id', id), { code });
+    if (code === 'FARMER_MISMATCH') assert.deepEqual(await farmerLands(async () => answer(200, { lands: [] }), 'farmer_id', id), { code }, 'a mismatch is kept');
+    else assert.deepEqual(await farmerLands(async () => answer(200, { lands: [] }), 'farmer_id', id), { lands: [] });
   }
   const offline = async () => { throw new TypeError('offline'); };
   assert.deepEqual(await farmerLands(offline, 'farmer_id', 'FR-2000000009'), { code: 'UNAVAILABLE' });
@@ -361,4 +368,50 @@ test('each table gets the rows of its own register, whichever is opened first', 
       }
     }
   }
+});
+
+
+test('paired answers without a pickable land are asked again while a mismatch is kept', async () => {
+  let calls = 0;
+  const retryable = async () => { calls += 1; return calls === 1 ? answer(503, { code: 'UNAVAILABLE' }) : answer(200, { lands: [] }); };
+  assert.deepEqual(await farmerLands(retryable, 'farmer_id', 'FR-7000000001', undefined, '7000000000000001'), { code: 'UNAVAILABLE' });
+  assert.deepEqual(await farmerLands(retryable, 'farmer_id', 'FR-7000000001', undefined, '7000000000000001'), { lands: [] });
+  assert.equal(calls, 2, 'unanswered and empty answers are not kept');
+  const mismatch = async () => { calls += 1; return answer(409, { code: 'FARMER_MISMATCH' }); };
+  const pair = ['FR-7000000002', '7000000000000002'];
+  assert.deepEqual(await farmerLands(mismatch, 'farmer_id', pair[0], undefined, pair[1]), { code: 'FARMER_MISMATCH' });
+  assert.deepEqual(await farmerLands(mismatch, 'farmer_id', pair[0], undefined, pair[1]), { code: 'FARMER_MISMATCH' });
+  assert.equal(calls, 3, 'a mismatch is kept for the same pair');
+});
+
+test('Submit stops on mismatch, continues on failure, and gates a second click', async () => {
+  const gate = { current: false }; let submits = 0;
+  assert.equal(await submitWithFarmerPair('FR-7000000011', '7000000000000011', async () => true, () => { submits += 1; }, gate), true);
+  assert.equal(submits, 0);
+  assert.equal(await submitWithFarmerPair('FR-7000000012', '7000000000000012', async () => null, () => { submits += 1; }, gate), false);
+  assert.equal(submits, 1, 'a failed answer continues as before');
+  let release; const waiting = new Promise((resolve) => { release = resolve; });
+  const first = submitWithFarmerPair('FR-7000000013', '7000000000000013', () => waiting, () => { submits += 1; }, gate, 20);
+  const second = await submitWithFarmerPair('FR-7000000013', '7000000000000013', async () => false, () => { submits += 1; }, gate, 20);
+  assert.equal(second, false); assert.equal(submits, 1, 'a second click while the check is pending does not submit');
+  release(null); await first; assert.equal(submits, 2);
+  await submitWithFarmerPair('', '', async () => true, () => { submits += 1; }, gate);
+  assert.equal(submits, 3, 'forms without the pair retain their immediate Submit path');
+});
+
+
+test('the shared pair check drops unanswered and empty comparisons, and keeps a mismatch', async () => {
+  let calls = 0; const id = 'FR-7000000021'; const fan = '7000000000000021';
+  const first = await farmerPairCheck(undefined, async () => { calls += 1; return answer(503, {}); }, id, fan);
+  assert.equal(first, null);
+  const same = await farmerPairCheck(undefined, async () => { calls += 1; return answer(200, { lands: [] }); }, id, fan);
+  assert.equal(same, null); assert.equal(calls, 2, 'failure and empty list are not held');
+  const otherId = 'FR-7000000022'; const otherFan = '7000000000000022';
+  const mismatchPost = async () => { calls += 1; return answer(409, { code: 'FARMER_MISMATCH' }); };
+  assert.equal(await farmerPairCheck(undefined, mismatchPost, otherId, otherFan), true);
+  assert.equal(await farmerPairCheck(undefined, mismatchPost, otherId, otherFan), true);
+  assert.equal(calls, 3, 'mismatch is shared for this pair');
+  forgetFarmerPair(otherId, otherFan); forgetLands(otherId, otherFan);
+  assert.equal(await farmerPairCheck(undefined, async () => { calls += 1; return answer(200, { lands: [LAND] }); }, otherId, otherFan), false);
+  assert.equal(calls, 4, 'Try again clears the kept pair check');
 });

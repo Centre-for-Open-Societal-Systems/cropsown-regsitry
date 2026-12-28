@@ -19,7 +19,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector, useStore } from 'react-redux';
 import { useTranslations } from 'next-intl';
 import { TextInputWidget, setValues, useWidgetContext, type WidgetRootState } from '@openg2p/registry-widgets';
-import { withCsrfHeaders } from '@/shared/utils/csrf';
 import {
     FARMER_LOOKUP,
     PLAN_PICK,
@@ -32,6 +31,7 @@ import {
     isYes,
     lastId,
     lateOtherId,
+    missingLookupStatus,
     onIdChange,
     planCells,
     planChoices,
@@ -46,11 +46,11 @@ import {
     type Labels,
 } from './lookups';
 import { SowingCell, useFromSowing } from './IncidentTable';
-import { GreyField, LandPicker, Note } from './RowFields';
-import { useOtherFarmer, useRow, useSay } from './RowFill';
+import { GreyField, LandPicker, Note, LAND_FARMER_NOT_FOUND } from './RowFields';
+import { post, useOtherFarmer, useRow, useSay } from './RowFill';
 import { LAND_PICKER } from './rowRules';
 import { useRowsGuard } from './useRowsGuard';
-import { farmerLands, type Post } from './farmRows';
+import { farmerLands } from './farmRows';
 
 type Config = Record<string, any>;
 
@@ -59,12 +59,6 @@ const lookupWrittenFarmerIds = new Map<string, string>();
 // The cells each row's last picked plan set are kept outside the fields (lookups.ts), which are
 // mounted again when a section or row dialog reopens.
 const say = (t: ReturnType<typeof useTranslations>, key: string, fallback: string) => (t.has(key) ? t(key) : fallback);
-const post: Post = (url, body) => fetch(url, {
-    method: 'POST', credentials: 'include',
-    headers: withCsrfHeaders('POST', { 'Content-Type': 'application/json' }),
-    body: JSON.stringify(body),
-});
-
 function useHandler(): Handler | undefined {
     return (useWidgetContext() as { dataSourceRequestHandler?: Handler }).dataSourceRequestHandler;
 }
@@ -120,12 +114,13 @@ function FarmerLookupField({ config }: { config: Config }) {
                     if (!record) {
                         const farmerId = mark.kind === 'farmer_id' ? value : shownValue(now(), path, mark.other);
                         const fan = mark.kind === 'fayda_fan_id' ? value : shownValue(now(), path, mark.other);
-                        const checked = isCompleteId('farmer_id', farmerId) && isCompleteId('fayda_fan_id', fan)
-                            ? await farmerLands(post, 'farmer_id', farmerId, undefined, fan)
-                            : await farmerLands(post, mark.kind, value);
+                        const pairComplete = isCompleteId('farmer_id', farmerId) && isCompleteId('fayda_fan_id', fan);
+                        const farmerIdInCrop = mark.kind === 'fayda_fan_id' && pairComplete ? !!await findFarmer(request, 'farmer_id', farmerId).catch(() => undefined) : false;
+                        const checked = pairComplete ? await farmerLands(post, 'farmer_id', farmerId, undefined, fan) : await farmerLands(post, mark.kind, value);
                         if (!current) return;
                         if ('code' in checked && checked.code === 'FARMER_MISMATCH') return setState({ status: 'idle' });
-                        return setState({ status: 'code' in checked && checked.code === 'FARMER_NOT_FOUND' ? 'registryMissing' : 'missing' });
+                        const status = missingLookupStatus(mark.kind, pairComplete, farmerIdInCrop, 'code' in checked ? checked.code : undefined);
+                        return setState({ status });
                     }
                     const details = farmerDetails(record);
                     const fill = lateOtherId(mark.kind, details, shownValue(now(), path, mark.other));
@@ -183,7 +178,7 @@ function FarmerLookupField({ config }: { config: Config }) {
                 </p>
             )}
             {state.status === 'registryMissing' && (
-                <Note alert>{say(t, 'oan_land_farmer_not_found', 'The Farmer Registry shows no active farmer matching this number.')}</Note>
+                <Note alert>{say(t, ...LAND_FARMER_NOT_FOUND)}</Note>
             )}
         </div>
     );

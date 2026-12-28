@@ -15,6 +15,7 @@ const {
   isCompleteId,
   lastId,
   lateOtherId,
+  missingLookupStatus,
   onIdChange,
   isYes,
   normalizeId,
@@ -407,4 +408,12 @@ test("a plan's area is shown and filled without the digits the database adds", (
   assert.equal(planLabel(plan), 'Land LAND-1 · 10.13 hectares');
   assert.equal(planLabel({ land_id: 'LAND-1', planned_area: '0.125' }), 'Land LAND-1 · 0.125 hectares');
   assert.deepEqual(planCells(plan, '', ['planned_area']), { planned_area: '10.13' });
+});
+
+
+test('a known Crop Farmer ID does not show the not-in-Crop note for a missing FAN', () => {
+  assert.equal(missingLookupStatus('fayda_fan_id', true, true, 'FARMER_NOT_FOUND'), 'idle');
+  assert.equal(missingLookupStatus('fayda_fan_id', true, true, 'UNAVAILABLE'), 'missing', 'unavailable keeps the existing note');
+  assert.equal(missingLookupStatus('fayda_fan_id', false, true, 'FARMER_NOT_FOUND'), 'registryMissing');
+  assert.equal(missingLookupStatus('farmer_id', true, true, 'FARMER_NOT_FOUND'), 'registryMissing');
 });

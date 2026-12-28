@@ -83,6 +83,12 @@ export function otherId(kind: IdKind, details: FarmerDetails, current: unknown):
     return value && !text(current) ? value : null;
 }
 
+// The FAN field should not call a known Crop farmer "not in Crop" after the paired lookup fails.
+export function missingLookupStatus(kind: IdKind, pairComplete: boolean, farmerIdInCrop: boolean, code?: string): 'idle' | 'missing' | 'registryMissing' {
+    if (kind === 'fayda_fan_id' && pairComplete && farmerIdInCrop && code === 'FARMER_NOT_FOUND') return 'idle';
+    return code === 'FARMER_NOT_FOUND' ? 'registryMissing' : 'missing';
+}
+
 // The same for an answer that took a while: a filled field stays as entered while the request ran.
 export function lateOtherId(kind: IdKind, details: FarmerDetails, current: unknown): string | null {
     return otherId(kind, details, current);
