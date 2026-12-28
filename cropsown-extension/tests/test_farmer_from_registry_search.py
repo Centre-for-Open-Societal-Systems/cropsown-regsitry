@@ -10,6 +10,7 @@ from types import SimpleNamespace
 import pytest
 from jinja2 import Environment
 from seed_rows import rows
+from openg2p_registry_cropsown_extension.ingestion_pipeline.enricher_services.g2p_cropsown_enricher_services import FarmerReferenceError
 
 PACKAGE = Path(__file__).resolve().parents[1] / "src/openg2p_registry_cropsown_extension"
 
@@ -158,14 +159,22 @@ def _service():
 class _Gate:
     """farmer_gate with the register read, the setting and the request replaced."""
 
-    def __init__(self, monkeypatch, local, enabled, refusal=None):
+    def __init__(self, monkeypatch, local, enabled, refusal=None, duplicate=False):
         intake = _service()
         self.asked = []
+        self.queries = []
+        self.responses = []
 
         def search(enricher, farmer_id, fan=None):
+            self.queries.append((farmer_id, fan))
             if refusal:
                 raise intake.FarmerReferenceError(refusal)
-            return {"farmer_id": farmer_id}
+            if self.responses:
+                value = self.responses.pop(0)
+                if isinstance(value, Exception):
+                    raise value
+                return value
+            return {"farmer_id": farmer_id or "FR-0123456789", "fan": fan}
         monkeypatch.setattr(intake.G2PFarmerRegistryEnricherService, "search", search)
 
         async def local_farmer(session, farmer_id):
@@ -177,7 +186,13 @@ class _Gate:
         monkeypatch.setattr(intake, "local_farmer", local_farmer)
         monkeypatch.setattr(intake, "request_farmer", request_farmer)
         monkeypatch.setattr(intake, "fetching_enabled", lambda: enabled)
-        self.run = lambda *ids: asyncio.run(intake.farmer_gate(None, "FR-0123456789", *ids))
+        class Result:
+            def first(inner):
+                return ("other",) if duplicate else None
+        class Session:
+            async def execute(inner, query):
+                return Result()
+        self.run = lambda *ids, ask=True: asyncio.run(intake.farmer_gate(Session(), "FR-0123456789", *ids, ask=ask))
 
 
 def test_the_gate_asks_for_a_farmer_that_is_not_here_when_switched_on(monkeypatch):
@@ -227,6 +242,63 @@ def test_the_gate_refuses_an_inactive_local_farmer_without_asking_the_farmer_reg
     assert gate.asked == []
 
 
+@pytest.mark.parametrize("fan", ["1234567890123456", "1234 5678 9012 3456"])
+def test_same_or_other_fan_on_local_copy_is_decided_without_registry_search(monkeypatch, fan):
+    gate = _Gate(monkeypatch, ("1234567890123456", "ACTIVE"), True)
+    assert gate.run(fan) is None
+    assert not gate.queries
+
+
+def test_another_active_local_farmer_with_the_fan_is_refused_without_registry_search(monkeypatch):
+    gate = _Gate(monkeypatch, (None, "ACTIVE"), True, duplicate=True)
+    assert "does not belong" in gate.run("1234567890123456")
+    assert not gate.queries
+
+
+@pytest.mark.parametrize("response, refused, count", [
+    ({"farmer_id": "FR-0123456789", "fan": "1234567890123456"}, False, 1),
+    ({"farmer_id": "FR-0000000002", "fan": "1234567890123456"}, True, 1),
+    ({"farmer_id": "FR-0123456789", "fan": None}, False, 1),
+])
+def test_fan_registry_answer(response, refused, count, monkeypatch):
+    gate = _Gate(monkeypatch, (None, "ACTIVE"), True)
+    gate.responses = [response]
+    result = gate.run("1234567890123456")
+    assert ("does not belong" in (result or "")) is refused
+    assert len(gate.queries) == count
+
+
+@pytest.mark.parametrize("second, refused", [
+    ({"farmer_id": "FR-0000000002", "fan": None}, True),
+    ({"farmer_id": "FR-0123456789", "fan": None}, False),
+    (FarmerReferenceError("FARMER_REFERENCE_NOT_FOUND"), False),
+])
+def test_farmer_id_registry_followup(second, refused, monkeypatch):
+    gate = _Gate(monkeypatch, (None, "ACTIVE"), True)
+    gate.responses = [FarmerReferenceError("FARMER_REFERENCE_NOT_FOUND"), second]
+    result = gate.run("1234567890123456")
+    assert ("does not belong" in (result or "")) is refused
+    assert len(gate.queries) == 2
+
+
+@pytest.mark.parametrize("answer_no", [1, 2])
+@pytest.mark.parametrize("ask", [True, False])
+def test_unreachable_or_unverifiable_registry_answer_stops_search_and_only_holds_approval(monkeypatch, answer_no, ask):
+    gate = _Gate(monkeypatch, (None, "ACTIVE"), True)
+    failure = FarmerReferenceError("FARMER_REFERENCE_LOOKUP_UNAVAILABLE")
+    gate.responses = ([failure] if answer_no == 1 else [FarmerReferenceError("FARMER_REFERENCE_NOT_FOUND"), failure])
+    result = gate.run("1234567890123456", ask=ask)
+    assert len(gate.queries) == answer_no
+    assert ("could not be reached" in (result or "")) is ask
+
+
+def test_fetching_off_no_fan_and_no_registry_queries(monkeypatch):
+    gate = _Gate(monkeypatch, (None, "ACTIVE"), False)
+    assert gate.run(None) is None
+    assert gate.run("   ") is None
+    assert not gate.queries
+
+
 def _identity_problem(monkeypatch, outcome, *ids):
     def search(self, farmer_id, fan=None):
         if isinstance(outcome, Exception):
@@ -234,9 +306,6 @@ def _identity_problem(monkeypatch, outcome, *ids):
         return outcome
     monkeypatch.setattr(_service().G2PFarmerRegistryEnricherService, "search", search)
     return asyncio.run(_service().registry_identity_problem("FR-0123456789", *ids))
-
-
-from openg2p_registry_cropsown_extension.ingestion_pipeline.enricher_services.g2p_cropsown_enricher_services import FarmerReferenceError  # noqa: E402
 
 
 def test_a_fan_the_farmer_registry_says_is_not_the_farmers_is_a_sentence_at_submit(monkeypatch):
