@@ -11,7 +11,7 @@
 //                                                            rows from ODK, files and iFarm that nobody
 //                                                            typed here; these marks leave those alone.
 import { isYes } from './lookups';
-import { bareCrop } from './rowRules';
+import { bareCrop, keepValue } from './rowRules';
 
 export const SOWING_REGISTER = 'oan-sowing-register';
 export const SOWING_VALUE = 'oan-sowing';
@@ -131,8 +131,10 @@ export function incidentReport(sowing: Row[], incidents: Row[], columns: Column[
 
 // The columns as the row window checks them.
 export function windowColumns(columns: Column[]): Column[] {
-    return columns.map((column) =>
-        column[ROW_VALIDATION] ? { ...column, 'widget-data-validation': { ...column['widget-data-validation'], ...column[ROW_VALIDATION] } } : column);
+    return columns.map((column) => {
+        const next = column[SOWING_VALUE] ? keepValue(column) : column;
+        return column[ROW_VALIDATION] ? { ...next, 'widget-data-validation': { ...column['widget-data-validation'], ...column[ROW_VALIDATION] } } : next;
+    });
 }
 
 // The register an incident table's own rows are kept under.
