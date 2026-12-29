@@ -57,7 +57,8 @@ export function keepValue(column: Column): Column {
 // metadata, where the platform cannot combine two rules.
 export function rowWindowColumns(columns: Column[], row: Row, shows: (options: any, values: Row) => boolean): Column[] {
     return columns.map((column) => {
-        let next = column[FILL] ? keepValue(column) : column;
+        const conditionField = column['widget-data-options']?.condition?.field;
+        let next = column[FILL] || conditionField === 'cluster_status' ? keepValue(column) : column;
         if (column[OAN_REQUIRED] === true) {
             next = { ...next, 'widget-required': true };
         }
@@ -75,8 +76,11 @@ export function rowWindowColumns(columns: Column[], row: Row, shows: (options: a
 }
 
 export const hiddenRowCells = (columns: Column[], row: Row, shows: (options: any, values: Row) => boolean): string[] =>
-    columns.filter((column) => column['widget-data-options']?.condition
-        && !shows(column['widget-data-options'], row) && !isBlank(row[keyOf(column)]))
+    columns.filter((column) => {
+        const options = column['widget-data-options'];
+        const rules = options?.actions ?? (options?.condition ? [options] : []);
+        return rules.some((rule: any) => rule.condition) && !shows(options, row) && !isBlank(row[keyOf(column)]);
+    })
         .map(keyOf);
 
 // Always the user's own: never filled, whatever the metadata marks.
