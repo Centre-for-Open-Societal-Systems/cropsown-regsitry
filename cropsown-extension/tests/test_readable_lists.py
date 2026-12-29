@@ -1,7 +1,7 @@
 """Lists, tasks and labels read as words, not codes.
 
-Covers the planning record name, the list words (gender, change action, intake
-source and form status, commodity and season), the Fayda number and farmer
+Covers the list words (gender, change action, intake source and form status,
+commodity and season), the Fayda number and farmer
 status names, the intake form names, the register name and the planning labels
 that did not say what they are. The seed overlay is zz-oan/86_readable_lists.sql.
 """
@@ -13,7 +13,6 @@ import os
 import re
 import unittest
 from datetime import date
-from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -26,52 +25,23 @@ CROP = "6b06a95a-9a6c-5a33-a33d-c1625716c59c"
 SRC = Path(importlib.import_module(PACKAGE).__file__).parent
 META = SRC / "meta_data"
 LOADER = SRC.parents[2] / "docker" / "db-seed" / "load_sample_data.py"
+DOMAIN = SRC.parents[2] / "translation" / "domain.json"
 plain = importlib.import_module(PACKAGE + ".register_domain.services.plain_text")
 field_rules = importlib.import_module(PACKAGE + ".register_domain.services.field_rules")
 INTAKE_FORMS = {
-    "5bf0068c-ce19-46f8-874c-7147997f793b": "Crop planning intake",
-    "6be15ab9-0f1b-4c38-995f-395d52a1b17a": "Crop cultivation intake",
-    "4a7c2c98-0ffb-41d8-8fea-f22349823675": "Crop sowing intake",
-    "52150a37-153d-496d-9cd9-2a3815d6e13b": "Crop harvesting intake",
+    "5bf0068c-ce19-46f8-874c-7147997f793b": "Crop 1 planning intake",
+    "6be15ab9-0f1b-4c38-995f-395d52a1b17a": "Crop 2 cultivation intake",
+    "4a7c2c98-0ffb-41d8-8fea-f22349823675": "Crop 3 sowing intake",
+    "52150a37-153d-496d-9cd9-2a3815d6e13b": "Crop 4 harvesting intake",
 }
 
-# --- the planning record name -------------------------------------------------
-
-@pytest.mark.parametrize("payload, name", [
-    ({"commodity": "CROP_MAIZE", "season": "SEASON_MEHER", "planned_date": date(2026, 6, 15)}, "Maize, Meher 2026"),
-    ({"commodity": "CROP_MAIZE", "season": "SEASON_MEHER", "planned_date": "2026-06-15"}, "Maize, Meher 2026"),
-    ({"commodity": "CROP_MAIZE", "season": "SEASON_MEHER"}, "Maize, Meher"),
-    ({"commodity": "CROP_TEFF", "season": "SEASON_MEHER", "planned_date": "2026-06-15", "planned_area": Decimal("1.50")},
-     "Teff, Meher 2026, 1.5 hectares"),
-    ({"commodity": "CROP_BLACK_CUMIN", "season": "SEASON_IRRIGATION", "planned_area": 10},
-     "Black cumin, Irrigation, 10 hectares"),
-    ({"commodity": "CROP_MARJORAM_OREGANO", "season": "CROP_SEASON_BELG"}, "Marjoram / oregano, Belg"),
-    ({"commodity": "CROP_LEMON_SCENTED_EUCALYPTUS"}, "Lemon-scented eucalyptus"),
-    ({"commodity": "Maize", "season": "Meher"}, "Maize, Meher"),
-    ({"planned_date": "2026-06-15"}, ""),
-])
-def test_planning_name_is_words(payload, name):
-    assert plain.planning_record_name(payload) == name
-
-
-def test_planning_name_never_shows_a_code():
-    name = plain.planning_record_name({"commodity": "CROP_ALFALFA", "season": "SEASON_BELG",
-                                       "planned_date": "2027-03-01", "planned_area": "0.25"})
-    assert name == "Alfalfa, Belg 2027, 0.25 hectares"
-    assert "_" not in name and not re.search(r"\b[A-Z]{3,}\b", name)
-
-
-def test_the_extra_lead_words_come_first():
-    assert plain.planning_record_name({"commodity": "CROP_MAIZE"}, ["Plot 4"]) == "Plot 4 Maize"
-
-
-def test_the_domain_service_builds_the_name_from_words():
+def test_the_domain_service_builds_the_name_from_codes():
     services = importlib.import_module(PACKAGE + ".register_domain.services")
     service = services.G2PRegisterDomainServicePlanning()
     payload = {"commodity": "CROP_MAIZE", "season": "SEASON_MEHER", "planned_date": date(2026, 7, 1), "planned_area": 2}
-    assert service.construct_record_name(payload) == "Maize, Meher 2026, 2 hectares"
+    assert service.construct_record_name(payload) == "CROP_MAIZE SEASON_MEHER 2"
     assert service.construct_intake_record_name({**payload, "application_reference": "APP-7"}) == \
-        "Maize, Meher 2026, 2 hectares APP-7"
+            "CROP_MAIZE SEASON_MEHER 2 APP-7"
     assert "CROP_MAIZE" in service.construct_search_text(payload)  # search still finds the stored code
 
 
@@ -144,18 +114,16 @@ def test_the_build_check_compares_record_name_words_with_the_pack():
 
 def test_the_fayda_number_has_one_name():
     words = translations()
-    for key in ("fayda_fan_id", "Fayda ID (FAN)", "link_foundational_id"):
-        assert words[key] == "Fayda FAN ID"
-    assert words["validation_fayda_fan_id"].startswith("Fayda FAN ID: enter exactly 16 digits")
-    assert words["validation_fayda_fin"].startswith("Fayda FIN: enter exactly 12 digits")
-    assert field_rules.LABELS["fayda_fan_id"] == "Fayda FAN ID"
-    assert field_rules.LABELS["fayda_fin"] == "Fayda FIN"
-    assert field_rules.LABELS["fayda_id"] == "Fayda ID (FAN or FIN)"
-    for message in field_rules.MESSAGES.values():
-        assert "FAN field" not in message.replace("Fayda FAN ID field", "")
-        assert "FIN field" not in message.replace("Fayda FIN field", "")
+    for key in ("fayda_fan_id", "Fayda Alias Number (FAN)", "link_foundational_id"):
+        assert words[key] == "Fayda Alias Number (FAN)"
+    assert words["validation_fayda_fan_id"].startswith("Fayda Alias Number (FAN): enter exactly 16 digits")
+    assert field_rules.LABELS["fayda_fan_id"] == "Fayda Alias Number (FAN)"
+    for key in ("Fayda ID", "Fayda FAN ID", "Fayda ID (FAN)", "Fayda FIN", "Fayda ID (FAN or FIN)"):
+        assert key not in words, key
+    for key, message in {**words, **field_rules.MESSAGES}.items():
+        if isinstance(message, str) and key.startswith("validation_"):
+            assert "FIN" not in message and "Fayda ID" not in message, key
     assert words["validation_rule_fan_format"] == field_rules.MESSAGES["validation_rule_fan_format"]
-    assert words["validation_rule_fin_format"] == field_rules.MESSAGES["validation_rule_fin_format"]
 
 
 def test_the_register_name_is_sentence_case():
@@ -171,12 +139,26 @@ def test_every_intake_form_is_named():
     assert names == INTAKE_FORMS
 
 
+def test_new_intake_lists_the_forms_in_crop_stage_order_under_their_own_names():
+    # OpenG2P lists the forms by form_mnemonic and shows each one's translation (G2R-917).
+    # A dot would make the key a nested path in the screen's translations, so the keys have none.
+    keys = sorted(INTAKE_FORMS.values())
+    assert keys == ["Crop 1 planning intake", "Crop 2 cultivation intake", "Crop 3 sowing intake", "Crop 4 harvesting intake"]
+    assert not any("." in key for key in keys)
+    shown = ["Crop planning intake", "Crop cultivation intake", "Crop sowing intake", "Crop harvesting intake"]
+    words = translations()
+    assert [words[key] for key in keys] == shown
+    assert [json.loads(DOMAIN.read_text(encoding="utf-8"))[key] for key in keys] == shown
+    for code in ("am", "om", "ti"):
+        assert all(key in translations(code) for key in keys), code
+
+
 def test_the_sample_loader_uses_the_new_form_names_and_keeps_its_record_ids():
     spec = importlib.util.spec_from_file_location("sample_loader_names", LOADER)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     assert [stage[0] for stage in module.STAGES] == list(INTAKE_FORMS.values())
-    assert module.SEED_KEYS["Crop planning intake"] == "1.Crop Sown Planning Intake"
+    assert module.SEED_KEYS["Crop 1 planning intake"] == "1.Crop Sown Planning Intake"
     assert set(module.SEED_KEYS) == set(INTAKE_FORMS.values())
 
 
@@ -247,17 +229,17 @@ class ReadableListsReplayTests(unittest.IsolatedAsyncioTestCase):
         assert self.labels(sections, "water_source_method") == ["Water application method"]
         assert self.labels(sections, "water_source_frequency") == ["Watering frequency"]
         assert self.labels(sections, "reference") == ["Cluster reference"]
-        assert self.labels(sections, "fayda_fan_id") == ["Fayda FAN ID"]
-        assert self.labels(sections, "fayda_fin") == ["Fayda FIN"]
-        assert self.labels(sections, "fayda_id") == ["Fayda ID (FAN or FIN)"]
+        assert set(self.labels(sections, "fayda_fan_id")) == {"Fayda Alias Number (FAN)"}
+        assert self.labels(sections, "fayda_fin") == []
+        assert self.labels(sections, "fayda_id") == []
 
         every = {widget["widget-label"] for section in sections for widget in self.widgets(section)}
-        assert not every & {"Fayda FAN (16 digits)", "Fayda ID (FAN)", "Farmer reference", "Fayda FIN (from verification)"}
+        assert not every & {"Fayda FAN (16 digits)", "Fayda ID (FAN)", "Fayda FAN ID", "Fayda ID", "Farmer reference", "Fayda FIN (from verification)"}
         # The pipeline-only Farmer notice form is not one of the staff-facing crop intakes.
         assert {form.form_id: form.form_mnemonic for form in forms if not form.used_only_in_ingestion_pipeline} == INTAKE_FORMS
         assert {d.register_id: d.register_subject for d in definitions}[CROP] == "Crop sown registry"
         assert shown["FEMALE"] == "Female"
-        assert shown["fayda_fan_id"] == "Fayda FAN ID"
+        assert shown["fayda_fan_id"] == "Fayda Alias Number (FAN)"
         assert shown["cropsown_farmer_tab"] == "Farmer"  # the earlier overlays' keys survive the merge
 
 

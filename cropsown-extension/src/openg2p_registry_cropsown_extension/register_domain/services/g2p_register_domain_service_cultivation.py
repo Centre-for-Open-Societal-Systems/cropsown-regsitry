@@ -17,16 +17,6 @@ _logger = logging.getLogger("g2p-register-domain-service")
 
 
 class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
-    # Cultivation feeds the Harvest performance figures (harvest_metrics.py):
-    # recalculate them when a cultivation row reaches the register or is changed.
-    async def post_ingest(self, register_id, register_row, session):
-        from .harvest_metrics import refresh_after_change
-        await refresh_after_change(session, getattr(register_row, "link_internal_record_id", None))
-
-    async def post_approve(self, change_request, session):
-        from .harvest_metrics import refresh_after_change
-        await refresh_after_change(session, change_request.internal_record_id)
-
     async def validate_domain_attributes(self, records: list[dict], session=None, **kwargs):
         from .field_rules import validate_record_fields
         await validate_record_fields(records, table=True)
@@ -43,10 +33,6 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
             validate_mobile_number(record.get("supervisor_mobile_number"), "Supervisor mobile number")
             if not str(record.get("land_id") or "").strip():
                 validation_error("Land ID is required in Cultivation / land preparation.")
-            if not str(record.get("season") or "").strip():
-                validation_error("Season is required in Cultivation / land preparation.")
-            if not str(record.get("commodity") or "").strip():
-                validation_error("Crop is required in Cultivation / land preparation.")
             # The map can hand back numbers; the columns hold text, as in Planning.
             for key in ("latitude", "longitude", "crop_latitude", "crop_longitude"):
                 if isinstance(record.get(key), (int, float)) and not isinstance(record.get(key), bool):
@@ -55,6 +41,11 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
             # and season) must have the Land ID. No: the land details are entered here.
             from .domain_validation_utils import run_record_cross_validation
             await run_record_cross_validation(self._validate_planning_record_exists, record, session)
+            # Season and Crop come from that Planning row when the row leaves them empty.
+            if not str(record.get("season") or "").strip():
+                validation_error("Season is required in Cultivation / land preparation.")
+            if not str(record.get("commodity") or "").strip():
+                validation_error("Crop is required in Cultivation / land preparation.")
             # The Total land area is the one Planning holds for this Land ID.
             from .cropsown_intake_validation_service import validate_land_total_unchanged
             await run_record_cross_validation(
@@ -79,27 +70,13 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
 
             compute_season_parts(record)
             await self._validate_date_in_season_enhanced(record, "actual_cultivation_date", session)
-            self._validate_actual_cultivation_date(record)
             self._validate_actual_crop_area(record)
             from .domain_validation_utils import validate_season_window
             validate_season_window(record)
             # Retired: the Actual cultivation date may be earlier than the Planned date in
             # Planning (land is often prepared before the planned date). The date stays checked
             # against the row's own Start and End date above.
-            # if session:
-            #     await self._validate_date_after_planning(record, session)
         self._validate_cumulative_actual_crop_area(active_records)
-        self._validate_no_duplicate_commodity_season(active_records)
-        # One Land ID, one location: within these rows, then against the intake's other
-        # sections and the farmer's registered crop records.
-        from .land_location import section_check, validate_rows_one_location
-        validate_rows_one_location(active_records)
-        from .domain_validation_utils import run_previous_section_validation
-        await run_previous_section_validation(section_check("cultivations"), active_records, session)
-        # Retired (see above): Cultivation date >= matching Planning date on Next.
-        # from .domain_validation_utils import run_previous_section_validation
-        # from .cropsown_intake_validation_service import validate_cultivation_against_planning
-        # await run_previous_section_validation(validate_cultivation_against_planning, active_records, session)
 
     # Actual crop area within Total land area, as Planning checks its planned area
     # (g2p_register_domain_service_planning.py). These run on save and submit for every
@@ -108,10 +85,10 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
     # land area (for example "Is planning record created?" = yes) is not compared.
     def _validate_actual_crop_area(self, record: dict) -> None:
         crop_area = as_float(record.get("actual_crop_area"))
-        # Same row: an Actual crop area needs the Total land area it is part of (ODK
-        # checks it on the phone).
+        # Same row: an Actual crop area needs the Total land area it is part of (ODK checks it on
+        # the phone); not on a form row, whose land may have no area in the Farmer Registry.
         from .domain_validation_utils import is_blank
-        if crop_area is not None and is_blank(record.get("land_area")):
+        if crop_area is not None and is_blank(record.get("land_area")) and record.get("sync_id") == "INGESTED":
             validation_error("Enter Total land area first: Actual crop area needs Total land area.")
         land_area = as_float(record.get("land_area"))
         if crop_area is not None and land_area is not None and land_area > 0 and crop_area > land_area + 1e-6:
@@ -128,12 +105,11 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
 
         for land_id, land_records in by_land.items():
             total = sum(as_float(r.get("actual_crop_area")) or 0.0 for r in land_records)
-            land_area = next(
-                (as_float(r.get("land_area")) for r in land_records
-                 if as_float(r.get("land_area")) is not None and as_float(r.get("land_area")) > 0),
-                None,
-            )
-            if land_area is not None and total > land_area + 1e-6:
+            areas = [area for r in land_records if (area := as_float(r.get("land_area"))) and area > 0]
+            if any(r.get("sync_id") == "INGESTED" for r in land_records):
+                areas = areas[:1]
+            land_area = max(areas, default=0.0)
+            if land_area > 0 and total > land_area + 1e-6:
                 validation_error(
                     f"Total actual crop area ({total:g} hectares) across all records for Land ID '{land_id}' "
                     f"exceeds Total land area ({land_area:g} hectares)."
@@ -145,9 +121,11 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
         (this intake's own Planning rows, the farmer's matching crop records, or the crop
         record being edited) and fills the land and crop details the row leaves empty from
         it (the one of the same crop when there are several), whatever the answer to "Is
-        planning record created?", so they are not entered twice. Yes to that question
-        refuses a row with no such Planning row; when neither the intake nor the record
+        planning record created?", so they are not entered twice. A form row that says
+        whether the plot is registered was saved with the land the user chose and is not added to.
+        Yes refuses a row with no such Planning row; when neither the intake nor the record
         can be told, nothing is refused."""
+        from .domain_validation_utils import is_blank
         answer = record.get("is_planning_record_created")
         planning_required = answer is True or str(answer).strip().lower() in ("true", "yes")
         land_id = str(record.get("land_id") or "").strip()
@@ -157,7 +135,7 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
 
         from .cropsown_intake_validation_service import get_master_records_for_submission
 
-        columns = ", ".join(PLANNING_PREFILL)
+        columns = ", ".join(PLANNING_PREFILL) + ", COUNT(*) OVER () AS match_count"
         order = "ORDER BY (commodity = :commodity) DESC NULLS LAST"
         params = {"land": land_id, "commodity": str(record.get("commodity") or "").strip()}
         record_ids: list[str] = []
@@ -168,7 +146,8 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
                      f"AND TRIM(land_id) = :land {order} LIMIT 1"),
                 {**params, "sid": str(submission_id)})).mappings().first()
             if found:
-                fill_from_planning(record, found)
+                if record.get("sync_id") == "INGESTED" or is_blank(record.get("is_plot_not_registered")):
+                    fill_from_planning(record, found)
                 return
             record_ids, _, _, _ = await get_master_records_for_submission(session, str(submission_id))
         if record.get("link_internal_record_id"):
@@ -181,31 +160,14 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
                      f"AND record_status = 'ACTIVE' AND TRIM(land_id) = :land {order} LIMIT 1"),
                 {**params, "ids": record_ids})).mappings().first()
             if found:
-                fill_from_planning(record, found)
+                if record.get("sync_id") == "INGESTED" or is_blank(record.get("is_plot_not_registered")):
+                    fill_from_planning(record, found)
                 return
         if planning_required:
             validation_error(
                 f"No planning record found for Land ID '{land_id}' for this farmer in this crop year and season. "
-                "Check the Land ID, or choose No for \"Is planning record created?\" and enter the land details."
+                "Check the Land ID, or choose No for the question about an approved plan."
             )
-
-    def _validate_no_duplicate_commodity_season(self, records: list[dict]) -> None:
-        seen: set[tuple[str, str, str]] = set()
-        for record in records:
-            commodity = str(record.get("commodity") or "").strip()
-            season = str(record.get("season") or record.get("production_season") or "").strip()
-            land_id = str(record.get("land_id") or "").strip()
-            if not commodity:
-                continue
-            key = (commodity, season, land_id)
-            if key in seen:
-                validation_error(
-                    "Duplicate commodity entries for the same season and land are not allowed"
-                )
-            seen.add(key)
-
-    def _validate_actual_cultivation_date(self, record: dict) -> None:
-        pass
 
     async def _validate_date_in_season_enhanced(self, record: dict, field: str, session) -> None:
         value = parse_date(record.get(field))
@@ -244,9 +206,10 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
         submission_id = record.get("submission_id")
         link_internal_record_id = record.get("link_internal_record_id")
         internal_record_id = record.get("internal_record_id")
-        fayda_fan_id = record.get("fayda_fan_id")
 
         from sqlalchemy import text
+
+        from .cropsown_intake_validation_service import farmer_record_ids
 
         if submission_id:
             query = "SELECT start_gc, end_gc FROM g2p_intake_form_plannings WHERE submission_id = :sub_id"
@@ -280,53 +243,16 @@ class G2PRegisterDomainServiceCultivation(G2PRegisterDomainService):
                 if row_c and row_c[0]:
                     master_ids.add(str(row_c[0]))
 
-        crop_year = record.get("crop_year")
-        prod_season = record.get("production_season")
+        master_ids.update(await farmer_record_ids(session, record))
 
-        if submission_id and (not fayda_fan_id or not crop_year or not prod_season):
-            res_f = await session.execute(
-                text("SELECT fayda_fan_id, crop_year, production_season FROM g2p_intake_form_crop_sowns WHERE submission_id = :sub_id"),
-                {"sub_id": submission_id}
-            )
-            f_row = res_f.fetchone()
-            if f_row:
-                fayda_fan_id = fayda_fan_id or f_row[0]
-                crop_year = crop_year or f_row[1]
-                prod_season = prod_season or f_row[2]
-
-        if fayda_fan_id:
-            query_m = "SELECT internal_record_id::text, crop_year, production_season FROM g2p_register_crop_sowns WHERE fayda_fan_id = :fayda AND record_status = 'ACTIVE'"
-            params_m = {"fayda": str(fayda_fan_id).strip()}
-            if crop_year:
-                query_m += " AND crop_year = :c_year"
-                params_m["c_year"] = str(crop_year).strip()
-            res_m = await session.execute(text(query_m), params_m)
-            for r in res_m.fetchall():
-                r_id, r_year, r_season = r[0], r[1], r[2]
-                if prod_season and r_season:
-                    p_clean = str(prod_season).replace("CROP_SEASON_", "").strip().upper()
-                    r_clean = str(r_season).replace("CROP_SEASON_", "").strip().upper()
-                    if p_clean == r_clean:
-                        master_ids.add(str(r_id))
-                else:
-                    master_ids.add(str(r_id))
-
+        # Planning of this crop record, or of the farmer's records of its crop year and season, never another.
         if master_ids:
             query = "SELECT start_gc, end_gc FROM g2p_register_plannings WHERE link_internal_record_id = ANY(:m_ids) AND record_status = 'ACTIVE'"
             params = {"m_ids": list(master_ids)}
             if land_id:
                 query += " AND land_id = :land_id"
                 params["land_id"] = land_id
-            res = await session.execute(text(query), params)
-            row = res.fetchone()
-            if row and (row[0] or row[1]):
-                s_val = parse_date(row[0]) if row[0] else start
-                e_val = parse_date(row[1]) if row[1] else end
-                return s_val, e_val
-
-        if land_id:
-            query = "SELECT start_gc, end_gc FROM g2p_register_plannings WHERE land_id = :land_id AND record_status = 'ACTIVE' ORDER BY created_at DESC"
-            res = await session.execute(text(query), {"land_id": land_id})
+            res = await session.execute(text(query + " ORDER BY created_at DESC"), params)
             row = res.fetchone()
             if row and (row[0] or row[1]):
                 s_val = parse_date(row[0]) if row[0] else start

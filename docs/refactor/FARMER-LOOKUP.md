@@ -1,34 +1,21 @@
 # Farmer lookup: the first intake section
 
 Every intake form of the Crop Sown registry starts with one section, **Farmer lookup**
-(section id and mnemonic `crop_farmer_lookup`), on the four intake forms (Planning, Cultivation, Sowing, Harvesting). It holds exactly two fields:
+(section id and mnemonic `crop_farmer_lookup`), on the four intake forms (Planning, Cultivation, Sowing, Harvesting). It holds exactly two fields, and the section is titled "Enter either Farmer ID or FAN":
 
 | Field | Rule |
 | --- | --- |
-| Farmer ID | Required. FR- followed by 12 digits. |
-| Fayda ID (FAN or FIN) | Required. A 16-digit FAN (spaces allowed) or a 12-digit FIN. |
+| Farmer ID | FR- followed by 10 digits. Optional on screen; submit is refused if both identity fields are empty. |
+| Fayda Alias Number (FAN) | Placeholder "16-digit FAN". Help: "The 16-digit Fayda Alias Number, not the 12-digit Fayda ID." 16 digits, spaces allowed. Optional on screen; submit is refused if both identity fields are empty. A 12-digit number is refused. |
 
-There is no FIN display, no Verify with Fayda button and no Farmer reference status on the
+There is no FIN anywhere on the form, no Verify with Fayda button and no Farmer reference status on the
 intake (decision of 2026-10-28: Crop Sown and Livestock do not use eSignet). Production Season stays the second section.
 
 ## How it works
 
-- `cropsown-extension/src/openg2p_registry_cropsown_extension/meta_data/zz-oan/10_farmer_lookup.sql` creates the section and binds it first on
-  every intake tab. The folder sorts after `register-metadata/`, and the seed applies every
-  file under `meta_data/` in sorted path order, so this file runs after the older identity
-  overlays on every deploy and replaces what they re-apply. It is idempotent and safe on an
-  upgrade; no fresh install is needed.
+- `cropsown-extension/src/openg2p_registry_cropsown_extension/meta_data/register-metadata/g2p_register_sections.sql` defines the section. `g2p_intake_form_ui_tab_sections.sql` places it first on every intake form.
 - The old intake identity section (cropsown_intake_record_section_01 and cropsown_common_intake_record_section_01) stays in the database but is no longer bound to an
   intake tab. Its bindings are removed by their explicit ids each deploy, because the base
   binding file re-adds them.
-- The Fayda ID field writes the data key `fayda_id`, which is not a stored column. The domain
-  field rules (`register_domain/services/field_rules.py`, `split_fayda_id`) run before the row
-  is written and store it as `fayda_fan_id` (16 digits) or `fayda_fin` (12 digits), clearing
-  the other. Stored data, deduplication and the Farmer reference lookup keep the two fields.
-- The ODK and DCI templates put the farmer identity block under `crop_farmer_lookup`.
-
-## Known limitation
-
-A saved draft reopens with the Fayda ID field empty, because the stored value lives in the
-FAN or FIN column. The stored value is kept; the field is required, so the officer types it
-again before moving on.
+- The FAN field writes the stored column `fayda_fan_id` directly. Either identity field is enough. The empty section can be saved as a draft; on submit `CropIntakeService.finalize_submission_with_session` refuses a form where both are empty with `Enter either the Farmer ID (FR- followed by 10 digits) or the 16-digit FAN`. A submission with a FAN and no Farmer ID takes the Farmer ID from the Farmer Registry when submitted and stores it as the link.
+- The ODK and DCI templates put the farmer identity block under `crop_farmer_lookup`; their ODK questions keep their existing conditional required rules.

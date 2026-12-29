@@ -6,7 +6,7 @@ from openg2p_registry_core.services import G2PRegisterDomainService
 from .calendar_utils import ethiopian_date_text
 
 from .domain_validation_utils import as_float, parse_date, validation_error, get_attribute_variants
-from .cropsown_intake_validation_service import commodity_matches, row_lands
+from .cropsown_intake_validation_service import commodity_matches, earliest_date, row_lands
 
 _logger = logging.getLogger("g2p-register-domain-service")
 
@@ -48,7 +48,6 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
                     )
 
 
-            self._validate_sowing_date(record)
             self._validate_area_sown(record)
             # Same row: Total land area shows only when "Is planning record created?" is No;
             # a Clustered row always shows Total cultivated area.
@@ -58,9 +57,9 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
                                        "Area sown ({value} hectares) cannot be more than Total land area ({limit} hectares).")
             validate_not_more_than(record, "cluster_area_sown", "cluster_area_hectare",
                                    "Area sown, cluster ({value} hectares) cannot be more than Total cultivated area ({limit} hectares).")
-            # Same row: Area sown, cluster needs Total cultivated area.
+            # Same row: Area sown, cluster needs Total cultivated area (not on a form row).
             from .domain_validation_utils import is_blank
-            if clustered and not is_blank(record.get("cluster_area_sown")) and is_blank(record.get("cluster_area_hectare")):
+            if clustered and not is_blank(record.get("cluster_area_sown")) and is_blank(record.get("cluster_area_hectare")) and record.get("sync_id") == "INGESTED":
                 validation_error("Enter Total cultivated area first: Area sown, cluster needs Total cultivated area.")
             from .domain_compute_utils import is_date_in_season
             if session:
@@ -73,7 +72,7 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
             # row): the row's own, above, or with a Yes the land's, below; and against the Actual
             # crop area of the same Land ID and crop in Cultivation.
             from .domain_validation_utils import run_record_cross_validation
-            # The crop is one Cultivation recorded for this land, when it recorded any.
+            # The crop is one Cultivation or Planning recorded for this land, unless the answer is No.
             from .cropsown_intake_validation_service import validate_sown_crop_cultivated
             await run_record_cross_validation(validate_sown_crop_cultivated, record, session)
             from .cropsown_intake_validation_service import validate_area_sown_within_crop_area
@@ -91,58 +90,32 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
             for key in ("latitude", "longitude", "cluster_latitude", "cluster_longitude"):
                 if isinstance(record.get(key), (int, float)) and not isinstance(record.get(key), bool):
                     record[key] = str(record[key])
-        self._validate_no_duplicate_commodity_season(active_records)
+        self._validate_no_duplicate_cluster(active_records)
         # The crops sown on one Land ID together: not more than its Total land area,
         # and clustered rows on one Land ID (cluster) and season together: not more
         # than its Total cultivated area (or Cultivation crop area when a crop is given).
         from .domain_validation_utils import run_rows_cross_validation
         from .cropsown_intake_validation_service import validate_area_sown_per_land
         await run_rows_cross_validation(validate_area_sown_per_land, active_records, session)
-        # One Land ID, one location: within these rows, then against the intake's other
-        # sections and the farmer's registered crop records.
-        from .land_location import section_check, validate_rows_one_location
-        validate_rows_one_location(active_records)
-        from .domain_validation_utils import run_previous_section_validation
-        await run_previous_section_validation(section_check("sowings"), active_records, session)
         # Cross-section (on Next): Sowing date >= matching Cultivation / Cultivation Cluster date.
         from .domain_validation_utils import run_previous_section_validation
         from .cropsown_intake_validation_service import validate_sowing_against_cultivation
         await run_previous_section_validation(validate_sowing_against_cultivation, active_records, session)
 
-    def _validate_no_duplicate_commodity_season(self, records: list[dict]) -> None:
+    def _validate_no_duplicate_cluster(self, records: list[dict]) -> None:
         from .cropsown_intake_validation_service import row_lands
 
         seen: set[tuple] = set()
         for record in records:
             cluster_land, ind_land = row_lands(record)
-            raw_commodity = str(record.get("commodity") or "").strip()
+            if not cluster_land or ind_land:
+                continue
             cluster_ident = str(record.get("cluster_name") or record.get("cluster_id") or "").strip()
-            season = str(
-                record.get("season")
-                or record.get("cluster_season")
-                or record.get("production_season")
-                or ""
-            ).strip()
-            land_id = str(record.get("land_id") or "").strip()
-            cluster_land_id = str(record.get("cluster_land_id") or "").strip()
-            if cluster_land and not ind_land:
-                if not cluster_ident and not raw_commodity and not land_id and not cluster_land_id:
-                    continue
-                key = ("CLUSTERED", cluster_ident, raw_commodity, season, land_id, cluster_land_id)
-            else:
-                commodity = raw_commodity or cluster_ident
-                if not commodity and not land_id and not cluster_land_id:
-                    continue
-                key = ("INDEPENDENT", commodity, season, land_id, cluster_land_id)
+            commodity = str(record.get("commodity") or "").strip()
+            season = str(record.get("season") or record.get("cluster_season") or record.get("production_season") or "").strip()
+            key = (cluster_ident, commodity, season, str(record.get("land_id") or "").strip(), cluster_land)
             if key in seen:
-                if raw_commodity:
-                    validation_error(
-                        "Duplicate commodity entries for the same season and land are not allowed"
-                    )
-                else:
-                    validation_error(
-                        "Duplicate sowing entries for the same season and land are not allowed"
-                    )
+                validation_error("Duplicate cluster entries for the same season and land are not allowed")
             seen.add(key)
 
     # Retired: Sowing / Harvest may create a Crop Sown record (parent reuse attaches it to an
@@ -170,23 +143,15 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
         land_id = row_lands(record)[1] or row_lands(record)[0]  # a Clustered row: Land ID (cluster)
         submission_id = record.get("submission_id")
         link_internal_record_id = record.get("link_internal_record_id")
-        fayda_fan_id = record.get("fayda_fan_id")
 
         from sqlalchemy import text
+
+        from .cropsown_intake_validation_service import farmer_record_ids
 
         commodity = record.get("commodity")
 
         master_ids = set()
         if submission_id:
-            if not fayda_fan_id:
-                res_f = await session.execute(
-                    text("SELECT fayda_fan_id FROM g2p_intake_form_crop_sowns WHERE submission_id = :sub_id AND fayda_fan_id IS NOT NULL"),
-                    {"sub_id": submission_id}
-                )
-                f_row = res_f.fetchone()
-                if f_row and f_row[0]:
-                    fayda_fan_id = f_row[0]
-
             res_root = await session.execute(
                 text("SELECT internal_record_id::text FROM g2p_intake_form_crop_sowns WHERE submission_id = :sub_id AND internal_record_id IS NOT NULL"),
                 {"sub_id": submission_id}
@@ -214,35 +179,7 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
                 if row_c and row_c[0]:
                     master_ids.add(str(row_c[0]))
 
-        crop_year = record.get("crop_year")
-        prod_season = record.get("production_season")
-        if submission_id and (not fayda_fan_id or not crop_year or not prod_season):
-            res_f = await session.execute(
-                text("SELECT fayda_fan_id, crop_year, production_season FROM g2p_intake_form_crop_sowns WHERE submission_id = :sub_id"),
-                {"sub_id": submission_id}
-            )
-            f_row = res_f.fetchone()
-            if f_row:
-                fayda_fan_id = fayda_fan_id or f_row[0]
-                crop_year = crop_year or f_row[1]
-                prod_season = prod_season or f_row[2]
-
-        if fayda_fan_id:
-            query_m = "SELECT internal_record_id::text, crop_year, production_season FROM g2p_register_crop_sowns WHERE fayda_fan_id = :fayda AND record_status = 'ACTIVE'"
-            params_m = {"fayda": str(fayda_fan_id).strip()}
-            if crop_year:
-                query_m += " AND crop_year = :c_year"
-                params_m["c_year"] = str(crop_year).strip()
-            res_m = await session.execute(text(query_m), params_m)
-            for r in res_m.fetchall():
-                r_id, r_year, r_season = r[0], r[1], r[2]
-                if prod_season and r_season:
-                    p_clean = str(prod_season).replace("CROP_SEASON_", "").strip().upper()
-                    r_clean = str(r_season).replace("CROP_SEASON_", "").strip().upper()
-                    if p_clean == r_clean:
-                        master_ids.add(str(r_id))
-                else:
-                    master_ids.add(str(r_id))
+        master_ids.update(await farmer_record_ids(session, record))
 
         season = record.get("season") or record.get("cluster_season")
         season_vars = get_attribute_variants(season, "CROP_SEASON") if season else []
@@ -273,11 +210,11 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
                     query += " AND land_id = :land_id"
                     params["land_id"] = land_id
                 res = await session.execute(text(query), params)
-                row = res.fetchone()
-                if row:
+                rows = res.fetchall()
+                if rows:
                     has_prior_record = True
-                    if row[0]:
-                        prior_date = parse_date(row[0])
+                    prior_date = earliest_date(row[0] for row in rows)
+                    if prior_date:
                         prior_stage = "Cultivation Cluster Date"
 
             if not has_prior_record and master_ids:
@@ -286,13 +223,12 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
                 if land_id:
                     query += " AND land_id = :land_id"
                     params["land_id"] = land_id
-                query += " ORDER BY start_gc DESC"
                 res = await session.execute(text(query), params)
-                row = res.fetchone()
-                if row:
+                rows = res.fetchall()
+                if rows:
                     has_prior_record = True
-                    if row[0]:
-                        prior_date = parse_date(row[0])
+                    prior_date = earliest_date(row[0] for row in rows)
+                    if prior_date:
                         prior_stage = "Cultivation Cluster Date"
 
         else:
@@ -303,14 +239,13 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
                     query += " AND land_id = :land_id"
                     params["land_id"] = land_id
                 res = await session.execute(text(query), params)
-                for r in res.fetchall():
-                    c_date, c_comm = r[0], r[1]
-                    if c_comm and commodity_matches(commodity, c_comm):
-                        has_prior_record = True
-                        if c_date:
-                            prior_date = parse_date(c_date)
-                            prior_stage = "Cultivation Date"
-                        break
+                rows = res.fetchall()
+                matches = [r for r in rows if r[1] and commodity_matches(commodity, r[1])]
+                if matches:
+                    has_prior_record = True
+                    prior_date = earliest_date(r[0] for r in matches)
+                    if prior_date:
+                        prior_stage = "Cultivation Date"
 
             if not has_prior_record and master_ids:
                 query = "SELECT actual_cultivation_date, commodity FROM g2p_register_cultivations WHERE link_internal_record_id = ANY(:m_ids) AND record_status = 'ACTIVE'"
@@ -321,13 +256,12 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
                 if land_id:
                     query += " AND land_id = :land_id"
                     params["land_id"] = land_id
-                query += " ORDER BY actual_cultivation_date DESC"
                 res = await session.execute(text(query), params)
-                row = next((r for r in res.fetchall() if commodity_matches(commodity, r[1])), None)
-                if row:
+                rows = [r for r in res.fetchall() if commodity_matches(commodity, r[1])]
+                if rows:
                     has_prior_record = True
-                    if row[0]:
-                        prior_date = parse_date(row[0])
+                    prior_date = earliest_date(r[0] for r in rows)
+                    if prior_date:
                         prior_stage = "Cultivation Date"
 
 
@@ -337,9 +271,9 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
                 f"SELECT {column} FROM g2p_register_{table} WHERE link_internal_record_id = ANY(:m_ids) "
                 f"AND record_status = 'ACTIVE' AND land_id = :land_id ORDER BY {column}"),
                 {"m_ids": list(master_ids), "land_id": land_id})
-            row = res.fetchone()
-            if row and row[0]:
-                prior_date = parse_date(row[0])
+            rows = res.fetchall()
+            prior_date = earliest_date(row[0] for row in rows)
+            if prior_date:
                 prior_stage = "Cultivation Date" if is_clustered else "Cultivation Cluster Date"
 
         if sowing_date and prior_date and sowing_date < prior_date:
@@ -380,9 +314,10 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
         land_id = str(record.get("land_id") or "").strip()
         submission_id = record.get("submission_id")
         link_internal_record_id = record.get("link_internal_record_id")
-        fayda_fan_id = record.get("fayda_fan_id")
 
         from sqlalchemy import text
+
+        from .cropsown_intake_validation_service import farmer_record_ids
 
         if submission_id:
             for tbl in ("g2p_intake_form_cultivations", "g2p_intake_form_plannings"):
@@ -399,14 +334,7 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
         master_ids = set()
         if link_internal_record_id:
             master_ids.add(str(link_internal_record_id))
-        if fayda_fan_id:
-            res_m = await session.execute(
-                text("SELECT internal_record_id::text FROM g2p_register_crop_sowns WHERE fayda_fan_id = :fayda AND record_status = 'ACTIVE'"),
-                {"fayda": fayda_fan_id}
-            )
-            for r in res_m.fetchall():
-                if r[0]:
-                    master_ids.add(str(r[0]))
+        master_ids.update(await farmer_record_ids(session, record, any_season=True))
 
         if master_ids:
             for tbl in ("g2p_register_cultivations", "g2p_register_plannings"):
@@ -421,10 +349,6 @@ class G2PRegisterDomainServiceSowing(G2PRegisterDomainService):
                     return parse_date(row[0]) if row[0] else start, parse_date(row[1]) if row[1] else end
 
         return start, end
-
-    def _validate_sowing_date(self, record: dict) -> None:
-        # A future sowing date is allowed; field_rules checks it is a real date, on every channel.
-        return
 
     def _validate_area_sown(self, record: dict) -> None:
         area_sown = as_float(record.get("area_sown"))

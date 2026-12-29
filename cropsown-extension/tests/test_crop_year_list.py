@@ -19,8 +19,8 @@ from seed_rows import sections, widgets
 
 REPO = Path(__file__).resolve().parents[2]
 FORMS = ("plan", "prep", "sown", "harvest")
-OPEN_YEARS = {"2025", "2026", "2027"}
-YEAR_LABELS = {"2025": "2018 E.C.", "2026": "2019 E.C.", "2027": "2020 E.C."}
+OPEN_YEARS = {"2026", "2027"}
+YEAR_LABELS = {"2026": "2019 Ethiopian calendar (2026)", "2027": "2020 Ethiopian calendar (2027)"}
 SEASON_SECTIONS = ("cropsown_intake_season_section_01", "cropsown_common_intake_season_section_01",
                    "cropsown_cropsown_record_section_01")
 
@@ -85,7 +85,7 @@ def test_a_year_that_is_not_on_the_list_is_refused_and_2026_is_taken():
                              AsyncMock(return_value={"CROP_YEAR": OPEN_YEARS, "CROP_SEASON": {"SEASON_MEHER"}})):
             asyncio.run(validator.validate_records(
                 [{"crop_year": "2026", "production_season": "SEASON_MEHER"}], field_map=field_map))
-            for year in ("2024", "2028", "20x6"):
+            for year in ("2024", "2025", "2028", "20x6"):
                 with pytest.raises(G2PRegistryException) as error:
                     asyncio.run(validator.validate_records([{"crop_year": year}], field_map=field_map))
                 assert f"crop_year='{year}' is not a value of CROP_YEAR" in error.value.message
@@ -123,27 +123,12 @@ def test_the_odk_forms_offer_the_open_years(form):
     assert forms[f"crop_sown_registry_{form}"]["master_data_lists"]["crop_year"] == "CROP_YEAR"
 
 
-@pytest.fixture
-def registered_attribute_messages():
-    pytest.importorskip("openg2p_registry_core")
-    from openg2p_fastapi_common.context import component_registry
-
-    from openg2p_registry_cropsown_extension.register_domain.services.attribute_messages import install_attribute_messages
-
-    registered = component_registry[:]
-    try:
-        install_attribute_messages()
-        yield
-    finally:
-        component_registry[:] = registered
-
-
 @pytest.mark.parametrize("channel", ["file", "odk"])
 @pytest.mark.parametrize("stage", ["planning", "cultivation", "sowing", "harvesting"])
 @pytest.mark.parametrize("clustered", [False, True], ids=["independent", "clustered"])
-@pytest.mark.parametrize("year", ["2026", "2024", "2029"])
+@pytest.mark.parametrize("year", ["2026", "2025", "2024", "2029"])
 def test_worker_validates_crop_year_from_each_intake_transform(
-    channel, stage, clustered, year, monkeypatch, registered_attribute_messages,
+    channel, stage, clustered, year, monkeypatch,
 ):
     from openg2p_registry_core.config import Settings
     from openg2p_registry_core.errors import G2PRegistryException
@@ -151,19 +136,19 @@ def test_worker_validates_crop_year_from_each_intake_transform(
     from openg2p_registry_core.services import intake_form_data_service as platform
     from pydantic_settings import SettingsConfigDict
 
-    from test_file_import import BASE, FORMS, render as render_file
+    from test_file_import import BASE, CLUSTER_NEEDED, FORMS, NEEDED, render as render_file
     from test_odk_cluster_rows import render as render_odk
 
     section = FORMS[stage]["season"]
     cluster_section = {"planning": "cs_cluster_details", "cultivation": "cs_cultivation_cluster_details"}.get(stage)
     if channel == "file":
-        data = {**BASE, "crop_year": year, "land_id": "L1"}
+        data = {**BASE, **NEEDED[stage], "crop_year": year, "land_id": "L1"}
         if cluster_section and clustered:
             data.update(cluster_1_land_id="C1", cluster_1_name="FPC")
         elif not cluster_section:
             data["cluster_status"] = "CLUSTERED" if clustered else "INDEPENDENT"
             if clustered:
-                data["cluster_land_id"] = "C1"
+                data.update(cluster_land_id="C1", **CLUSTER_NEEDED[stage])
         payload = render_file(stage, data)
     else:
         key = {"planning": "planning", "cultivation": "cult_land_prep",
@@ -176,6 +161,9 @@ def test_worker_validates_crop_year_from_each_intake_transform(
             detail["clustered_details" if clustered else "independant_details"] = {
                 "cluster_land_info_id" if clustered else "land_info_id": "C1" if clustered else "L1"
             }
+            if not clustered:
+                detail["independant_details"].update(
+                    area_sown=1, sowing_date_gc="2026-07-01", independent_harvest_date="2026-11-01", independent_qty_harvested=8)
         payload = render_odk(**{key: [detail]}, production_season_info={
             "crop_year": int(year), "production_season": "meher"})
 
@@ -228,5 +216,5 @@ def test_worker_validates_crop_year_from_each_intake_transform(
     else:
         with pytest.raises(G2PRegistryException) as caught:
             asyncio.run(save)
-        assert caught.value.message == f"Crop year {year} is not allowed. Choose 2025, 2026 or 2027."
+        assert f"crop_year='{year}' is not a value of CROP_YEAR" in caught.value.message
         service._upsert_intake_rows.assert_not_awaited()

@@ -1,4 +1,4 @@
-"""Cultivation rows ask "Is planning record created?"; No shows the land details, Yes is checked."""
+"""Cultivation rows ask "Is there an approved plan?"; the land details always show, Yes is checked."""
 import asyncio
 from pathlib import Path
 from types import SimpleNamespace
@@ -54,12 +54,12 @@ def test_yes_without_a_matching_planning_row_is_refused():
     assert "No planning record found for Land ID '12'" in error.value.message
 
 
-PLANNING = {"land_area": 2.25, "ownership_type": "OWNED", "region": "ET04", "zone": "ET0404",
+PLANNING = {"commodity": "CROP_MAIZE", "season": "SEASON_MEHER", "land_area": 2.25, "ownership_type": "OWNED", "region": "ET04", "zone": "ET0404",
             "crop_category": "CEREALS", "water_source": "RAIN", "start_gc": "2026-06-01", "latitude": None}
 
 
 def test_yes_fills_the_empty_land_and_crop_details_from_the_planning_row():
-    record = {"is_planning_record_created": True, "land_id": "121", "submission_id": "sub-1"}
+    record = {"is_planning_record_created": True, "land_id": "121", "submission_id": "sub-1", "commodity": "CROP_MAIZE"}
     check(record, Session(intake=True, planning=PLANNING))
     assert record["land_area"] == 2.25 and record["ownership_type"] == "OWNED"
     assert (record["region"], record["zone"]) == ("ET04", "ET0404")
@@ -107,22 +107,21 @@ def test_an_edited_record_is_checked_against_its_own_planning():
               master_ids=())
 
 
-def test_the_land_details_show_only_for_no():
+def test_the_land_details_show_whatever_the_answer_is():
     columns = {c["column-key"]: c for w in widgets(sections()["cropsown_cultivation_details_section_01"]) for c in w.get("widget-data-columns", [])}
-    assert columns["is_planning_record_created"]["widget-label"] == "Is planning record created?"
-    when_no = "'field': 'is_planning_record_created'"
+    assert columns["is_planning_record_created"]["widget-label"] == "Is there an approved plan?"
     for key in ("plot_category", "ownership_type", "soil_fertility_type", "region", "kebele", "latitude",
                 "longitude"):
-        assert when_no in str(columns[key]), key
+        assert "is_planning_record_created" not in str(columns[key]), key  # grey from the plan on a Yes row
     for key in ("is_planning_record_created", "plot_category", "ownership_type", "region"):
         assert not columns[key].get("widget-required"), key  # ODK and file import do not send the answer yet
 
 
-def test_the_crop_location_is_on_every_row_after_the_actual_crop_area():
+def test_the_crop_location_is_on_every_row_after_the_actual_yield():
     columns = {c["column-key"]: c for w in widgets(sections()["cropsown_cultivation_details_section_01"]) for c in w.get("widget-data-columns", [])}
     keys = list(columns)
     location = ["crop_map_location", "crop_latitude", "crop_longitude"]
-    start = keys.index("actual_crop_area") + 1
+    start = keys.index("actual_yield") + 1
     assert keys[start:start + 3] == location
     for key in location:
         assert "is_planning_record_created" not in str(columns[key]), key  # shown whatever the answer

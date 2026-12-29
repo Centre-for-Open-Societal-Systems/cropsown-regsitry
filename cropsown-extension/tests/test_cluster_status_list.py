@@ -15,15 +15,18 @@ pytestmark = pytest.mark.skipif('cropsown' not in PACKAGE, reason='crop overlay'
 
 BASE = {'farmer_id': 'FR-0000000001', 'fayda_id': '0000 1234 5678 9012', 'crop_year': '2026',
         'production_season': 'SEASON_MEHER'}
-ODK_IDENTITY = {'farmer_identity': {'farmer_id': 'FR-0000000001', 'fayda_id': '001234567890'},
+ODK_IDENTITY = {'farmer_identity': {'farmer_id': 'FR-0000000001', 'fayda_id': '0000123456789012'},
                 'production_season_info': {'crop_year': '2026', 'production_season': 'SEASON_MEHER'},
                 '__system': {'submissionDate': '2026-11-11T08:00:00Z'}}
 DETAILS = {'sowing': 'cs_sowing_details', 'harvesting': 'cs_harvest_details'}
+# The other values a row of each form needs, on both sides.
+NEEDED = {'sowing': {'commodity': 'maize', 'area_sown': '1', 'sowing_date': '2026-07-01', 'cluster_season': 'SEASON_MEHER'},
+          'harvesting': {'commodity': 'maize', 'harvest_date': '2026-11-01', 'qty_harvested': '8'}}
 
 
 def file_import(form, row):
     template = (ROOT / 'templates' / f'crop_file_import_{form}_intake.j2').read_text(encoding='utf-8')
-    return json.loads(Environment().from_string(template).render(expanded={**BASE, **row}))[DETAILS[form]][0]
+    return json.loads(Environment().from_string(template).render(expanded={**BASE, **NEEDED[form], **row}))[DETAILS[form]][0]
 
 
 def odk(**data):
@@ -61,7 +64,9 @@ def test_file_import_stores_the_list_codes(form, given, stored):
     ('independent', ['INDEPENDENT']),
 ])
 def test_odk_stores_the_list_codes(answer, stored):
-    sowing = odk(sowing_details=[{'cluster_status_ids': answer}])['cs_sowing_details'][0]
-    harvest = odk(harvesting=[{'cluster_status_ids': answer}])['cs_harvest_details'][0]
+    row = {'cluster_status_ids': answer, 'independant_details': {
+        'area_sown': 1, 'sowing_date_gc': '2026-07-01', 'independent_harvest_date': '2026-11-01', 'independent_qty_harvested': 8}}
+    sowing = odk(sowing_details=[row])['cs_sowing_details'][0]
+    harvest = odk(harvesting=[row])['cs_harvest_details'][0]
     assert sowing['cluster_status'] == stored
     assert harvest['cluster_status'] == stored

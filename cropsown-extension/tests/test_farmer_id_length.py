@@ -1,5 +1,5 @@
 """A Farmer ID is FR- followed by exactly 10 digits. Nothing else passes: not 9, 11 or 12 digits, not other
-prefixes or digit scripts. The Fayda FIN stays exactly 12 digits."""
+prefixes or digit scripts. The FAN stays exactly 16 digits."""
 
 import importlib
 import importlib.util
@@ -8,8 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from openg2p_registry_cropsown_extension.farmer_reference import profile
-from openg2p_registry_cropsown_extension.farmer_reference.profile import FarmerReferenceError
+from openg2p_registry_cropsown_extension.ingestion_pipeline.enricher_services import (
+    g2p_cropsown_enricher_services as profile)
+from openg2p_registry_cropsown_extension.ingestion_pipeline.enricher_services.g2p_cropsown_enricher_services import FarmerReferenceError
 
 PACKAGE = Path(importlib.import_module("openg2p_registry_cropsown_extension").__file__).parent
 
@@ -36,11 +37,7 @@ def test_normalize_rejects_near_misses(value):
     assert str(caught.value) == "FARMER_REFERENCE_INVALID_FARMER_ID"
 
 
-def test_the_fayda_ids_are_unchanged():
-    assert profile.normalize_fin("001234567890") == "001234567890"
-    for bad in ("0012345678", "FR-1234567890", "0012345678901"):
-        with pytest.raises(FarmerReferenceError):
-            profile.normalize_fin(bad)
+def test_the_fan_is_unchanged():
     assert profile.normalize_uid("0012 3456 7890 1234") == "0012345678901234"
     with pytest.raises(FarmerReferenceError):
         profile.normalize_uid("0012345678")
@@ -64,7 +61,7 @@ def test_every_shipped_farmer_id_pattern_takes_ten_digits(path):
 
 
 def test_the_messages_name_ten_digits():
-    for name in ("register_domain/services/field_rules.py", "farmer_reference/messages.py",
+    for name in ("register_domain/services/field_rules.py", "ingestion_pipeline/enricher_services/g2p_cropsown_enricher_services.py",
                  "register_domain/services/g2p_register_domain_service_crop_sown.py"):
         text = (PACKAGE / name).read_text(encoding="utf-8")
         assert "FR- followed by" in text and "FR- followed by 12 digits" not in text

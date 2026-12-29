@@ -10,7 +10,7 @@ from openg2p_registry_core.schemas import (
 import re
 from pydantic import field_validator
 
-from ...farmer_reference.profile import FarmerReferenceError, normalize_uid
+from ...ingestion_pipeline.enricher_services.g2p_cropsown_enricher_services import FarmerReferenceError, normalize_uid
 
 
 
@@ -62,7 +62,7 @@ class G2PSchemaCropSown:
             try:
                 return normalize_uid(v)
             except FarmerReferenceError as error:
-                raise ValueError("Fayda FAN ID: enter exactly 16 digits, optionally spaced in four groups. Use the Fayda FIN field for a 12-digit number") from error
+                raise ValueError("Fayda Alias Number (FAN): enter exactly 16 digits, optionally spaced in four groups") from error
         return v
 
     @field_validator("land_id")

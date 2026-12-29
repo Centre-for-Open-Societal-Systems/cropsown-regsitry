@@ -12,7 +12,7 @@ crop year, or while the linked Farmer is not ACTIVE.
 import asyncio
 from datetime import datetime
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 
@@ -45,7 +45,8 @@ def change_request(section_id):
 RECORD = SimpleNamespace(internal_record_id="record-1", farmer_id="FR-0000000001",
                          crop_year="2026", record_name="FR-0000000001", functional_record_id="REG/S1/2026/71870",
                          created_by="Nina Patel", created_at=datetime(2026, 10, 30, 10, 21, 49, 271780))
-# What the header widget sends: the status and its reason, and the header's other values unchanged.
+# What a request holds: the status and its reason, and the header's other values unchanged. Requests made before the
+# header lost created_* and last_approved_* still carry those four.
 ECHO = {"internal_record_id": "record-1", "edit_action": "UPDATE", "record_name": "FR-0000000001",
         "functional_record_id": "REG/S1/2026/71870", "created_by": "Nina Patel",
         "created_at": "2026-10-30T10:21:49.271780", "last_approved_at": "2026-10-30T10:24:25.262330",
@@ -60,10 +61,9 @@ def run_pre_approve(section_id, payload_row=None, farmer_status="ACTIVE", unique
     service = G2PRegisterDomainServiceCropSown()
     mocks = {name: AsyncMock(side_effect=AssertionError(name + " ran")) for name in CHECKS}
     mocks["_check_unique_farmer_per_year"] = unique or AsyncMock()
-    from openg2p_registry_cropsown_extension.farmer_reference.profile import FarmerReferenceError
+    from openg2p_registry_cropsown_extension.ingestion_pipeline.enricher_services.g2p_cropsown_enricher_services import FarmerReferenceError
     error = lookup_error or (None if farmer_status == "ACTIVE" else FarmerReferenceError("FARMER_REFERENCE_SOURCE_INACTIVE"))
-    lookup = AsyncMock(side_effect=error)
-    configured = lambda: SimpleNamespace(lookup=lookup)
+    search = Mock(side_effect=error, return_value={})
 
     async def get(model, key):
         return RECORD
@@ -72,7 +72,7 @@ def run_pre_approve(section_id, payload_row=None, farmer_status="ACTIVE", unique
         return_value=SimpleNamespace(change_payload=[payload_row or {**ECHO, "record_status": "INACTIVE",
                                                                      "record_status_reason": "closed"}])))
     with patch.multiple(G2PRegisterDomainServiceCropSown, **mocks), \
-            patch("openg2p_registry_cropsown_extension.farmer_reference.configuration.configured_lookup", configured), \
+            patch("openg2p_registry_cropsown_extension.ingestion_pipeline.enricher_services.g2p_cropsown_enricher_services.G2PFarmerRegistryEnricherService.search", search), \
             patch.object(cr_module.G2PRegisterChangeRequestService, "get_component", return_value=cr_service):
         asyncio.run(service.pre_approve(change_request(section_id), session=session))
     return mocks
@@ -105,7 +105,7 @@ def test_reopening_for_an_inactive_farmer_is_refused():
 
 
 def test_reopening_for_an_unknown_farmer_distinguishes_not_found():
-    from openg2p_registry_cropsown_extension.farmer_reference.profile import FarmerReferenceError
+    from openg2p_registry_cropsown_extension.ingestion_pipeline.enricher_services.g2p_cropsown_enricher_services import FarmerReferenceError
 
     with pytest.raises(G2PRegistryException, match="No farmer with Farmer ID") as caught:
         run_pre_approve("cropsown_record_header", {**ECHO, "record_status": "ACTIVE"},
@@ -114,7 +114,7 @@ def test_reopening_for_an_unknown_farmer_distinguishes_not_found():
 
 
 def test_reopening_when_lookup_is_unavailable_reports_unavailable():
-    from openg2p_registry_cropsown_extension.farmer_reference.profile import FarmerReferenceError
+    from openg2p_registry_cropsown_extension.ingestion_pipeline.enricher_services.g2p_cropsown_enricher_services import FarmerReferenceError
 
     with pytest.raises(G2PRegistryException, match="could not be reached") as caught:
         run_pre_approve("cropsown_record_header", {**ECHO, "record_status": "ACTIVE"},

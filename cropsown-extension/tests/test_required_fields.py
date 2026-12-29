@@ -181,17 +181,6 @@ def test_a_required_document_is_a_file_to_add():
     assert problems(schema, {}, files={"permit"}) == []
 
 
-def test_the_typed_fayda_id_counts_as_filled_when_the_fin_or_the_fan_is_stored():
-    lookup = section("Farmer lookup", widget("farmer_id", required=True, label="Farmer ID"),
-                     widget("fayda_id", required=True, label="Fayda ID (FAN or FIN)"))
-    assert problems(lookup, {"farmer_id": "FR-0000000001"}) == ["Farmer lookup: fill in Fayda ID (FAN or FIN)"]
-    assert problems(lookup, {"farmer_id": "FR-0000000001", "fayda_fin": "001234567890"}) == []
-    assert problems(lookup, {"farmer_id": "FR-0000000001", "fayda_fan_id": "1234567890123456"}) == []
-    # A typed value that was cleared is not rescued by the stored one.
-    assert problems(lookup, {"farmer_id": "FR-0000000001", "fayda_id": "", "fayda_fin": "001234567890"}) == [
-        "Farmer lookup: fill in Fayda ID (FAN or FIN)"]
-
-
 # ---------------------------------------------------- the real Crop Sown metadata --
 META = PACKAGE / "meta_data"
 
@@ -204,13 +193,12 @@ def _lookup_section():
     return sections()["crop_farmer_lookup"]
 
 
-def test_the_farmer_lookup_section_requires_the_farmer_id_and_an_optional_fayda_id():
+def test_the_farmer_lookup_fields_are_optional_on_the_form():
     lookup = _lookup_section()
-    assert problems(lookup, {}, messages={}) == ["Farmer lookup: fill in Farmer ID"]
+    assert problems(lookup, {}, messages={}) == []
     assert problems(lookup, {"farmer_id": "FR-0000000001"}, messages={}) == []
-    assert problems(lookup, {"farmer_id": "FR-0000000001", "fayda_id": "001234567890"}, messages={}) == []
-    stored = {"farmer_id": "FR-0000000001", "fayda_fin": "001234567890"}
-    assert problems(lookup, stored, messages={}) == []
+    assert problems(lookup, {"fayda_fan_id": "1234567890123456"}, messages={}) == []
+    assert problems(lookup, {"farmer_id": "FR-0000000001", "fayda_fan_id": "1234567890123456"}, messages={}) == []
 
 
 def test_the_farmer_reference_status_display_is_never_required():
@@ -251,3 +239,19 @@ def test_the_land_row_sections_keep_their_required_columns():
                 if column.get("widget-required") or any(a.get("action") == "require" for a in actions):
                     required.add(column["column-key"])
     assert {"sowing_date", "area_sown", "harvest_date", "qty_harvested", "commodity"} <= required
+
+
+def test_crop_category_is_not_server_required_in_planning_or_cultivation():
+    seeded = sections()
+    for section_id in ("cropsown_planning_details_section_01", "cropsown_cultivation_details_section_01"):
+        ui = seeded[section_id]
+        table = rf.table_of(ui)
+        columns = table.get("widget-data-columns") or []
+        column = next(c for c in columns if c.get("column-key") == "crop_category")
+        assert column.get("oan-required") is True
+        assert column.get("widget-required") is not True
+        visible, required = rf.widget_state(column, {"is_planning_record_created": False})
+        assert visible is True and required is False
+        # A row with land_id and commodity (and no crop_category) passes server checks for crop_category.
+        found = rf.section_problems(ui, True, [{"land_id": "LAND-1", "commodity": "CROP_TEFF"}], {}, messages={})
+        assert not any("crop category" in msg.lower() for msg in found)

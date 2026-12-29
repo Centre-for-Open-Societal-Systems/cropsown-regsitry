@@ -1,6 +1,6 @@
 """A later crop stage may not change the Total land area of a Land ID an earlier stage holds.
 
-The rows are what an ODK submission becomes (odk_to_crop_intake.j2) or what the web form sends, and
+The rows are what an ODK submission becomes (odk_to_crop_intake.j2) or what a file import makes (MARK), and
 they are saved the way the platform saves a section: without a session, with the intake save's own
 session and submission id in the context. Planned and actual values (crop, crop area) may differ."""
 import asyncio
@@ -85,7 +85,7 @@ def refused(service, rows, session):
 
 
 def odk(section, **data):
-    identity = {"farmer_identity": {"farmer_id": "FR-0000000001", "fayda_id": "001234567890"},
+    identity = {"farmer_identity": {"farmer_id": "FR-0000000001", "fayda_id": "0000123456789012"},
                 "production_season_info": {"crop_year": "2026", "production_season": "SEASON_MEHER"},
                 "__system": {"submissionDate": "2026-10-20T08:00:00Z"}}
     template = Environment().from_string(TEMPLATE.read_text(encoding="utf-8"))
@@ -106,7 +106,7 @@ def odk_sowing(land="9657", area=None, crop="faba_bean", recorded="yes"):
     return odk("cs_sowing_details", sowing_details=[{
         "cluster_status_ids": "independent",
         "independant_details": {"is_land_recorded": recorded, "land_info_id": land, "land_area": area,
-                                "crop_name_id": crop, "independent_area_sown": 10,
+                                "crop_name_id": crop, "area_sown": 10,
                                 "sowing_date_gc": "2026-10-10"}}])
 
 
@@ -115,13 +115,14 @@ def odk_harvest(land="9657", area=None, crop="faba_bean", recorded="yes"):
         "cluster_status_ids": "independent",
         "independant_details": {"is_land_recorded": recorded, "land_info_id": land, "land_area": area,
                                 "actual_crop_name": crop, "independent_area_harvested": 8,
-                                "independent_harvest_date": "2026-10-18"}}])
+                                "independent_harvest_date": "2026-10-18", "independent_qty_harvested": 8}}])
 
 
 def stage(land_area, commodity="faba_bean", **extra):
     return {"land_id": "9657", "land_area": land_area, "commodity": commodity, "season": "SEASON_MEHER", **extra}
 
 
+MARK = {"sync_id": "INGESTED"}  # what the templates write on a row that is not from the form
 PLANNED = {"plannings": [stage(30)]}
 CULTIVATED = {**PLANNED, "cultivations": [stage(30, actual_crop_area=20)]}
 SOWN = {**CULTIVATED, "sowings": [stage(None, sowing_date="2026-10-01", cluster_status=["INDEPENDENT"])]}
@@ -189,30 +190,31 @@ def test_a_changed_crop_keeps_the_rule_of_its_stage():
               "sowing_date": "2026-10-10"}, CULTIVATED, "Cultivation"),
     (HARVEST, {"cluster_status": ["INDEPENDENT"], "is_land_recorded": False, "area_harvested": 8,
                "harvest_date": "2026-10-18"}, SOWN, "Cultivation")])
-def test_web_rows_with_a_changed_total_land_area_are_refused(service, row, earlier, stage_name):
+def test_file_rows_with_a_changed_total_land_area_are_refused(service, row, earlier, stage_name):
+    row = {**row, **MARK}
     save(service, [stage(30, **row)], Session(**earlier))
     assert refused(service, [stage(20, **row)], Session(**earlier)) == changed_area(20, stage_name)
 
 
 def test_a_land_no_earlier_stage_holds_takes_its_own_total_land_area():
     row = {"cluster_status": ["INDEPENDENT"], "is_land_recorded": False, "area_sown": 10,
-           "sowing_date": "2026-10-10"}
+           "sowing_date": "2026-10-10", **MARK}
     save(SOWING, [{**stage(20, **row), "land_id": "1111"}], Session(**CULTIVATED))
     save(SOWING, [stage(20, **row)], Session())
 
 
-WEB_SOWING = {"cluster_status": ["INDEPENDENT"], "is_land_recorded": False, "area_sown": 10,
+FILE_SOWING = {**MARK, "cluster_status": ["INDEPENDENT"], "is_land_recorded": False, "area_sown": 10,
               "sowing_date": "2026-10-10"}
 
 
-def test_a_web_sowing_of_a_crop_cultivation_did_not_record_is_refused():
-    save(SOWING, [stage(30, **WEB_SOWING)], Session(**CULTIVATED))
-    assert refused(SOWING, [stage(30, "teff", **WEB_SOWING)], Session(**CULTIVATED)) == not_cultivated()
+def test_a_file_sowing_of_a_crop_cultivation_did_not_record_is_refused():
+    save(SOWING, [stage(30, **FILE_SOWING)], Session(**CULTIVATED))
+    assert refused(SOWING, [stage(30, "teff", **FILE_SOWING)], Session(**CULTIVATED)) == not_cultivated()
 
 
 def test_a_sowing_of_any_crop_recorded_for_the_land_is_saved():
     both = {"cultivations": [stage(30), stage(30, "teff")]}
-    save(SOWING, [stage(30, "teff", **WEB_SOWING)], Session(**both))
+    save(SOWING, [stage(30, "teff", **FILE_SOWING)], Session(**both))
 
 
 @pytest.mark.parametrize("earlier", [
@@ -221,20 +223,20 @@ def test_a_sowing_of_any_crop_recorded_for_the_land_is_saved():
     {"cultivations": [{**stage(30), "season": "SEASON_BELG"}]},
 ])
 def test_a_land_cultivation_has_no_row_for_in_the_season_takes_any_crop(earlier):
-    save(SOWING, [stage(30, "teff", **WEB_SOWING)], Session(**earlier))
+    save(SOWING, [stage(30, "teff", **FILE_SOWING)], Session(**earlier))
 
 
 def test_a_crop_cultivated_in_this_intake_or_in_the_record_is_accepted():
     session = Session(cultivations=[stage(30)])
     session.tables["g2p_intake_form_cultivations"] = [stage(30, "teff")]
     for crop in ("teff", "faba_bean"):
-        save(SOWING, [stage(30, crop, **WEB_SOWING)], session)
+        save(SOWING, [stage(30, crop, **FILE_SOWING)], session)
 
 
 def test_a_clustered_sowing_is_held_to_the_crops_of_its_cultivation_cluster():
     row = {"cluster_status": ["CLUSTERED"], "cluster_land_id": "9657", "cluster_name": "FPC",
            "season": "SEASON_MEHER", "cluster_area_hectare": 30, "cluster_area_sown": 10,
-           "sowing_date": "2026-10-10"}
+           "sowing_date": "2026-10-10", **MARK}
     cluster = Session(cultivation_clusters=[{"land_id": "9657", "cluster_name": "FPC", "season": "SEASON_MEHER",
                                              "primary_commodity": "faba_bean", "secondary_commodity": "maize"}])
     save(SOWING, [{**row, "commodity": "maize"}], cluster)

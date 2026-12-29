@@ -17,7 +17,7 @@ pytestmark = pytest.mark.skipif('cropsown' not in PACKAGE, reason='crop transfor
 def render(sowing, incidents=None):
     template = (ROOT / 'templates' / 'odk_to_crop_intake.j2').read_text(encoding='utf-8')
     data = {
-        'farmer_identity': {'farmer_id': 'FR-0000000001', 'fayda_id': '001234567890'},
+        'farmer_identity': {'farmer_id': 'FR-0000000001', 'fayda_id': '0000123456789012'},
         'production_season_info': {'crop_year': '2026', 'production_season': 'meher'},
         'sowing_details': sowing,
         'infestation_incidents': incidents or [],
@@ -47,7 +47,7 @@ def test_clustered_row_without_pest_flag_stays_false():
 def test_independent_row_keeps_area_sown_and_has_pest_disease():
     row = render([{
         'land_info_id': 'L2', 'cluster_status_ids': 'independent',
-        'independant_details': {'area_sown': '0.75', 'has_pest_disease': 'yes'},
+        'independant_details': {'area_sown': '0.75', 'has_pest_disease': 'yes', 'sowing_date_gc': '2026-07-01'},
     }])['cs_sowing_details'][0]
     assert row['area_sown'] == 0.75
     assert row['has_pest_disease'] is True

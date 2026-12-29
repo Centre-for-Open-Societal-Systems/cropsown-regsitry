@@ -9,11 +9,14 @@ never change). Their published workbooks are kept unchanged in odk/source/. This
 builder rewrites them:
 
 1. Identity. The first group of every form is "farmer_identity" and holds exactly two
-   required questions: Farmer ID (FR- and 10 digits) and Fayda ID (a 16 digit FAN or a
-   12 digit FIN, spaces allowed). The registry transform
-   (odk_to_crop_intake.j2) reads the fields farmer_id and fayda_id from that group and
-   tells a FIN from a FAN by length, so the typed Fayda ID (fayda_id_entered) is copied
-   into a hidden calculate named fayda_id with the spaces removed. Crop year and
+   questions: Farmer ID (FR- and 10 digits) and Fayda Alias Number (FAN, 16 digits, spaces
+   allowed). Either one is enough: the FAN is required while the Farmer ID is empty, and the
+   Farmer ID is never required. Both are on one screen, so the Farmer ID can be left empty on
+   the way to the FAN, and leaving both empty is refused at the FAN. The two must not require
+   each other: ODK Central refuses such a form as a loop in its logic. The registry
+   transform (odk_to_crop_intake.j2) reads the fields farmer_id and fayda_id from that
+   group, so the typed FAN (fayda_id_entered) is copied into a hidden calculate named
+   fayda_id with the spaces removed. Crop year and
    production season move to the group production_season_info, which the transform also
    reads. The old fyda_id / fayda_fan_id, is_farmer_registered and farmer_name questions
    are dropped.
@@ -79,7 +82,7 @@ REPO = Path(__file__).resolve().parents[2]
 SOURCE = REPO / "odk/source"
 FORMS = REPO / "odk/forms"
 MEDIA = REPO / "odk/media/mds"
-VERSION = "2026.12.22.1"
+VERSION = "2026.12.22.6"
 FORM_IDS = ("crop_sown_registry_plan", "crop_sown_registry_prep", "crop_sown_registry_sown", "crop_sown_registry_harvest")
 LEVELS = ("region", "zone", "woreda", "kebele")
 
@@ -92,6 +95,7 @@ INLINE_LISTS = {
     "ownership": "LAND_OWNERSHIP_TYPE",
     "soil_fertility": "SOIL_FERTILITY",
     "cropping_sys": "CROPPING_SYSTEM",
+    "crop_category": "CROP_CATEGORY",
     "seed_class": "SEED_TYPE",
     "seed_source": "SEED_SOURCE",
     "fertilizer_type": "FERTILIZER_TYPE",
@@ -275,6 +279,7 @@ REQUIRED_MESSAGES = {
     "crop_year": "Select the crop year.",
     "production_season": "Select the production season.",
     "season_id": "Select the season.",
+    "crop_category_id": "Select the crop category.",
     "cluster_season_id": "Select the season of the cluster.",
     "cluster_status_ids": "Select Cluster, Non cluster or both.",
     "land_info_id": "Enter the Land ID.",
@@ -326,15 +331,14 @@ NOT_MASTER_DATA = {
 IDENTITY_ROWS = [
     {"type": "begin_group", "name": "farmer_identity", "label": "Farmer Identity", "appearance": "field-list"},
     {"type": "text", "name": "farmer_id", "label": "Farmer ID",
-     "hint": "FR- followed by 10 digits, for example FR-1234567890.", "required": "yes",
-     "required_message": "Enter the Farmer ID.",
+     "hint": "FR- followed by 10 digits, for example FR-1234567890.",
      "constraint": "regex(., '^FR-[0-9]{10}$')",
      "constraint_message": "The Farmer ID must be FR- followed by 10 digits, for example FR-1234567890."},
-    {"type": "text", "name": "fayda_id_entered", "label": "Fayda ID",
-     "hint": "The 16 digit FAN or the 12 digit FIN. Spaces are allowed.", "required": "yes",
-     "required_message": "Enter the Fayda ID.",
-     "constraint": "regex(translate(., ' ', ''), '^([0-9]{12}|[0-9]{16})$')",
-     "constraint_message": "The Fayda ID must be a 16 digit FAN or a 12 digit FIN. Spaces are allowed."},
+    {"type": "text", "name": "fayda_id_entered", "label": "Fayda Alias Number (FAN)",
+     "hint": "16-digit FAN. Spaces are allowed.", "required": "${farmer_id} = ''",
+     "required_message": "Enter either the Farmer ID or the Fayda Alias Number (FAN).",
+     "constraint": "regex(translate(., ' ', ''), '^[0-9]{16}$')",
+     "constraint_message": "The Fayda Alias Number (FAN) must be 16 digits. Spaces are allowed."},
     {"type": "calculate", "name": "fayda_id", "calculation": "translate(${fayda_id_entered}, ' ', '')"},
     {"type": "end_group"},
 ]
@@ -504,8 +508,6 @@ def use_master_data(survey: list[dict], form_id: str) -> set[str]:
                 if row.get("choice_filter"):
                     row["choice_filter"] = re.sub(r"^\s*(region|zone|woreda)\s*=", "parent=", row["choice_filter"])
             files_used.add(parts[1])
-        if row.get("name") == "crop_category_id":
-            row["calculation"] = "instance('crop_name')/root/item[name=${crop_name_id}]/category"
     for row in survey:
         if row.get("name") == "seed_variety":
             row["label"] = VARIETY_LABEL
@@ -524,17 +526,29 @@ def use_master_data(survey: list[dict], form_id: str) -> set[str]:
             row["appearance"] = DATE_APPEARANCE
             if row.get("label"):
                 row["label"] = GREGORIAN_SUFFIX.sub("", row["label"])
+    survey[:] = crop_category_first(survey)
+    return files_used
+
+
+def crop_category_first(survey: list[dict]) -> list[dict]:
+    """Ask the Crop category before the Crop, and offer only the crops of that category.
+
+    The published forms looked the category up from the chosen crop; here the category is a question
+    of its own (crop_category_id, the same name the registry transform reads), and the Crop list is
+    filtered by it, as the web form orders them. The note that echoed the looked-up category goes."""
+    names = {row.get("name") for row in survey}
+    if "crop_category_id" not in names:
+        return survey
+    category = {"type": "select_one crop_category", "name": "crop_category_id", "label": "Crop Category", "required": "yes"}
     out = []
     for row in survey:
+        if row.get("name") in ("crop_category_id", "crop_category_name", "note_crop_category"):
+            continue
+        if row.get("name") == "crop_name_id":
+            out.append(dict(category))
+            row["choice_filter"] = "category=${crop_category_id}"
         out.append(row)
-        if row.get("name") == "crop_category_id":
-            out.append({"type": "calculate", "name": "crop_category_name",
-                        "calculation": "instance('crop_name')/root/item[name=${crop_name_id}]/category_label"})
-    for row in out:
-        if row.get("name") == "note_crop_category":
-            row["label"] = "Crop Category: ${crop_category_name}"
-    survey[:] = out
-    return files_used
+    return out
 
 
 def without_groups(survey: list[dict], names: set[str]) -> list[dict]:
