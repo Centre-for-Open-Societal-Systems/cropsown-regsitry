@@ -13,6 +13,7 @@ the git log and the pull requests.
   (Primary commodity in cluster rows) is picked, to that crop's planting start and end of harvest. Only dates the fill
   gave move; typed dates and the dates of a saved row stay. A zone or crop the calendar has no value for, or a Master
   Data without the list, keeps the season's dates. Crop's own field part; no core change.
+- Changes to an existing farmer from another registry now wait for both officer approval stages.
 - Ethiopian calendar dates now appear beside season start and end dates in Planning, Cultivation, Cluster and Cultivation Cluster rows; Farmer registration dates also have a display-only Ethiopian twin.
 - The Crop sown list and its cards show the farmer name first, then Farmer ID and the place; the FAN stands behind Kebele and is no longer among the six columns shown.
 - Equal crop rows are allowed, and cross-stage date checks use the earliest available date.
