@@ -221,3 +221,14 @@ test('Sowing pest select handles Yes, No and Select with incidents present', () 
     }
   }
 });
+
+test('a value that comes with the picked land is not emptied when the cluster status changes with it', () => {
+    // registry-widgets 1.2.0 empties the cells whose `condition` reads a changed cell.
+    const condition = { field: 'cluster_status', operator: 'contains', value: 'CLUSTERED' };
+    const [name, note] = windowColumns([
+        { 'column-key': 'cluster_name', 'oan-sowing': 'cluster_name', 'widget-data-options': { action: 'show', condition } },
+        { 'column-key': 'note', 'widget-data-options': { action: 'show', condition } },
+    ]);
+    assert.deepEqual(name['widget-data-options'], { actions: [{ action: 'show', condition }] });
+    assert.deepEqual(note['widget-data-options'], { action: 'show', condition });
+});
