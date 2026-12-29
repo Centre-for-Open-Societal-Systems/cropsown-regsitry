@@ -7,7 +7,7 @@ import { landLocation, landPlaceSave, landPlaceSteps, registerOf, rowsLeft, type
 
 type Save = (changes: SectionChanges) => unknown;
 
-const post: Post = (url, body, signal) =>
+export const post: Post = (url, body, signal) =>
     fetch(url, {
         method: 'POST',
         credentials: 'include',
