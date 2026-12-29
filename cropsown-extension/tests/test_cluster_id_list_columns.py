@@ -45,14 +45,18 @@ def test_cluster_land_id_does_not_compare_against_first_crop_row(section_id, tab
     assert re.search(validation["pattern"], cluster_land)
     assert len(cluster_land) <= validation["maxLength"]
 
-@pytest.mark.parametrize(("section_id", "table_id", "_visible_count"), CLUSTER_TABLES)
-def test_gregorian_season_dates_are_visible_in_table(section_id, table_id, _visible_count):
+
+@pytest.mark.parametrize(("section_id", "table_id", "visible_count"), TABLES)
+def test_gregorian_season_dates_are_visible_in_table(section_id, table_id, visible_count):
     section = sections()[section_id]
     [table] = [widget for widget in widgets(section) if widget.get("widget-id") == table_id]
     columns = {column["column-key"]: column for column in table["widget-data-columns"]}
     visible = table["widget-data-visible-columns"]
+    assert len(visible) == visible_count
     assert columns["start_gc"]["column-visible-in-table"] is True
     assert columns["end_gc"]["column-visible-in-table"] is True
+    assert columns["start_gc"]["widget-data-format"]["dateFormat"] == "DD/MM/YYYY"
+    assert columns["end_gc"]["widget-data-format"]["dateFormat"] == "DD/MM/YYYY"
     assert visible.index("end_gc") == visible.index("start_gc") + 1
     preceding = "season" if "season" in visible else "cluster_status"
     assert visible.index("start_gc") == visible.index(preceding) + 1
