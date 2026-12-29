@@ -93,7 +93,7 @@ class FarmerLookupSectionTests(unittest.IsolatedAsyncioTestCase):
             fields = [w for w in widgets(section.section_ui_schema)]
             self.assertEqual([w["widget-id"] for w in fields], ["farmer_id", "fayda_fan_id"])
             self.assertTrue(all(w["widget"] == "text" for w in fields))
-            # Neither is required on its own: each is required while the other is empty.
+            # Neither carries a required mark; submitting checks that one of the two is filled.
             self.assertEqual([w["widget-required"] for w in fields], [False, False])
             self.assertTrue(all(not w.get("widget-data-options") for w in fields))
             self.assertEqual([w["widget-label"] for w in fields], ["Farmer ID", "Fayda Alias Number (FAN)"])

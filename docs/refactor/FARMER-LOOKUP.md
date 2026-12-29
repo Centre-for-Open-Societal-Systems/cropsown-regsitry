@@ -13,12 +13,9 @@ intake (decision of 2026-10-28: Crop Sown and Livestock do not use eSignet). Pro
 
 ## How it works
 
-- `cropsown-extension/src/openg2p_registry_cropsown_extension/meta_data/register-metadata/g2p_register_sections.sql` defines the section. The four form bindings place it first; no `zz-oan/10_farmer_lookup.sql` overlay exists in this checkout.
-- Widget help uses `widget-data-tooltip`; an existing FAN widget example is in `g2p_register_sections.sql:4313`.
+- `cropsown-extension/src/openg2p_registry_cropsown_extension/meta_data/register-metadata/g2p_register_sections.sql` defines the section. `g2p_intake_form_ui_tab_sections.sql` places it first on every intake form.
 - The old intake identity section (cropsown_intake_record_section_01 and cropsown_common_intake_record_section_01) stays in the database but is no longer bound to an
   intake tab. Its bindings are removed by their explicit ids each deploy, because the base
   binding file re-adds them.
-- The FAN field writes the stored column `fayda_fan_id` directly. Either identity field is enough. The empty section can be saved as a draft; on submit `CropIntakeService.finalize_submission_with_session` calls `ensure_form_complete` first, then `intake_identity` refuses both-empty identity with `Enter either the Farmer ID (FR- followed by 10 digits) or the 16-digit FAN`. A submission with a FAN and no Farmer ID takes the Farmer ID from the Farmer Registry when submitted and stores it as the link.
+- The FAN field writes the stored column `fayda_fan_id` directly. Either identity field is enough. The empty section can be saved as a draft; on submit `CropIntakeService.finalize_submission_with_session` refuses a form where both are empty with `Enter either the Farmer ID (FR- followed by 10 digits) or the 16-digit FAN`. A submission with a FAN and no Farmer ID takes the Farmer ID from the Farmer Registry when submitted and stores it as the link.
 - The ODK and DCI templates put the farmer identity block under `crop_farmer_lookup`; their ODK questions keep their existing conditional required rules.
-- Change requests use `CropChangeRequestService` (`crop_intake_service.py:316`) and the approval checks in `g2p_register_domain_service_crop_sown.py:494-506` do not validate the farmer lookup pair. A change request on `crop_farmer_lookup` can therefore clear both IDs without this submission-time check.
-- The Amharic, Oromo and Tigrinya tooltip translations were drafted for this change and need review by speakers.
