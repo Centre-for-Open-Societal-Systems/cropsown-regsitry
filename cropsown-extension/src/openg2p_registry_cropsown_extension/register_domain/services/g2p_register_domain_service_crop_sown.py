@@ -132,16 +132,14 @@ class G2PRegisterDomainServiceCropSown(G2PRegisterDomainService):
         return True
 
     async def validate_domain_attributes(self, records: list[dict], session=None, **kwargs):
+        from .domain_validation_utils import coordinates_to_numbers
         from .field_rules import validate_record_fields
         await validate_record_fields(records)
         section_id = kwargs.get("section_id")
         for record in records:
             sec_id = section_id or record.get("section_id") or record.get("_section_id")
 
-            if "latitude" in record and record["latitude"] is not None:
-                record["latitude"] = str(record["latitude"])
-            if "longitude" in record and record["longitude"] is not None:
-                record["longitude"] = str(record["longitude"])
+            coordinates_to_numbers(record)
 
             if session:
                 await self._validate_immutability_of_season_and_year(record, session, **kwargs)

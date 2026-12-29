@@ -100,6 +100,13 @@ def is_blank(value) -> bool:
     return False
 
 
+def coordinates_to_numbers(record: dict) -> None:
+    """The columns hold numbers; web fields and the file import send text. Blank becomes None."""
+    for key in ("latitude", "longitude", "altitude"):
+        if key in record:
+            record[key] = None if is_blank(record[key]) else float(record[key])
+
+
 # Row limits: two fields of the same table row compared on Next, submit, ODK, file import
 # and change requests. Blank values are not compared.
 def validate_season_window(record: dict) -> None:
