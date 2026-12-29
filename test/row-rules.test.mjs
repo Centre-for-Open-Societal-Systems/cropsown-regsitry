@@ -6,6 +6,7 @@ import {
   asksFirst,
   canPick,
   changeFill,
+  hiddenRowCells,
   cropLabel,
   earlierCells,
   earlierLandCells,
@@ -44,6 +45,11 @@ const { fieldWrite, onIdChange } = await import('../ui/staff-ui/overrides/src/oa
 const col = (key, more = {}) => ({ 'column-key': key, ...more });
 const fill = (key, mark, more = {}) => col(key, { 'oan-fill': mark, ...more });
 const clustered = { 'widget-data-options': { action: 'show', condition: { field: 'cluster_status', value: 'CLUSTERED', operator: 'contains' } } };
+
+test('a cluster status change clears land-filled cells that become hidden', () => {
+  const columns = [fill('cluster_name', 'land', clustered), fill('cluster_land_id', 'land', clustered)];
+  assert.deepEqual(hiddenRowCells(columns, { cluster_status: ['INDEPENDENT'], cluster_name: 'North', cluster_land_id: 'CL-1' }, () => false), ['cluster_name', 'cluster_land_id']);
+});
 
 const cultivation = [
   col('is_planning_record_created', { 'oan-earlier-stages': ['planning'] }),

@@ -30,6 +30,7 @@ import {
     earlierRecords,
     fillsKey,
     heldFill,
+    hiddenRowCells,
     isEmptyPart,
     isGrey,
     isNo,
@@ -402,6 +403,15 @@ function FillingTable({ config }: { config: Config }) {
     const parts = useMemo(() => rowParts(columns), [columns]);
     const prefix = useMemo(() => openPrefix(values, table, columns), [columns, table, values]);
     const row = useMemo(() => (prefix ? rowOf(values, prefix, columns) : {}), [columns, prefix, values]);
+    const priorStatus = useRef<{ prefix: string | null; status: unknown }>({ prefix: null, status: undefined });
+    useEffect(() => {
+        const before = priorStatus.current;
+        if (prefix && before.prefix === prefix && JSON.stringify(before.status) !== JSON.stringify(row.cluster_status)) {
+            const hidden = hiddenRowCells(columns, row, shouldShowWidget as never);
+            if (hidden.length) dispatch(setValues(withPrefix(prefix, Object.fromEntries(hidden.map((key) => [key, null]))) as never));
+        }
+        priorStatus.current = { prefix, status: row.cluster_status };
+    }, [columns, dispatch, prefix, row]);
 
     const top = (name: string) => topValue(values, name);
     const farmerId = top('farmer_id');

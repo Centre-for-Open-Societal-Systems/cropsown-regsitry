@@ -74,6 +74,11 @@ export function rowWindowColumns(columns: Column[], row: Row, shows: (options: a
     });
 }
 
+export const hiddenRowCells = (columns: Column[], row: Row, shows: (options: any, values: Row) => boolean): string[] =>
+    columns.filter((column) => column['widget-data-options']?.condition
+        && !shows(column['widget-data-options'], row) && !isBlank(row[keyOf(column)]))
+        .map(keyOf);
+
 // Always the user's own: never filled, whatever the metadata marks.
 const NEVER_FILLED = /(^|_)(date|area_sown|crop_area|planned_area|area_harvested|growth_duration_days|yield|seed_qty|seed_class|seed_source|fertilizer_type|fertilizer_qty|qty_harvested)$/;
 export const mayFill = (column: string) => !NEVER_FILLED.test(column) && column !== 'expected_yield';
