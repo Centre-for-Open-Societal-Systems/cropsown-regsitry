@@ -39,5 +39,9 @@ def test_repeated_rule_is_refused_through_section_service(module, service, field
         f"openg2p_registry_cropsown_extension.register_domain.services.g2p_register_domain_service_{module}"
     )
     instance = object.__new__(getattr(domain, service))
-    with pytest.raises(Exception):
+    rules = importlib.import_module("openg2p_registry_cropsown_extension.register_domain.services.field_rules")
+    [problem] = rules.clean_records([{field: value}])
+    message = rules.explain(problem).split(": ", 1)[1]
+    with pytest.raises(Exception) as failure:
         asyncio.run(instance.validate_domain_attributes([{field: value}]))
+    assert message in str(failure.value)
