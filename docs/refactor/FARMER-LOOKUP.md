@@ -6,7 +6,7 @@ Every intake form of the Crop Sown registry starts with one section, **Farmer lo
 | Field | Rule |
 | --- | --- |
 | Farmer ID | FR- followed by 10 digits. Optional on screen; submit is refused if both identity fields are empty. |
-| Fayda Alias Number (FAN) | Placeholder "16-digit FAN". Help: "The 16-digit Fayda Alias Number. Do not enter the 12-digit Fayda ID." 16 digits, spaces allowed. Optional on screen; submit is refused if both identity fields are empty. A 12-digit number is refused. |
+| Fayda Alias Number (FAN) | Placeholder "16-digit FAN". Help: "The 16-digit Fayda Alias Number, not the 12-digit Fayda ID." 16 digits, spaces allowed. Optional on screen; submit is refused if both identity fields are empty. A 12-digit number is refused. |
 
 There is no FIN anywhere on the form, no Verify with Fayda button and no Farmer reference status on the
 intake (decision of 2026-10-28: Crop Sown and Livestock do not use eSignet). Production Season stays the second section.

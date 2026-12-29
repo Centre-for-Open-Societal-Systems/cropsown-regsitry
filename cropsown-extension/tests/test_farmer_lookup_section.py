@@ -98,7 +98,7 @@ class FarmerLookupSectionTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(all(not w.get("widget-data-options") for w in fields))
             self.assertEqual([w["widget-label"] for w in fields], ["Farmer ID", "Fayda Alias Number (FAN)"])
             self.assertEqual(fields[1]["widget-data-placeholder"], "16-digit FAN")
-            self.assertEqual(fields[1]["widget-data-tooltip"], "The 16-digit Fayda Alias Number. Do not enter the 12-digit Fayda ID.")
+            self.assertEqual(fields[1]["widget-data-tooltip"], "The 16-digit Fayda Alias Number, not the 12-digit Fayda ID.")
             self.assertEqual(section.section_ui_schema["section-title"], "Enter either Farmer ID or FAN")
             self.assertNotIn("FIN", str(section.section_ui_schema))
             self.assertNotIn("identity_verification", str(section.section_ui_schema))
