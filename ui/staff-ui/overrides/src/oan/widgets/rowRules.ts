@@ -42,6 +42,14 @@ const filled = (value: unknown) => text(value) !== '';
 export const isNo = (value: unknown) => value === false || ['false', 'no'].includes(text(value).toLowerCase());
 export const isBlank = (value: unknown) => value === null || value === undefined || text(value) === '';
 
+// Since @openg2p/registry-widgets 1.2.0 a row window empties every cell whose `condition` reads a cell that
+// changes. A cell written together with that cell (from a land or an earlier record) would lose its value, so
+// its rule is given as `actions`, which shows the same and is not emptied.
+export function keepValue(column: Column): Column {
+    const { action, condition, ...rest } = column['widget-data-options'] ?? {};
+    return condition ? { ...column, 'widget-data-options': { ...rest, actions: [...(rest.actions ?? []), { action, condition }] } } : column;
+}
+
 // Columns for the open row window: a column marked "oan-required" becomes required on the screen only
 // (never in metadata, where the server reads widget-required for every channel), and a column marked
 // "oan-hide-when-empty" stays hidden while its cell is empty even when its metadata show rule (e.g.
@@ -49,7 +57,7 @@ export const isBlank = (value: unknown) => value === null || value === undefined
 // metadata, where the platform cannot combine two rules.
 export function rowWindowColumns(columns: Column[], row: Row, shows: (options: any, values: Row) => boolean): Column[] {
     return columns.map((column) => {
-        let next = column;
+        let next = column[FILL] ? keepValue(column) : column;
         if (column[OAN_REQUIRED] === true) {
             next = { ...next, 'widget-required': true };
         }
