@@ -138,6 +138,8 @@ registry:
       # Under a farmer's consent the platform returns a record only when it is that farmer's. A crop record belongs to
       # a farmer, so these columns name them (the default is the record's own IDs, which never match).
       REGISTRY_PARTNER_API_DCI_CONSENT_SUBJECT_FIELDS: '{"CropSown": ["farmer_id", "fayda_fan_id"]}'
+      REGISTRY_PARTNER_API_DCI_ID_TYPE_COLUMNS: '{"UIN": "fayda_fan_id", "FARMER_ID": "farmer_id", "FID": "functional_record_id"}'
+      REGISTRY_PARTNER_API_DCI_ALLOWED_SEARCH_FIELDS: '["functional_record_id", "record_status", "search_text", "farmer_id", "fayda_fan_id", "latitude", "longitude", "region", "zone", "woreda", "kebele"]'
       REGISTRY_PARTNER_API_KEYMANAGER_API_BASE_URL: http://commons-services-keymanager/v1/keymanager
       REGISTRY_PARTNER_API_DB_HOSTNAME: commons-postgresql
       REGISTRY_PARTNER_API_MASTER_DATA_API_URL: http://commons-services-master-data-api
