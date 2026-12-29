@@ -56,7 +56,7 @@ class CoordinateDatabaseSaveTests(NativeDbFixture):
         if register != "CropSown":
             row["production_season"] = "SEASON_MEHER"
         if kind == "G2PIntakeForm" and register == "CropSown":
-            row["submission_id"] = f"coordinate-{label}"
+            row["submission_id"] = str(uuid4())
         section = ("cropsown_cropsown_location_section_03" if register == "CropSown" else None)
         await service.validate_domain_attributes([row], session=session, section_id=section)
         if kind != "G2PIntakeForm":
