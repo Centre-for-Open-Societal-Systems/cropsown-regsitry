@@ -5,8 +5,10 @@ The sample farmers are the Farmer Registry's sample people (the ETH-OAN pack in
 openg2p-data, oan-seed). This loader never creates a Farmer and never invents a
 Farmer ID: the Farmer Registry generates every Farmer ID. The loader asks the
 registry's own Farmer register (read only) for the Farmer ID of each person's
-Fayda number, and enters the person's records with it. The database is only
-read; every write goes through the staff API.
+Fayda number, and enters the person's records with it. A person who is not there
+yet is entered by FAN: Submit asks the Farmer Registry for the Farmer ID and
+adds the farmer, and approval waits until the farmer is here. The database is
+only read; every write goes through the staff API.
 
 A person who is not in the Farmer Registry yet is not a failure: the person is
 counted as waiting for the Farmer Registry, logged, and left for the next run.
@@ -515,7 +517,7 @@ class Registry:
 
 
 # What a run reports: per sample farmer, then per stage intake.
-COUNTERS = ("farmers found in the Farmer Registry", "farmers failed", "farmers out of time",
+COUNTERS = ("farmers found in the Farmer Registry", "farmers entered by FAN", "farmers failed", "farmers out of time",
             "farmers waiting for the Farmer Registry", "intakes submitted", "drafts completed", "intakes resumed at approval",
             "intakes approved and in the register", "intakes approved, ingest pending",
             "intakes approved, ingest failed", "intakes already approved", "intakes left for the next run")
@@ -614,15 +616,17 @@ class Loader:
             try:
                 who = f"{person['individual_id']} {person['name']}"
                 reference = self.resolve_farmer(person["foundational_id"])
-                done["farmers found in the Farmer Registry"] += 1
-                log(f"  {who}: farmer {reference['farmer_id']} (Farmer Registry)")
+                here = "farmer_id" in reference
+                done["farmers found in the Farmer Registry" if here else "farmers entered by FAN"] += 1
+                log(f"  {who}: " + (f"farmer {reference['farmer_id']} (Farmer Registry)" if here
+                                    else "not in the Farmer register yet, entered by FAN"))
                 for stage_def in person["stages"]:
                     if time.time() > stop_at:
                         done["intakes left for the next run"] += 1
                         continue
                     form_id = self.forms[stage_def["form"]][0]
-                    stage = self._with_farmer_id(stage_def, reference["farmer_id"])
-                    previous = self.registry.stage_intakes(form_id, reference["farmer_id"], self.year,
+                    stage = self._with_farmer(stage_def, reference)
+                    previous = self.registry.stage_intakes(form_id, reference.get("farmer_id"), self.year,
                                                            stage["root"])
                     approved = [sid for sid, _, approval, _ in previous if approval == "APPROVED"]
                     failed = [(sid, self.registry.ingest_failure(sid)) for sid in approved]
@@ -650,11 +654,11 @@ class Loader:
                         log(f"    {stage['form']}: intake {submission_id} waits for approval; approving it")
                         done["intakes resumed at approval"] += 1
                     elif draft:
-                        submission_id = self.submit(stage, draft)
+                        submission_id = self.enter(stage, draft)
                         log(f"    {stage['form']}: draft intake {submission_id} completed and submitted")
                         done["drafts completed"] += 1
                     else:
-                        submission_id = self.submit(stage)
+                        submission_id = self.enter(stage)
                         log(f"    {stage['form']}: intake {submission_id} submitted")
                         done["intakes submitted"] += 1
                     self.approve(submission_id)
@@ -694,20 +698,35 @@ class Loader:
         log(f"    {stage_def['form']}: ingest pending ({why}); {len(remaining)} later stages left for the next run")
 
     def resolve_farmer(self, fayda_id: str) -> dict:
-        """The Farmer ID of a person's Fayda number, from this registry's own Farmer register.
+        """The Farmer ID of a person's Fayda number, from this registry's own Farmer register, or the FAN of a
+        person not there yet: Submit takes a FAN alone. A 12-digit number is no FAN: that person waits."""
+        fayda_id = "".join(str(fayda_id).split())
+        try:
+            return self.registry.farmer_reference(fayda_id, None, None)
+        except ReferencePending:
+            if len(fayda_id) != 16:
+                raise
+            return {"fayda_fan_id": fayda_id}
 
-        A Farmer reaches the register from the Farmer Registry (an approved intake); one that is not here
-        yet makes the person wait (ReferencePending) and the next run looks again."""
-        return self.registry.farmer_reference("".join(str(fayda_id).split()), None, None)
+    def enter(self, stage: dict, draft: str | None = None) -> str:
+        """Submit the stage. Refused for a person entered by FAN, the person waits for the next run."""
+        try:
+            return self.submit(stage, draft)
+        except OutOfTime:
+            raise
+        except RuntimeError as exc:
+            if "farmer_id" in stage["sections"][LOOKUP][0]:
+                raise
+            raise ReferencePending(f"not in the Farmer register yet, and entering by FAN failed: {exc}") from None
 
     def wait_time(self, timeout: int) -> int:
         """`timeout`, cut to what is left before the hard limit."""
         return max(1, min(timeout, int(time_left())))
 
     @staticmethod
-    def _with_farmer_id(stage: dict, farmer_id: str) -> dict:
-        """The stage with the Farmer ID the Farmer Registry generated."""
-        lookup = [{**stage["sections"][LOOKUP][0], "farmer_id": farmer_id}]
+    def _with_farmer(stage: dict, reference: dict) -> dict:
+        """The stage with the Farmer ID the Farmer Registry generated, or the FAN it is asked by."""
+        lookup = [{**stage["sections"][LOOKUP][0], **reference}]
         return {**stage, "sections": {**stage["sections"], LOOKUP: lookup}}
 
 
