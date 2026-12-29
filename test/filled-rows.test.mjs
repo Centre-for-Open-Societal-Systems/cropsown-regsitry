@@ -393,6 +393,10 @@ test('changing cluster status keeps cells that remain visible and clears cells t
         assert.ok(kept.actions?.length, `${name} ${key} uses action rules in the row window`);
         assert.equal(platformShows(kept, changed), platformShows(options, changed), `${name} ${key} keeps visibility`);
       }
+      for (const column of rowWindowColumns(columns, changed, platformShows)) {
+        if (!column['oan-fill']) continue;
+        assert.notEqual(column['widget-data-options']?.condition?.field, 'cluster_status', `${name} ${column['column-key']} is not reset by the row window`);
+      }
       const hidden = hiddenRowCells(columns, changed, platformShows);
       for (const key of stay) assert.ok(!hidden.includes(key), `${name} ${asText ? 'text' : 'list'} keeps ${key}`);
       for (const key of empty) assert.ok(hidden.includes(key), `${name} ${asText ? 'text' : 'list'} clears hidden ${key}`);
