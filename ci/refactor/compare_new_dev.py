@@ -25,6 +25,19 @@ def disease_list_transition(register, field, models):
     )
 
 
+def coordinate_number_transition(register, field, models):
+    # Platform 1.3.2 keeps coordinates as numbers (G2PGeo); these registers held them as text before.
+    return (
+        register in ["CropSown", "Cluster", "CultivationCluster"]
+        and field["field_name"] in ["latitude", "longitude", "altitude"]
+        and field["data_type"] == "string"
+        and all(
+            field_type(model["columns"].get(field["field_name"], {}).get("type", "")) == "number"
+            for model in models.values()
+        )
+    )
+
+
 def paths(value):
     found = set()
     if isinstance(value,dict):
@@ -126,10 +139,13 @@ def main(domain):
                 "target":models["G2PRegister"]["columns"][field["field_name"]]["type"]}
                 for field in entry["fields"]["fields"] if field["field_name"] in models["G2PRegister"]["columns"] and
                 field_type(models["G2PRegister"]["columns"][field["field_name"]]["type"]) != field["data_type"] and
-                not disease_list_transition(name, field, models)],
+                not disease_list_transition(name, field, models) and
+                not coordinate_number_transition(name, field, models)],
             "verified_disease_list_transition": any(
                 disease_list_transition(name, field, models) for field in entry["fields"]["fields"]
             ),
+            "verified_coordinate_number_transitions": [field["field_name"] for field in entry["fields"]["fields"]
+                if coordinate_number_transition(name, field, models)],
             "added_register_fields":sorted(set(models["G2PRegister"]["columns"])-fields)})
     sections = {row["section_id"]:row for row in target["metadata"]["g2p_register_sections"]}
     for entry in live["registers"]:
