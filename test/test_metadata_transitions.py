@@ -108,3 +108,16 @@ def test_every_field_missing_from_a_row_form_is_named():
     stored = {row['register_id']:columns(row['register_mnemonic']) for row in seed_rows.rows('g2p_register_definitions')}
     comparison.reconcile_sections(rows,metadata,rules,stored)
     assert {row['section_id']:row['unexplained_removed_field_paths'] for row in rows if row['unexplained_removed_field_paths']} == {}
+
+
+@pytest.mark.parametrize('failure',[None,'other-register','other-field','already-number','history-still-text','field-missing'])
+def test_only_text_coordinates_may_become_numbers_and_in_every_model(failure):
+    register,field = 'CropSown',{'field_name':'latitude','data_type':'string'}
+    models = {prefix:{'columns':{'latitude':{'type':'FLOAT'},'area':{'type':'FLOAT'}}}
+              for prefix in ('G2PRegister','G2PRegisterHistory','G2PIntakeForm')}
+    if failure=='other-register': register='Planning'
+    if failure=='other-field': field['field_name']='area'
+    if failure=='already-number': field['data_type']='number'
+    if failure=='history-still-text': models['G2PRegisterHistory']['columns']['latitude']['type']='VARCHAR'
+    if failure=='field-missing': del models['G2PIntakeForm']['columns']['latitude']
+    assert comparison.coordinate_number_transition(register,field,models) == (not failure)
