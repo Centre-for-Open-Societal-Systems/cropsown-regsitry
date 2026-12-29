@@ -127,7 +127,11 @@ class SampleApproverPasswordRenderTest(unittest.TestCase):
     def test_renders_the_hook_with_the_platform_password(self):
         if not (CHART / "charts").is_dir():
             self.skipTest("chart dependencies not built (helm dependency build)")
-        code, out = self.render()
+        code, out = self.render(
+            "--set", "sampleApproverPassword.enabled=true",
+            "--set", "sampleApproverPassword.users={alex.carter,nina.patel}",
+            "--set-string", "registry.global.aweApproverUserPassword=pass",
+        )
         self.assertEqual(code, 0, out)
         self.assertIn("kind: Job", out)
         self.assertIn('password: "pass"', out)
@@ -136,7 +140,11 @@ class SampleApproverPasswordRenderTest(unittest.TestCase):
     def test_empty_password_renders_nothing(self):
         if not (CHART / "charts").is_dir():
             self.skipTest("chart dependencies not built (helm dependency build)")
-        code, out = self.render("--set", "registry.global.aweApproverUserPassword=")
+        code, out = self.render(
+            "--set", "sampleApproverPassword.enabled=true",
+            "--set", "sampleApproverPassword.users={alex.carter,nina.patel}",
+            "--set", "registry.global.aweApproverUserPassword=",
+        )
         self.assertNotIn("kind: Job", out)
 
 

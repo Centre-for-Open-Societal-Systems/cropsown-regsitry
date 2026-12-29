@@ -26,6 +26,12 @@ import {
 } from '@/features/shared/permissions';
 import { TASK_ARTIFACT_FILTER_OPTIONS } from '@/features/approval/constants';
 import Can from '@/components/shared/Can';
+import { useRbac } from '@/context/RbacContext';
+import { ACTIVITY_ACTIONS } from '@/features/shared/permissions';
+import { useActivityRegisters } from '@/features/activity/hooks/useActivityRegisters';
+import { activityRegisterPath, registerLabel } from '@/features/activity/utils/labels';
+
+const ACTIVITY_OPTION_PREFIX = 'activity:';
 
 
 type ActiveStatsCard =
@@ -61,12 +67,22 @@ export default function Home() {
 
 
     const { registers } = useRegister();
+    const { can } = useRbac();
+    const { registers: activityRegisters } = useActivityRegisters(can(ACTIVITY_ACTIONS.view));
 
     const registerList =
         registers.map(r => ({
             value: r.register_mnemonic.toLowerCase(),
             label: t(r.register_subject),
         }));
+
+    const registerCardList = [
+        ...registerList,
+        ...activityRegisters.map(r => ({
+            value: `${ACTIVITY_OPTION_PREFIX}${r.register_mnemonic.toLowerCase()}`,
+            label: `${registerLabel(r)} (${t('activity')})`,
+        })),
+    ];
 
     // OAN: only registers with an intake form take form submissions. The Farmers
     // register here is filled by the farmer reference lookup, not by a form, so it
@@ -105,7 +121,7 @@ export default function Home() {
         register?: string,
     ): string | null => {
         if (card === 'registers' || card === 'form-submissions') {
-            const choices = card === 'form-submissions' ? intakeRegisterList : registerList;
+            const choices = card === 'form-submissions' ? intakeRegisterList : registerCardList;
             const isChoice = (value?: string) => !!value && choices.some(r => r.value === value);
             const selected =
                 (isChoice(register) && register)
@@ -113,6 +129,10 @@ export default function Home() {
                 || choices[0]?.value;
 
             if (!selected) return null;
+
+            if (card === 'registers' && selected.startsWith(ACTIVITY_OPTION_PREFIX)) {
+                return activityRegisterPath(selected.slice(ACTIVITY_OPTION_PREFIX.length));
+            }
 
             return card === 'registers'
                 ? `/register/${selected}`
@@ -138,6 +158,11 @@ export default function Home() {
         const searchValue = value.trim();
         const basePath = getCardPath(activeStatsCard, register);
         if (!basePath) return;
+
+        if (basePath.startsWith(activityRegisterPath(''))) {
+            router.push(basePath);
+            return;
+        }
 
         const params = new URLSearchParams();
         if (searchValue) {
@@ -246,9 +271,9 @@ export default function Home() {
                         <div className="relative border border-primary-second flex h-14 w-4/5 items-center rounded-[10px] bg-neutral-second overflow-visible">
 
                             {activeStatsCard === 'registers' &&
-                                registerList?.length > 0 && (
+                                registerCardList.length > 0 && (
                                     <SearchBarDropdown
-                                        options={registerList}
+                                        options={registerCardList}
                                         selected={selectedRegister}
                                         onChange={setSelectedRegister}
                                     />

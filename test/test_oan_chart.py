@@ -4,6 +4,7 @@ import importlib.util
 import io
 import json
 from pathlib import Path
+import sys
 import tarfile
 import tempfile
 import unittest
@@ -23,12 +24,14 @@ class CentralChartTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.path = Path(self.temp.name)/"package.tgz"
         self.pin = {"repository":"https://raw.githubusercontent.com/Centre-for-Open-Societal-Systems/oan-helm/"+"a"*40+"/repository/",
-            "name":"openg2p-example-registry","version":"1.0.0-dev.8","platformVersion":"1.2.2-rc.625",
+            "name":"openg2p-example-registry","version":"1.0.0-dev.8","platformVersion":"1.3.2",
+            "archivePlatformVersion":"1.2.2-rc.625",
             "promotionReady":False,"environment":"dev"}
 
     def package(self, *, child_version="1.2.2-rc.625", name=None, gate=True):
-        info={"name":name or self.pin["name"],"version":self.pin["version"],"appVersion":self.pin["platformVersion"],
-            "dependencies":[{"name":"openg2p-registry","alias":"registry","repository":"https://openg2p.github.io/openg2p-helm","version":self.pin["platformVersion"]}]}
+        archive_platform=self.pin.get("archivePlatformVersion") or self.pin["platformVersion"]
+        info={"name":name or self.pin["name"],"version":self.pin["version"],"appVersion":archive_platform,
+            "dependencies":[{"name":"openg2p-registry","alias":"registry","repository":"https://openg2p.github.io/openg2p-helm","version":archive_platform}]}
         files={"Chart.yaml":yaml.safe_dump(info),"charts/openg2p-registry/Chart.yaml":yaml.safe_dump({"name":"openg2p-registry","version":child_version})}
         if gate:files["templates/refactor-promotion-gate.yaml"]='{{- fail "develop-refactor is incomplete: acceptance required" -}}'
         with tarfile.open(self.path,"w:gz") as archive:
@@ -90,5 +93,12 @@ class CentralChartTests(unittest.TestCase):
         with patch.object(chart,'CENTRAL_CACHE',cache), patch.object(chart.urllib.request,'urlopen',side_effect=AssertionError('No fallback')):
             with self.assertRaisesRegex(ValueError,'checksum'):
                 chart.fetch(self.pin,Path(self.temp.name)/'deploy')
+
+    def test_stale_central_archive_is_not_selected_for_deployment(self):
+        self.package()
+        with patch.object(chart, "profiles", return_value={"registry": self.pin}), \
+             patch.object(sys, "argv", ["oan_chart.py", "fetch", "registry", self.temp.name]):
+            with self.assertRaisesRegex(ValueError, "still on platform 1.2.2-rc.625"):
+                chart.main()
 
 if __name__=="__main__":unittest.main()

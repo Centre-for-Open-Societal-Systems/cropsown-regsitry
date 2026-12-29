@@ -3,13 +3,13 @@
 import asyncio
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 from sqlalchemy.dialects import postgresql
 
 from openg2p_fastapi_common.context import component_registry
-from openg2p_registry_core.errors import G2PRegistryException
+from openg2p_registry_core.errors import G2PRegistryErrorCodes, G2PRegistryException
 from openg2p_registry_core.services import G2PIngestService
 
 from openg2p_registry_cropsown_extension.pipeline_change_request import (
@@ -40,11 +40,13 @@ def registry():
 def service_and_session(monkeypatch, model=PROFILE_MODEL, previous=None):
     service = object.__new__(type(G2PIngestService.get_component()))
     partner = SimpleNamespace(partner_id="registered-sender")
-    match = partner, "signature", {}, SimpleNamespace(is_list=False)
-    async def match_signature(self, model_id, raw, session):
-        if model != "ODK_INTAKE":
-            return partner, "signature", raw["body"]["message"]["payload"], match[3]
-        return match
+    match = partner, None, {}, SimpleNamespace(is_list=False)
+    async def match_signature(self, model_id, raw, session, require_signature=True):
+        signature = raw["body"].get("header", {}).get("signature")
+        if require_signature and not signature:
+            raise G2PRegistryException(G2PRegistryErrorCodes.INVALID_REQUEST.value[1],
+                                       message="Missing partner signature")
+        return partner, signature, raw["body"]["message"]["payload"], match[3]
 
     monkeypatch.setattr(G2PIngestService, "_match_model_signature_pattern", match_signature)
     monkeypatch.setattr(service, "_match_message_id_pattern",
@@ -53,8 +55,102 @@ def service_and_session(monkeypatch, model=PROFILE_MODEL, previous=None):
         get=AsyncMock(return_value=SimpleNamespace(data_model_mnemonic=model, response_template_document_id=None)),
         execute=AsyncMock(),
         scalar=AsyncMock(return_value=previous),
+        add=Mock(),
     )
     return service, session, match
+
+
+def test_distinct_approval_for_the_same_farmer_can_continue(monkeypatch):
+    service, session, _ = service_and_session(monkeypatch)
+    raw = delivery("approval-2")
+    match = asyncio.run(service._match_model_signature_pattern("profile-model", raw, session,
+                                                               require_signature=False))
+    assert match[2] == raw["body"]["message"]["payload"]
+
+
+@pytest.mark.parametrize("farmer_id", ["TEMP-123", "FR-000000000123", "FR-123456789"])
+def test_invalid_farmer_notice_has_a_readable_error_and_is_not_queued(monkeypatch, farmer_id):
+    service, session, _ = service_and_session(monkeypatch)
+    with pytest.raises(G2PRegistryException, match="FR- followed by exactly 10 digits"):
+        asyncio.run(service._match_model_signature_pattern(
+            "profile-model", delivery("approval", farmer_id=farmer_id), session, require_signature=False
+        ))
+    session.execute.assert_not_awaited()
+
+
+def test_profile_seed_extracts_the_published_event_id():
+    source = Path(__file__).resolve().parents[1] / "src" / "openg2p_registry_cropsown_extension"
+    keypaths = source / "meta_data" / "registry-inbound-message-rules" / "incoming_model_key_paths.sql"
+    rows = keypaths.read_text(encoding="utf-8").splitlines()
+    profile, = [row for row in rows if "'$.body.message.payload',FALSE" in row and "ff2f9803-" in row]
+    assert "'$.body.message.payload.event_id'" in profile
+
+
+@pytest.mark.parametrize("model", [PROFILE_MODEL, CHANGED_MODEL, IFARM_MODEL])
+def test_signed_ingest_accepts_once_rejects_wrong_replay_and_reuses_the_receipt(monkeypatch, model):
+    service, session, _ = service_and_session(monkeypatch, model=model)
+    session.scalar = AsyncMock(side_effect=[None, "original-correlation", "original-correlation"])
+    raw = delivery("approval-3")
+
+    async def verify(partner_id, supplied_signature, payload):
+        if supplied_signature != "registered-signature":
+            raise G2PRegistryException(G2PRegistryErrorCodes.INVALID_REQUEST.value[1],
+                                       message="Partner signature verification failed")
+
+    async def platform_ingest(self, mnemonic, body, *, register_id=None, intake_form_id=None,
+                              on_partner=None, verify_signature=False, signature_verifier=None):
+        match = await self._match_model_signature_pattern("model-id", body, session,
+                                                          require_signature=verify_signature)
+        if verify_signature:
+            await signature_verifier(match[0].partner_id, match[1], match[2])
+        on_partner(match[0].partner_id)
+        session.add(object())
+        return "new-correlation", None
+
+    monkeypatch.setattr(G2PIngestService, "ingest_data", platform_ingest)
+    first = {**raw, "body": {**raw["body"], "header": {**raw["body"]["header"], "signature": "registered-signature"}}}
+    assert asyncio.run(service.ingest_data(model, first, on_partner=lambda _: None, verify_signature=True,
+                                           signature_verifier=verify)) == ("new-correlation", None)
+    assert session.add.call_count == 1
+
+    wrong = {**raw, "body": {**raw["body"], "header": {**raw["body"]["header"], "signature": "wrong-signature"}}}
+    with pytest.raises(G2PRegistryException, match="verification failed"):
+        asyncio.run(service.ingest_data(model, wrong, on_partner=lambda _: None, verify_signature=True, signature_verifier=verify))
+    assert session.add.call_count == 1
+
+    repeated = {**raw, "body": {**raw["body"], "header": {**raw["body"]["header"], "signature": "registered-signature"}}}
+    assert asyncio.run(service.ingest_data(model, repeated, on_partner=lambda _: None, verify_signature=True,
+                                           signature_verifier=verify)) == ("original-correlation", None)
+    assert session.add.call_count == 1
+
+
+@pytest.mark.parametrize("model", [PROFILE_MODEL, CHANGED_MODEL, IFARM_MODEL])
+@pytest.mark.parametrize("signature", [None, "wrong"])
+def test_new_message_with_missing_or_wrong_signature_is_refused(monkeypatch, model, signature):
+    service, session, _ = service_and_session(monkeypatch, model=model)
+    raw = delivery("approval-4")
+    if signature is not None:
+        raw["body"]["header"]["signature"] = signature
+
+    async def verify(partner_id, supplied_signature, payload):
+        if supplied_signature != "registered-signature":
+            raise G2PRegistryException(G2PRegistryErrorCodes.INVALID_REQUEST.value[1],
+                                       message="Partner signature verification failed")
+
+    async def platform_ingest(self, mnemonic, body, *, register_id=None, intake_form_id=None,
+                              on_partner=None, verify_signature=False, signature_verifier=None):
+        match = await self._match_model_signature_pattern("model-id", body, session,
+                                                          require_signature=verify_signature)
+        if verify_signature:
+            await signature_verifier(match[0].partner_id, match[1], match[2])
+        on_partner(match[0].partner_id)
+        session.add(object())
+        return "accepted", None
+
+    monkeypatch.setattr(G2PIngestService, "ingest_data", platform_ingest)
+    with pytest.raises(G2PRegistryException):
+        asyncio.run(service.ingest_data(model, raw, on_partner=lambda _: None, verify_signature=True, signature_verifier=verify))
+    session.add.assert_not_called()
 
 
 def test_profile_redelivery_uses_event_id_and_returns_original_receipt(monkeypatch):
@@ -62,7 +158,7 @@ def test_profile_redelivery_uses_event_id_and_returns_original_receipt(monkeypat
     raw = delivery("approval-1", envelope_id="replacement-envelope")
 
     async def platform_ingest(self, *args):
-        await self._match_model_signature_pattern("profile-model", raw, session)
+        await self._match_model_signature_pattern("profile-model", raw, session, require_signature=False)
         pytest.fail("A replay may not reach the platform insert")
 
     monkeypatch.setattr(G2PIngestService, "ingest_data", platform_ingest)
@@ -77,30 +173,13 @@ def test_profile_redelivery_uses_event_id_and_returns_original_receipt(monkeypat
     assert "replacement-envelope" not in query.params.values()
 
 
-def test_distinct_approval_for_the_same_farmer_can_continue(monkeypatch):
-    service, session, _ = service_and_session(monkeypatch)
-    raw = delivery("approval-2")
-    match = asyncio.run(service._match_model_signature_pattern("profile-model", raw, session))
-    assert match[2] == raw["body"]["message"]["payload"]
-
-
-@pytest.mark.parametrize("farmer_id", ["TEMP-123", "FR-000000000123", "FR-123456789"])
-def test_invalid_farmer_notice_has_a_readable_error_and_is_not_queued(monkeypatch, farmer_id):
-    service, session, _ = service_and_session(monkeypatch)
-    with pytest.raises(G2PRegistryException, match="FR- followed by exactly 10 digits"):
-        asyncio.run(service._match_model_signature_pattern(
-            "profile-model", delivery("approval", farmer_id=farmer_id), session
-        ))
-    session.execute.assert_not_awaited()
-
-
 def test_a_repeated_farmer_id_only_notice_returns_the_first_receipt(monkeypatch):
     service, session, _ = service_and_session(monkeypatch, model=CHANGED_MODEL, previous="first")
     raw = delivery("submit:FR-0000000123:202612220000")
     del raw["body"]["message"]["payload"]["farmer_reference"]
 
     async def platform_ingest(self, *args):
-        await self._match_model_signature_pattern("changed-model", raw, session)
+        await self._match_model_signature_pattern("changed-model", raw, session, require_signature=False)
         pytest.fail("A replay may not reach the platform insert")
 
     monkeypatch.setattr(G2PIngestService, "ingest_data", platform_ingest)
@@ -109,16 +188,9 @@ def test_a_repeated_farmer_id_only_notice_returns_the_first_receipt(monkeypatch)
 
 def test_odk_keeps_its_existing_pipeline(monkeypatch):
     service, session, match = service_and_session(monkeypatch, model="ODK_INTAKE")
-    assert asyncio.run(service._match_model_signature_pattern("odk-model", {}, session)) == match
+    assert asyncio.run(service._match_model_signature_pattern(
+        "odk-model", {"body": {"message": {"payload": {}}}}, session, require_signature=False)) == match
     session.execute.assert_not_awaited()
-
-
-def test_profile_seed_extracts_the_published_event_id():
-    source = Path(__file__).resolve().parents[1] / "src" / "openg2p_registry_cropsown_extension"
-    keypaths = source / "meta_data" / "registry-inbound-message-rules" / "incoming_model_key_paths.sql"
-    rows = keypaths.read_text(encoding="utf-8").splitlines()
-    profile, = [row for row in rows if "'$.body.message.payload',FALSE" in row and "ff2f9803-" in row]
-    assert "'$.body.message.payload.event_id'" in profile
 
 
 def test_repeated_ifarm_message_returns_the_original_receipt(monkeypatch):
@@ -126,7 +198,7 @@ def test_repeated_ifarm_message_returns_the_original_receipt(monkeypatch):
     raw = {"body": {"header": {"message_id": "m2"}, "message": {"payload": {"event_id": "e1", "share_id": "sowing"}}}}
 
     async def platform_ingest(self, *args):
-        await self._match_model_signature_pattern("ifarm-model", raw, session)
+        await self._match_model_signature_pattern("ifarm-model", raw, session, require_signature=False)
         pytest.fail("A replay may not reach the platform insert")
 
     monkeypatch.setattr(G2PIngestService, "ingest_data", platform_ingest)

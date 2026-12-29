@@ -13,7 +13,8 @@
       "sha256": "b7f4a1dd6aa6dd1143cab1bd7ac7ac13fad226be13a20a0565264b504aa33c2f",
       "url": "https://raw.githubusercontent.com/Centre-for-Open-Societal-Systems/oan-helm/e6c420d2fcb2bd5b6b9be01137b62fe204bd0062/environments/dev/values/cropsown.yaml"
     },
-    "platformVersion": "1.2.2-rc.625"
+    "platformVersion": "1.3.2",
+    "archivePlatformVersion": "1.2.2-rc.625"
   },
   "dashboard": {
     "repository": "https://raw.githubusercontent.com/Centre-for-Open-Societal-Systems/oan-helm/0e3be00c81b122d005a42b4f536ef37e3ccd9692/repository/",

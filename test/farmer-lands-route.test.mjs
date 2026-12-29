@@ -359,5 +359,7 @@ test('one time limit covers all calls, so the form never hangs', async () => {
 
 test('the chart gives the portal the address of the Farmer Registry', () => {
   const values = readFileSync(new URL('../helm/openg2p-cropsown-registry/values.yaml', import.meta.url), 'utf8');
-  assert.match(values, /^ {6}FARMER_STAFF_API_URL: http:\/\/farmer-registry-staff-portal-api\.farmer\.svc\.cluster\.local$/m);
+  assert.match(values, /^ {6}FARMER_STAFF_API_URL: '\{\{ tpl \.Values\.global\.farmerStaffApiUrl \$ \}\}'$/m);
+  // The server's values give the public address; the chart names no server.
+  assert.match(values, /^ {2}farmerStaffApiUrl: ''$/m);
 });

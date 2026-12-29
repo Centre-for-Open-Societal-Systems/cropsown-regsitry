@@ -11,7 +11,7 @@ The existing `cropsown-registry` release in namespace `crop` uses:
 All three VirtualServices use `istio-system/development`. The deployment script
 `ci/deploy-crop-dev.sh` writes these public settings after the saved release
 values, so an older `internal` Gateway or old hostname cannot win that merge.
-Its defaults also select canonical shared Keycloak, IAM and MinIO URLs and the
+Its defaults also select canonical shared Keycloak, IAM and Garage URLs and the
 cookie domain `.development.oanstaging.com`. Id-generator and dashboard private
 hosts retain their namespace-specific routing; the unauthenticated dashboard API
 stays on `internal`.

@@ -40,7 +40,7 @@
 #                    portal/API public hosts, Keycloak or MinIO below
 #   KEYCLOAK_URL     default https://keycloak.development.oanstaging.com â€” the
 #                    Keycloak the APIs call (staff API's AWE token, approvers)
-#   MINIO_HOST       default garage.development.oanstaging.com â€” the shared
+#   S3_SERVICE_NAME  default garage.development.oanstaging.com â€” the shared
 #                    object store, Garage since 20 Nov 2026 (templates bucket, documents,
 #                    browser pre-signed URLs); minio-farmer.development is an alias for it
 #   REGISTRY_HOST    default crop-registry.development.oanstaging.com (staff UI)
@@ -49,9 +49,8 @@
 #   STAFF_IAM_URL    default https://staff-iam.development.oanstaging.com
 #   COOKIE_DOMAIN    default .development.oanstaging.com
 #   RUN_DB_SEED      true|false, default true   run the db-seed hook Job
-#   RUN_SANITY       true|false, default false  run the sanity seed + e2e hook Jobs
+#   RUN_SANITY       true|false, default false  run the platform smoke-check hook
 #   RUN_IAM_REGISTER true|false, default false  run the IAM registration hook Job
-#   SEED_MINIO_ASSETS true|false, default true  db-seed also uploads the transform templates to MinIO
 #   DASHBOARD_API    true|false, default true   deploy the cs_rpt_* reporting views and
 #                                               cropsown-registry-dashboard-api (image
 #                                               ${DASHBOARD_API_ECR}:<tag>)
@@ -83,6 +82,7 @@ BASE_DOMAIN="${BASE_DOMAIN-{{ .Release.Namespace \}\}.openg2p.test}"
 REGISTRY_HOST="${REGISTRY_HOST:-crop-registry.development.oanstaging.com}"
 STAFF_API_HOST="${STAFF_API_HOST:-staff-crop.development.oanstaging.com}"
 PARTNER_API_HOST="${PARTNER_API_HOST:-partner-crop.development.oanstaging.com}"
+FARMER_STAFF_API_URL="${FARMER_STAFF_API_URL:-http://farmer-registry-staff-portal-api.farmer.svc.cluster.local}"
 STAFF_IAM_URL="${STAFF_IAM_URL:-https://staff-iam.development.oanstaging.com}"
 COOKIE_DOMAIN="${COOKIE_DOMAIN:-.development.oanstaging.com}"
 # Keycloak and MinIO are commons' public names. The <namespace>.openg2p.test ones
@@ -90,19 +90,15 @@ COOKIE_DOMAIN="${COOKIE_DOMAIN:-.development.oanstaging.com}"
 # ("Name does not resolve") and ingestion could not load its templates from
 # minio-api.crop.openg2p.test.
 KEYCLOAK_URL="${KEYCLOAK_URL:-https://keycloak.development.oanstaging.com}"
-MINIO_HOST="${MINIO_HOST:-garage.development.oanstaging.com}"
+S3_SERVICE_NAME="${S3_SERVICE_NAME:-garage.development.oanstaging.com}"
 RUN_DB_SEED="${RUN_DB_SEED:-true}"
+# The 1.3.2 db-seed image copies the ODK and DCI templates into /seed/templates;
+# its native entrypoint always uploads that directory to the templates bucket.
 RUN_SANITY="${RUN_SANITY:-false}"
 # iam-register takes its token from the PUBLIC Keycloak URL
 # (https://keycloak.<namespace>.openg2p.test), which pods cannot reach here, so
 # it retries 30 times and holds the deploy. The app is registered already.
 RUN_IAM_REGISTER="${RUN_IAM_REGISTER:-false}"
-# db-seed's image and template loaders upload to MinIO at global.minioHost.
-# The ODK and DCI transform templates are read from MinIO, not from the image,
-# so a deploy that skips the upload keeps running the old templates (crop ran
-# its 15 October ODK template until this was turned back on). Livestock uploads
-# to the same MinIO host on every deploy.
-SEED_MINIO_ASSETS="${SEED_MINIO_ASSETS:-true}"
 # The reporting views the dashboard service reads, and the service itself
 # (templates/reporting-views*.yaml, templates/dashboard-api.yaml).
 DASHBOARD_API="${DASHBOARD_API:-true}"
@@ -248,7 +244,12 @@ cat > "$WORK/ci-public.yaml" <<EOF
 global:
   registryHostname: '${REGISTRY_HOST}'
   keycloakBaseUrl: '${KEYCLOAK_URL}'
-  minioHost: '${MINIO_HOST}'
+  s3ServiceName: '${S3_SERVICE_NAME}'
+  s3Port: '443'
+  s3Secret: commons-s3
+  s3SecretKey: root-password
+  s3Secure: true
+  farmerStaffApiUrl: '${FARMER_STAFF_API_URL}'
 registry:
   staffApi:
     hostname: '${STAFF_API_HOST}'
@@ -290,7 +291,7 @@ registry:
       COOKIE_DOMAIN: '${COOKIE_DOMAIN}'
 EOF
 VALUE_FILES+=(-f "$WORK/ci-public.yaml")
-echo "public hosts: ui=${REGISTRY_HOST} staff-api=${STAFF_API_HOST} partner-api=${PARTNER_API_HOST}  iam=${STAFF_IAM_URL}  cookie=${COOKIE_DOMAIN}  keycloak=${KEYCLOAK_URL}  minio=${MINIO_HOST}"
+echo "public hosts: ui=${REGISTRY_HOST} staff-api=${STAFF_API_HOST} partner-api=${PARTNER_API_HOST}  iam=${STAFF_IAM_URL}  cookie=${COOKIE_DOMAIN}  keycloak=${KEYCLOAK_URL}  S3=${S3_SERVICE_NAME} Farmer=${FARMER_STAFF_API_URL}"
 # The pull secret goes on the namespace's `default` ServiceAccount, which every
 # pod in this release uses, NOT through global.imagePullSecrets: with that value
 # set, the idgenerator subchart (0.0.0-develop.42) renders
@@ -321,7 +322,6 @@ registry:
     enabled: ${RUN_DB_SEED}
     # The crop db-seed image carries configuration only (no /seed/upload_images.py).
     loadImages: false
-    loadTemplates: ${SEED_MINIO_ASSETS}
     image: {repository: '${IMAGE[db-seed]}', tag: '${TAG}'}
   sanity:
     enabled: ${RUN_SANITY}
@@ -346,7 +346,7 @@ if [ "$DASHBOARD_API" = "true" ] && [ -n "$BASE_DOMAIN" ]; then
     gateway: internal
 EOF
 fi
-echo "hooks: db-seed=${RUN_DB_SEED} (images/templates=${SEED_MINIO_ASSETS})  sanity=${RUN_SANITY}  iam-register=${RUN_IAM_REGISTER}  reporting-views/dashboard-api=${DASHBOARD_API}"
+echo "hooks: db-seed=${RUN_DB_SEED} (images=false)  sanity=${RUN_SANITY}  iam-register=${RUN_IAM_REGISTER}  reporting-views/dashboard-api=${DASHBOARD_API}"
 
 # The live release's values (hostnames, Keycloak/IAM wiring set on the release).
 # Only a missing release â€” a first install â€” may go ahead without them.
@@ -391,7 +391,7 @@ BG_PIDS+=("$!")
   set +x
   while :; do
     sleep 60
-    echo "--- $(date -u +%H:%M:%S) UTC: ${HELM_RELEASE} jobs (hooks run: db-seed, sanity seeds, iam-register, sanity e2e) ---"
+    echo "--- $(date -u +%H:%M:%S) UTC: ${HELM_RELEASE} jobs (hooks run: db-seed, sanity smoke-check, iam-register) ---"
     kubectl get jobs "${NS[@]}" --no-headers 2>/dev/null | grep -E "^${HELM_RELEASE}-" || true
   done
 ) &

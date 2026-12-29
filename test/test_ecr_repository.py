@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("ecr_repository", ROOT / "ci/ecr_repository.py")
 ecr = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ecr)
-NEW = "eoan/cropsown-registry/staff-api-1.2.2-rc.625"
+NEW = "eoan/cropsown-registry/staff-api-1.3.2"
 OLD = "openg2p/cropsown-registry/staff-api"
 POLICY = '{"rules":[{"rulePriority":1}]}'
 STANDARD = {"imageTagMutability": "IMMUTABLE", "imageScanningConfiguration": {"scanOnPush": True},
@@ -96,7 +96,7 @@ class EnsureTests(unittest.TestCase):
 
     def test_a_repository_outside_eoan_is_never_touched(self):
         aws = Aws({OLD: {"imageTagMutability": "MUTABLE"}})
-        for name in (OLD, "eoan/farmer-registry/staff-api-1.2.2-rc.625"):
+        for name in (OLD, "eoan/farmer-registry/staff-api-1.3.2"):
             with self.assertRaises(ValueError):
                 ecr.ensure(name, OLD, aws)
         self.assertEqual(aws.calls, [])
