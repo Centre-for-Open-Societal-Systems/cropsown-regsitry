@@ -26,6 +26,15 @@ type Row = Record<string, any>;
 type Column = Record<string, any>;
 export type Cells = Record<string, unknown>;
 
+// The row window resets fields watched by legacy conditions whenever their source changes. Action
+// rules keep the same visibility while avoiding that reset.
+export function keepValue(column: Column): Column {
+    const { action, condition, ...rest } = column['widget-data-options'] ?? {};
+    return condition
+        ? { ...column, 'widget-data-options': { ...rest, actions: [...(rest.actions ?? []), { action, condition }] } }
+        : column;
+}
+
 // The database keeps 10.13 as 10.1300000000000007815970093361102044582366943359375 (the driver writes the
 // float digit by digit). Only such digits go, past the 15 a float holds; 0.125 stays 0.125.
 export function plain(value: unknown): unknown {
@@ -49,7 +58,7 @@ export const isBlank = (value: unknown) => value === null || value === undefined
 // metadata, where the platform cannot combine two rules.
 export function rowWindowColumns(columns: Column[], row: Row, shows: (options: any, values: Row) => boolean): Column[] {
     return columns.map((column) => {
-        let next = column;
+        let next = column[FILL] ? keepValue(column) : column;
         if (column[OAN_REQUIRED] === true) {
             next = { ...next, 'widget-required': true };
         }
@@ -65,6 +74,14 @@ export function rowWindowColumns(columns: Column[], row: Row, shows: (options: a
         return next;
     });
 }
+
+export const hiddenRowCells = (columns: Column[], row: Row, shows: (options: any, values: Row) => boolean): string[] =>
+    columns.filter((column) => {
+        const options = column['widget-data-options'];
+        const rules = options?.actions ?? (options?.condition ? [options] : []);
+        return rules.some((rule: any) => rule.condition?.field === 'cluster_status')
+            && !shows(options, row) && !isBlank(row[keyOf(column)]);
+    }).map(keyOf);
 
 // Always the user's own: never filled, whatever the metadata marks.
 const NEVER_FILLED = /(^|_)(date|area_sown|crop_area|planned_area|area_harvested|growth_duration_days|yield|seed_qty|seed_class|seed_source|fertilizer_type|fertilizer_qty|qty_harvested)$/;

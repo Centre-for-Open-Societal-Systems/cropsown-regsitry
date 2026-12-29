@@ -30,6 +30,7 @@ import {
     earlierRecords,
     fillsKey,
     heldFill,
+    hiddenRowCells,
     isEmptyPart,
     isGrey,
     isNo,
@@ -425,6 +426,16 @@ function FillingTable({ config }: { config: Config }) {
         const stale = seasonColumns.filter((key) => (isIntake || !row[key]) && row[key] !== season);
         if (stale.length) dispatch(setValues(withPrefix(prefix, Object.fromEntries(stale.map((key) => [key, season]))) as never));
     }, [dispatch, isIntake, prefix, row, season, seasonColumns]);
+
+    const priorStatus = useRef<{ prefix: string | null; status: unknown }>({ prefix: null, status: undefined });
+    useEffect(() => {
+        const before = priorStatus.current;
+        if (prefix && before.prefix === prefix && JSON.stringify(before.status) !== JSON.stringify(row.cluster_status)) {
+            const hidden = hiddenRowCells(columns, row, shouldShowWidget as never);
+            if (hidden.length) dispatch(setValues(withPrefix(prefix, Object.fromEntries(hidden.map((key) => [key, null]))) as never));
+        }
+        priorStatus.current = { prefix, status: row.cluster_status };
+    }, [columns, dispatch, prefix, row]);
 
     const [names, setNames] = useState<{ prefix: string | null; cells: Cells }>({ prefix: null, cells: {} });
     const filled = useRef<Set<string>>(new Set());

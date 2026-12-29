@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
-  HIDE_WHEN_EMPTY,
+  HIDE_WHEN_EMPTY, hiddenRowCells, keepValue,
   bareCrop, canPick, changeFill, clusterPlanCells, clusterPlanLabel, earlierCells, earlierRecords, isGrey, landCells, landKey, matchedFill,
   planOfRow, recordsOn, rowParts, rowWindowColumns,
 } from '../ui/staff-ui/overrides/src/oan/widgets/rowRules.ts';
@@ -360,6 +360,48 @@ test('switching Sowing and Harvest between clustered and independent never shows
     const savedClustered = saveDialogRow(columns, { ...clusteredWithPlace, cluster_status: ['INDEPENDENT'] }, { cluster_status: ['CLUSTERED'] });
     for (const key of ['region', 'zone', 'woreda']) {
       assert.ok(!(key in savedClustered), `${stage}: ${key} not saved when switched to clustered`);
+    }
+  }
+});
+
+test('changing cluster status keeps cells that remain visible and clears cells that become hidden', () => {
+  const columns = columnsOf('sowing');
+  const status = (values, asText = false) => asText ? values.join(' ') : values;
+  const cases = [
+    ['both to independent only', ['CLUSTERED', 'INDEPENDENT'], ['INDEPENDENT'], ['region', 'land_id', 'commodity'], ['cluster_region', 'cluster_land_id', 'cluster_name']],
+    ['both to clustered only', ['CLUSTERED', 'INDEPENDENT'], ['CLUSTERED'], ['cluster_region', 'cluster_land_id', 'cluster_name'], ['region', 'land_id', 'commodity']],
+    ['clustered to independent', ['CLUSTERED'], ['INDEPENDENT'], ['region', 'land_id', 'commodity'], ['cluster_region', 'cluster_land_id', 'cluster_name']],
+    ['independent to clustered', ['INDEPENDENT'], ['CLUSTERED'], ['cluster_region', 'cluster_land_id', 'cluster_name'], ['region', 'land_id', 'commodity']],
+    ['clustered to both', ['CLUSTERED'], ['CLUSTERED', 'INDEPENDENT'], ['cluster_region', 'cluster_land_id', 'cluster_name'], []],
+    ['independent to both', ['INDEPENDENT'], ['CLUSTERED', 'INDEPENDENT'], ['region', 'land_id', 'commodity'], []],
+    ['one to none', ['CLUSTERED', 'INDEPENDENT'], [], [], ['region', 'land_id', 'commodity', 'cluster_region', 'cluster_land_id', 'cluster_name']],
+  ];
+  for (const [name, before, after, stay, empty] of cases) {
+    for (const asText of [false, true]) {
+      const row = {
+        cluster_status: status(before, asText),
+        region: 'ET01', land_id: 'LAND-1', commodity: 'TEFF',
+        cluster_region: 'ET02', cluster_land_id: 'CL-2', cluster_name: 'North',
+      };
+      const changed = { ...row, cluster_status: status(after, asText) };
+      // The platform resets cells watched by legacy conditions on any status change; action rules do not.
+      for (const column of columns) {
+        const key = column['column-key'];
+        const options = column['widget-data-options'];
+        if (options?.condition?.field !== 'cluster_status' || !column['oan-fill']) continue;
+        const kept = keepValue(column)['widget-data-options'];
+        assert.ok(kept.actions?.length, `${name} ${key} uses action rules in the row window`);
+        assert.equal(platformShows(kept, changed), platformShows(options, changed), `${name} ${key} keeps visibility`);
+      }
+      const hidden = hiddenRowCells(columns, changed, platformShows);
+      for (const key of stay) assert.ok(!hidden.includes(key), `${name} ${asText ? 'text' : 'list'} keeps ${key}`);
+      for (const key of empty) assert.ok(hidden.includes(key), `${name} ${asText ? 'text' : 'list'} clears hidden ${key}`);
+      for (const key of hidden) changed[key] = null;
+      for (const key of stay) assert.ok(changed[key], `${name} ${asText ? 'text' : 'list'} retains ${key}`);
+      for (const key of empty) {
+        assert.equal(changed[key], null, `${name} ${asText ? 'text' : 'list'} empties ${key}`);
+        assert.ok(!(key in saveDialogRow(columns, changed, {})), `${name} ${asText ? 'text' : 'list'} does not save hidden ${key}`);
+      }
     }
   }
 });
