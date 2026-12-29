@@ -4,6 +4,12 @@
 # publishes the same file. chart-images.tsv comes from the Build & Push stage.
 set -euo pipefail
 : "${BRANCH_NAME:?Jenkins sets the branch}"
+namespace=crop
+overlay=environments/dev/values/cropsown.yaml
+if [ "$BRANCH_NAME" = develop_agristack ]; then
+  namespace=agristack
+  overlay=environments/agristack/values/cropsown.yaml
+fi
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 git clone --quiet --depth 1 --filter=blob:none --sparse \
@@ -13,5 +19,5 @@ python3 "$WORK/oan-helm/scripts/ci/package_chart.py" \
   --chart helm/openg2p-cropsown-registry --images chart-images.tsv --output built-chart \
   --source-repository Centre-for-Open-Societal-Systems/cropsown-regsitry \
   --source-commit "$(git rev-parse HEAD)" --subject "$(git log -1 --pretty=%s)" \
-  --release cropsown-registry --namespace crop \
-  --overlay environments/dev/values/cropsown.yaml --branch "$BRANCH_NAME"
+  --release cropsown-registry --namespace "$namespace" \
+  --overlay "$overlay" --branch "$BRANCH_NAME"
