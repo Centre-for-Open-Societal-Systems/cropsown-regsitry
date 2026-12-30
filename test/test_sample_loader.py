@@ -256,7 +256,7 @@ def run(loader, registry):
             return draft
         sid = f"sub-{len(submitted) + 1}"
         submitted.append((str([f for f, _, _ in loader.STAGES].index(stage["form"]) + 1),
-                          stage["sections"]["crop_farmer_lookup"][0]["farmer_id"]))
+                          stage["sections"]["crop_farmer_lookup"][0].get("farmer_id")))
         registry.pending.append(sid)
         return sid
 
@@ -307,6 +307,50 @@ def test_a_rerun_skips_approved_stages_and_resumes_waiting_ones(loader):
                     "intakes approved and in the register": 4}
     assert [s[0] for s in submitted] == ["3", "4", "1"]
     assert ("g2p_register_crop_sowns", cultivation) in registry.waited
+
+
+FAN = "5026283187200001"
+
+
+def by_fan(loader, monkeypatch, refused=None):
+    """A run with one person, who has a FAN and is not in the Farmer register."""
+    monkeypatch.setattr(sys.modules[__name__], "PEOPLE", [{**PEOPLE[0], "national_id": FAN}, PEOPLE[1]])
+    monkeypatch.setattr(sys.modules[__name__], "CROPS", CROPS[:1])
+    monkeypatch.setattr(sys.modules[__name__], "plan", lambda loader, real=plan: real(loader, CROPS, PEOPLE))
+    entered, real = [], loader.Loader.enter
+
+    def enter(self, stage, draft=None):
+        entered.append(stage["sections"]["crop_farmer_lookup"][0])
+        if refused:
+            self.submit = lambda stage, draft=None: (_ for _ in ()).throw(refused)
+        return real(self, stage, draft)
+
+    monkeypatch.setattr(loader.Loader, "enter", enter)
+    return (*run(loader, FakeRegistry(references={})), entered)
+
+
+def test_a_person_not_here_yet_is_entered_by_fan_at_every_stage(loader, monkeypatch):
+    done, submitted, _, entered = by_fan(loader, monkeypatch)
+    assert done == {**dict.fromkeys(loader.COUNTERS, 0), "farmers entered by FAN": 1, "intakes submitted": FIRST,
+                    "intakes approved and in the register": FIRST}
+    assert len(submitted) == len(entered) == FIRST
+    assert all(row["fayda_fan_id"] == FAN and "farmer_id" not in row for row in entered)
+
+
+def test_a_person_the_farmer_registry_does_not_have_waits_and_no_number_is_logged(loader, monkeypatch, capsys):
+    done, submitted, _, _ = by_fan(loader, monkeypatch, RuntimeError("no active farmer"))
+    assert submitted == [] and done["farmers waiting for the Farmer Registry"] == 1 and done["farmers failed"] == 0
+    assert done["intakes left for the next run"] == FIRST
+    said = capsys.readouterr().out
+    assert "no active farmer" in said and FAN not in said
+
+
+def test_a_refused_intake_of_a_known_farmer_is_a_failure(loader):
+    runner = loader.Loader.__new__(loader.Loader)
+    runner.submit = lambda stage, draft=None: (_ for _ in ()).throw(RuntimeError("refused"))
+    with pytest.raises(RuntimeError, match="refused") as error:
+        runner.enter({"sections": {"crop_farmer_lookup": [{"farmer_id": "FR-9610506580"}]}})
+    assert not isinstance(error.value, loader.ReferencePending)
 
 
 class Submitter:
