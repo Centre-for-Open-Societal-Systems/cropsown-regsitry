@@ -1,6 +1,6 @@
 import { act, createElement } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { WidgetProvider, createWidgetStore, setError, setValues, widgetRegistry, type WidgetStore } from '@openg2p/registry-widgets';
+import { DialogTableWidget, WidgetProvider, createWidgetStore, setError, setValues, widgetRegistry, type WidgetStore } from '@openg2p/registry-widgets';
 import { createRoot, type Root } from 'react-dom/client';
 import { installDateEntry } from '../overrides/src/oan/widgets/dateEntry';
 import { translateValidationAction, translatingStore } from '../overrides/src/oan/validationMessages';
@@ -108,5 +108,36 @@ describe('date entry', () => {
     expect(firstStore.getState().widget.errors.start_date).toBeUndefined();
     expect(secondStore.getState().widget.errors.start_date).toContain('Enter the full date');
     await act(async () => { firstRoot.unmount(); secondRoot.unmount(); });
+  });
+  it('shows the message in a real row dialog and holds its Save once', async () => {
+    const store = createWidgetStore();
+    host = document.createElement('div'); document.body.append(host); root = createRoot(host);
+    installDateEntry(store, { fullDateMessage: 'validation_date_full', translateAction: (a) => translateValidationAction(a, (key) => key === 'validation_date_full' ? 'Enter the full date' : undefined) }, host);
+    const table = {
+      widget: 'dialog-table', 'widget-id': 'date_rows', 'widget-label': 'Dates', 'widget-data-path': `${ROOT}.date_rows`,
+      'widget-data-operations': { add: true, edit: true, remove: true },
+      'widget-data-columns': [{
+        widget: 'date', 'column-key': 'occurred_on', 'widget-label': 'Date',
+        'widget-data-format': { calendar: 'gregory', inputMethod: 'picker', dateFormat: 'YYYY-MM-DD' },
+        'widget-data-options': { minDate: '1900-01-01', maxDate: '2026-12-30' },
+      }],
+    };
+    await act(async () => root!.render(createElement(WidgetProvider as never, { store, t: (key: string) => key === 'table.addRecord' ? 'Add New Record' : key }, createElement(DialogTableWidget as never, { config: table }))));
+    await act(async () => store.dispatch(setValues({ [ROOT]: { date_rows: [] } } as never)));
+    const add = Array.from(host.querySelectorAll('button')).find((button) => /add new record/i.test(button.textContent ?? ''))!;
+    await act(async () => add.click());
+    const dialog = document.querySelector('.dialog-table-modal') as HTMLElement;
+    const input = dialog.querySelector('input[type="date"]') as HTMLInputElement;
+    expect(input).toBeTruthy();
+    await act(async () => report(input, '0019-10-05'));
+    await act(async () => input.dispatchEvent(new Event('focusout', { bubbles: true })));
+    await act(async () => {}); expect(Array.from(Object.entries(store.getState().widget.errors)).some(([id, errors]) => id.endsWith('-occurred_on') && errors.includes('Enter the full date'))).toBe(true);
+    expect(input.value).toBe('');
+    expect(dialog.querySelector('.owt-field-error')?.textContent).toContain('Enter the full date');
+    const save = dialog.querySelector('.mt-6 button:last-child') as HTMLButtonElement;
+    await act(async () => save.click());
+    expect(document.querySelector('.dialog-table-modal')).not.toBeNull();
+    await act(async () => save.click());
+    expect(document.querySelector('.dialog-table-modal')).toBeNull();
   });
 });

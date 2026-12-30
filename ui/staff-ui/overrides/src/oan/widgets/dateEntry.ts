@@ -3,7 +3,7 @@ import { setError } from '@openg2p/registry-widgets';
 type DateStore = { dispatch: (action: unknown) => unknown; getState: () => { widget: { errors?: Record<string, string[]> } } };
 type Options = { translateAction: (action: unknown) => unknown; fullDateMessage: string };
 const wrapped = new WeakSet<object>();
-const roots = new WeakMap<Element, { store: DateStore; options: Options }>();
+const roots = new Map<Element, { store: DateStore; options: Options }>();
 const unfinished = new WeakSet<HTMLInputElement>();
 let listenersInstalled = false;
 
@@ -40,8 +40,19 @@ export function installDateEntry(store: DateStore, options: Options, root?: Elem
 }
 
 function entryFor(node: Element | null): { store: DateStore; options: Options } | undefined {
-    const root = node?.closest('[data-oan-date-store]');
-    return root ? roots.get(root) : undefined;
+    for (const root of roots.keys()) if (!root.isConnected) roots.delete(root);
+    const localRoot = node?.closest('[data-oan-date-store]');
+    const local = localRoot ? roots.get(localRoot) : undefined;
+    if (local) return local;
+    for (let ancestor = node; ancestor; ancestor = ancestor.parentElement) {
+        const id = (ancestor as HTMLElement).dataset?.widgetId;
+        if (!id) continue;
+        const matches = Array.from(roots.entries()).filter(([root]) =>
+            Array.from(root.querySelectorAll<HTMLElement>('[data-widget-id]')).some((field) => field.dataset.widgetId === id));
+        if (matches.length === 1) return matches[0][1];
+    }
+    const connected = Array.from(roots.entries());
+    return connected.length === 1 ? connected[0][1] : undefined;
 }
 function dateInput(target: EventTarget | null): HTMLInputElement | null {
     return target instanceof HTMLInputElement && target.type === 'date' ? target : null;
@@ -88,6 +99,7 @@ function saveKind(button: Element): Element | 'document' | undefined {
 }
 function cancel(event: Event): void { event.preventDefault(); event.stopPropagation(); event.stopImmediatePropagation(); }
 function blockDateErrors(event: Event, scope: Element | 'document'): boolean {
+    const before = document.activeElement;
     const fields = scope === 'document' ? Array.from(document.querySelectorAll<HTMLElement>('[data-widget-id]')) :
         Array.from(scope.querySelectorAll<HTMLElement>('[data-widget-id]'));
     for (const field of fields) {
@@ -121,6 +133,7 @@ function blockDateErrors(event: Event, scope: Element | 'document'): boolean {
         input.focus({ preventScroll: true });
         return true;
     }
+    if (before instanceof HTMLElement && before !== document.activeElement) before.focus({ preventScroll: true });
     return false;
 }
 function guardSave(event: Event): void {
