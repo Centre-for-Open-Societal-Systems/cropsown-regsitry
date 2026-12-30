@@ -488,7 +488,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "cluster_plan",
          "widget-data-validation": {"min": 0},
-         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
+         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 6, "thousandSeparator": ","}
         },
         {
          "widget": "number",
@@ -521,7 +521,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "collected_by_combiner",
          "widget-data-validation": {"min": 0},
-         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
+         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 6, "thousandSeparator": ","}
         },
         {
          "widget": "select",
@@ -1293,7 +1293,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "cluster_plan",
          "widget-data-validation": {"min": 0},
-         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
+         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 6, "thousandSeparator": ","}
         },
         {
          "widget": "number",
@@ -1326,7 +1326,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "collected_by_combiner",
          "widget-data-validation": {"min": 0},
-         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","}
+         "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 6, "thousandSeparator": ","}
         },
         {
          "widget": "select",
