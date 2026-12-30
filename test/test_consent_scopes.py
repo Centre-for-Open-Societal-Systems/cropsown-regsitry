@@ -44,6 +44,33 @@ def test_crop_subject_uin_is_only_the_fayda_fan():
     }]
 
 
+def crop_lines(**stages):
+    template = Environment().from_string((EXT / "templates" / TEMPLATE).read_text(encoding="utf-8"))
+    return json.loads(template.render(expanded={"crop_year": 2026, **stages}))["crop_production_details"]
+
+
+def test_a_crop_is_answered_from_whichever_stage_has_it():
+    planned = {"commodity": "TEFF", "planned_area": 2.5, "season": "SEASON_MEHER"}
+    harvested = {"commodity": "TEFF", "qty_harvested": 12, "harvest_date": "2026-11-01"}
+
+    [line] = crop_lines(planning=[planned])
+    assert (line["crop_type"], line["planned_area"], line["season"]) == ("TEFF", 2.5, "season_meher")
+    assert [line["quantity_harvested"] for line in crop_lines(harvest=[harvested, harvested | {"qty_harvested": 7}])
+            ] == [12, 7]
+
+    [line, maize] = crop_lines(sowing=[{"commodity": "TEFF", "area_sown": 2}], harvest=[harvested],
+                               planning=[planned, {"commodity": "MAIZE"}])
+    assert (line["planned_area"], line["area_sown"], line["quantity_harvested"]) == (2.5, 2, 12)
+    assert maize["crop_type"] == "MAIZE"
+
+
+def test_a_number_not_given_is_left_out_and_a_real_zero_is_kept():
+    [line] = crop_lines(sowing=[{"commodity": "TEFF", "area_sown": 0}])
+    assert line["area_sown"] == 0
+    assert not {"planned_area", "expected_yield", "seed_quantity", "irrigation", "actual_yield", "yield_per_ha",
+                "area_harvested", "quantity_harvested", "post_harvest_loss_pct"} & set(line)
+
+
 def named_scopes():
     """(where, scope id) for every consent scope id the repository names."""
     sanity = yaml.safe_load(VALUES.read_text(encoding="utf-8"))["registry"]["sanity"]
