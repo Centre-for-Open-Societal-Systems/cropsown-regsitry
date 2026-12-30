@@ -12,7 +12,8 @@ import '@/oan/widgets/register';
 // OAN: the record header without its created and approved rows while they are empty.
 import '@/oan/widgets/recordHeader.css';
 // OAN: validation messages show their translated text, not their key.
-import { nextIntlLookup, translatingStore } from '@/oan/validationMessages';
+import { nextIntlLookup, translateValidationAction, translatingStore } from '@/oan/validationMessages';
+import { installDateEntry } from '@/oan/widgets/dateEntry';
 // OAN: crop rows know the season, crop year and farmer of their crop record.
 import { useRecordContext } from '@/oan/widgets/useRecordContext';
 
@@ -42,6 +43,10 @@ export function RegistryWidgetProvider({
     () => translatingStore(store ?? createWidgetStore(), (key) => lookup.current(key)),
     [store],
   );
+  installDateEntry(widgetStore, {
+    translateAction: (action) => translateValidationAction(action, (key) => lookup.current(key)),
+    fullDateMessage: 'validation_date_full',
+  });
 
   const data = useRecordContext(schemaData, props.hostContext, handler ?? dataSourceRequestHandler);
 
