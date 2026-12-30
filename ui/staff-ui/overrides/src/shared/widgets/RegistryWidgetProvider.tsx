@@ -43,21 +43,24 @@ export function RegistryWidgetProvider({
     () => translatingStore(store ?? createWidgetStore(), (key) => lookup.current(key)),
     [store],
   );
-  installDateEntry(widgetStore, {
-    translateAction: (action) => translateValidationAction(action, (key) => lookup.current(key)),
+  const dateOptions = {
+    translateAction: (action: unknown) => translateValidationAction(action, (key) => lookup.current(key)),
     fullDateMessage: 'validation_date_full',
-  });
+  };
+  installDateEntry(widgetStore, dateOptions);
 
   const data = useRecordContext(schemaData, props.hostContext, handler ?? dataSourceRequestHandler);
 
   return (
-    <WidgetProvider
-      {...props}
-      schemaData={data}
-      store={widgetStore}
-      t={t ?? translations}
-      theme={theme ?? brandingTheme}
-      dataSourceRequestHandler={handler ?? dataSourceRequestHandler}
-    />
+    <div ref={(element) => { if (element) installDateEntry(widgetStore, dateOptions, element); }} style={{ display: 'contents' }}>
+      <WidgetProvider
+        {...props}
+        schemaData={data}
+        store={widgetStore}
+        t={t ?? translations}
+        theme={theme ?? brandingTheme}
+        dataSourceRequestHandler={handler ?? dataSourceRequestHandler}
+      />
+    </div>
   );
 }

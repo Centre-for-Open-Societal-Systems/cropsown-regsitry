@@ -6,6 +6,7 @@ the git log and the pull requests.
 
 ## [Unreleased]
 
+- An unfinished date keeps its stored value, shows a translated message and holds the next save once after the picker restores the controlled value.
 - Quantities and areas below 0, and post-harvest losses above 100 percent, are refused in the row form before it is saved.
 - The first section of the four intake forms says in its heading that a Farmer ID or a FAN is required.
 - The estimated age of a farmer shows read-only in the Farmer identity section, so an update from the Farmer Registry reaches it.
