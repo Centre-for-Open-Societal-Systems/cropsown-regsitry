@@ -23,6 +23,7 @@ the git log and the pull requests.
 
 ### Fixed
 
+- Areas keep and show six decimals, as in the Farmer Registry. Before, 0.025 hectares was saved as 0.03 when it was typed, and shown as 0.03 when it came with the land.
 - A stored date can be removed again by deleting all its parts in the date box.
 - Crop Submit and approval refuse a Farmer ID paired with another farmer's FAN, including when the local farmer has no FAN.
 - Crop location stays out of Planning intake steps after submission; submitted pages keep the saved place without saving it again.
