@@ -69,12 +69,13 @@ export function installDateEntry(store: DateStore, options: Options, root?: Elem
     document.addEventListener('keydown', (event) => { if (/^\d$/.test(event.key)) typingParts(dateInput(event.target)); }, true);
     document.addEventListener('focusout', (event) => {
         const input = dateInput(event.target);
-        // From one part to the next is still the same box.
-        if (input && !(isParts(input) && input.parentElement?.contains(event.relatedTarget as Node | null))) settle(input);
+        // From one part to the next is still the same box. Its calendar button is not: the calendar opens on the date that stays.
+        if (input && !(isParts(input) && dateInput(event.relatedTarget) === input)) settle(input);
     }, true);
     document.addEventListener('mousedown', () => { mouseDown = true; }, true);
     for (const up of MOUSE_UP) document.addEventListener(up, () => { mouseDown = false; }, true);
     document.addEventListener('pointerup', greySave, true);
+    document.addEventListener('keydown', greySave, true);
     document.addEventListener('click', save, true);
 }
 
@@ -278,14 +279,22 @@ function savedBy(button: Element): ParentNode | undefined {
         parent.matches('div.flex.gap-4.w-full.justify-center') && button.closest('.fixed.inset-0');
     return submit || parent.matches('.pt-2.gap-3') ? document : undefined;
 }
-/** From 1.2.0 on, an edit window's Save is grey while there is a message, and gets no click: pressing it is the save that waits. */
+/**
+ * From 1.2.0 on, an edit window's Save is grey while there is a message, and gets no click: pressing it is the save that
+ * waits. The Tab key passes over it, so there the message goes with the Tab from the button before it.
+ */
 function greySave(event: Event): void {
-    const button = (event.target as Element | null)?.closest?.('button');
+    const tab = event instanceof KeyboardEvent;
+    if (tab && (event.key !== 'Tab' || event.shiftKey)) return;
+    const pressed = (event.target as Element | null)?.closest?.('button');
+    const button = (tab ? pressed?.nextElementSibling : pressed) as HTMLButtonElement | null | undefined;
     const scope = button?.disabled ? savedBy(button) : undefined;
     for (const input of Array.from(scope?.querySelectorAll<HTMLInputElement>(`input.${PART}`) ?? [])) {
         const entry = entryFor(input);
         const id = idOf(input);
-        if (entry && id && dateInput(input) === input && heldField(entry.store, id)?.shown) setTimeout(() => finish(entry.store, id)); // after this press
+        if (!entry || !id || dateInput(input) !== input || !heldField(entry.store, id)?.shown) continue;
+        if (tab) finish(entry.store, id);
+        else setTimeout(() => finish(entry.store, id)); // after this press
     }
 }
 function save(event: Event): void {

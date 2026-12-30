@@ -84,6 +84,21 @@ describe('an unfinished date in either box', () => {
         expect(page.held()).toMatchObject({ born: '1990-01-15', note: 'changed meanwhile' });
     });
 
+    it('is settled on the way to the calendar button, before the calendar opens', async () => {
+        const page = open('1990-01-15');
+        const button = page.box.parentElement!.querySelector('button');
+        if (!hasParts(page.box) || !button) return;
+        act(() => partOf(page.box, 'YYYY').focus());
+        fireEvent.change(partOf(page.box, 'DD'), { target: { value: '22' } });
+        fireEvent.change(partOf(page.box, 'YYYY'), { target: { value: '19' } });
+        act(() => button.focus());
+        expect(page.held().born).toBe('1990-01-15');
+        expect(page.message()).toBe(FULL);
+        act(() => button.blur());
+        await settled();
+        expect(shownDate(page.box)).toBe('1990-01-15');
+    });
+
     it('takes a day that does not exist for unfinished', async () => {
         const page = open('1990-01-15');
         if (!hasParts(page.box)) return; // the browser's own box never reports one

@@ -86,6 +86,7 @@ async function run(place, stored, title, steps) {
         leave: async () => { await page.mouse.click(3, 3); await wait(); },
         // Where the button is when the mouse goes down, as a person clicks: nothing waits for it to be enabled.
         save: async () => { const size = await saveButton.boundingBox(); await page.mouse.click(size.x + size.width / 2, size.y + size.height / 2, { delay: 40 }); await wait(); await wait(); },
+        onSave: () => saveButton.evaluate((button) => document.activeElement === button),
         value: async (wanted) => see('box', wanted, await inBox()),
         message: async (wanted) => { const all = await page.locator('.owt-field-error').allTextContents(); await see('message', wanted, [...new Set(all)].join('|')); },
         sent: async (wanted) => see('sent', wanted, await saved()),
@@ -116,6 +117,27 @@ for (const place of process.argv[2] ? [process.argv[2]] : PLACES) for (const sto
     add('half a date, Save straight from the box', async (a) => { await a.over(HALF); await a.save(); await a.sent(undefined); await a.value(stored); await a.message(FULL); });
     add('half a date beside another change: one Save waits, the next goes through', async (a) => {
         await a.rename(); await a.over(HALF); await a.leave(); await a.message(FULL); await a.save(); await a.sent(undefined); await a.save(); await a.sent(stored);
+    });
+    add('half a date, left with the Tab key', async (a) => {
+        await a.over(HALF); await a.press('Tab', 'Tab'); await a.page.waitForTimeout(100); await a.value(stored); await a.message(FULL); await a.save(); await a.sent(undefined);
+    });
+    add('half a date, left through the calendar button', async (a) => {
+        if (!await a.parts()) return;
+        await a.over(HALF); await a.box.locator('xpath=../button').click(); await a.leave(); await a.leave(); await a.value(stored); await a.message(FULL); await a.save(); await a.sent(undefined);
+    });
+    if (stored) add('half a date, then one picked in the calendar', async (a) => {
+        if (!await a.parts()) return;
+        await a.over(HALF); await a.box.locator('xpath=../button').click();
+        await a.page.getByText('15', { exact: true }).last().click(); await a.page.getByRole('button', { name: 'common.ok' }).click();
+        await a.leave(); await a.value('1985-10-15'); await a.message(''); await a.save(); await a.sent('1985-10-15');
+    });
+    if (place === 'edit') add('half a date, then Save with the keyboard alone', async (a) => {
+        const parts = await a.parts();
+        await a.rename(); await a.over(HALF); await a.press('Tab', 'Tab'); await a.page.waitForTimeout(100); await a.message(FULL);
+        for (let time = 0; time < 20 && !await a.onSave(); time++) { await a.press('Tab'); await a.page.waitForTimeout(30); }
+        await a.press('Enter'); await a.page.waitForTimeout(150);
+        if (!parts) { await a.sent(undefined); for (let time = 0; time < 20 && !await a.onSave(); time++) await a.press('Tab'); await a.press('Enter'); await a.page.waitForTimeout(150); }
+        await a.sent(stored);
     });
     for (const times of [1, 2]) {
         add(`the message ${times} time(s), then a whole new date at once`, async (a) => {
