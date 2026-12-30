@@ -2819,6 +2819,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-path": "area_harvested",
          "widget-data-validation": {"min": 0},
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
+         "oan-max-column": "land_area",
+         "oan-max-message": "Area harvested ({value} hectares) cannot be greater than Total land area ({max} hectares).",
          "widget-data-options": {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}}
         },
         {
@@ -3544,10 +3546,10 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "oan-row-validation": {
           "max": 100,
           "min": 0,
-          "pattern": "^\\s*(100([.]0*)?|[0-9]{1,2}([.][0-9]*)?|[.][0-9]+)\\s*%?\\s*$",
+          "pattern": "^\\s*0*(100([.]0+)?|[0-9]{1,2}([.][0-9]+)?)\\s*$",
           "patternMessage": "validation_damage_percent"
          },
-         "widget-data-placeholder": "A percentage from 0 to 100"
+         "widget-data-placeholder": "validation_damage_percent"
         }
        ],
        "widget-data-add-label": "add_infestation_line",
@@ -5066,6 +5068,8 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-data-path": "area_sown",
          "widget-data-validation": {"min": 0},
          "widget-data-format": {"textAlign": "right", "numericType": "decimal", "decimalPlaces": 2, "thousandSeparator": ","},
+         "oan-max-column": "land_area",
+         "oan-max-message": "Area sown ({value} hectares) cannot be greater than Total land area ({max} hectares).",
          "widget-data-options": {
           "actions": [
            {"action": "show", "condition": {"field": "cluster_status", "value": "INDEPENDENT", "operator": "contains"}},
