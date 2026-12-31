@@ -24,6 +24,7 @@ the git log and the pull requests.
 ### Fixed
 
 - Areas keep and show six decimals, as in the Farmer Registry. Before, 0.025 hectares was saved as 0.03 when it was typed, and shown as 0.03 when it came with the land.
+- The rules for unfinished and refused dates also hold in the date box of widget package 1.2.0, which has a field each for day, month and year.
 - A stored date can be removed again by deleting all its parts in the date box.
 - Crop Submit and approval refuse a Farmer ID paired with another farmer's FAN, including when the local farmer has no FAN.
 - Crop location stays out of Planning intake steps after submission; submitted pages keep the saved place without saving it again.
@@ -48,6 +49,7 @@ Database columns and stored values remain; no data is dropped or rewritten.
 
 ### Changed
 
+- The land list of an infestation incident names the sowing dates when several Sowing rows have the same crop on one land.
 - Region, Zone, Woreda, Kebele, Kebele (other), Latitude and Longitude (Plot latitude and Plot longitude in cluster
   rows) of the land in the row windows of Planning, Cultivation, Sowing and Harvest show only when the land has a value
   for them; total land area, Sub-kebele and the crop map point stay.
