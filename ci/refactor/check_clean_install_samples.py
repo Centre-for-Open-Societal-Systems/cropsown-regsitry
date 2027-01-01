@@ -14,16 +14,19 @@ Part A (samples off):
     installed ORM models.
 
 Parts B and C (samples on, through the unmodified load_sample_data.py):
-  - Uses ``ci/refactor/sample_loader_standin.py`` for the external services
-    absent from the GitHub checks job (Staff IAM/Keycloak, Redis/CSRF/JWT in
-    staff-api, AWE approval tasks, Celery ingestion). Validates every save and
-    finalize with ``required_fields.section_problems()`` (fails hard if absent
-    or skipped).
+  - Uses ``ci/refactor/sample_loader_standin.py`` inside the staff-api test
+    image to run the real Crop extension save and submit checks
+    (``CropIntakeService``, ``RequiredFieldsMixin``, and every registered
+    ``G2PRegisterDomainService*`` validator) against PostgreSQL 15. Stands in
+    only for external services absent from the GitHub checks job (Staff
+    IAM/Keycloak, Redis/CSRF/JWT, AWE task queue, Celery ingestion, and
+    placeholder ``CS-STANDIN-*`` IDs whose format/uniqueness are NOT proven
+    for the real ID Generator).
   - Part B1: no farmers in ``g2p_register_farmers`` yet; every sample person is
     counted as waiting, nothing is entered, zero failures.
   - Part B2: sample farmers inserted with 10-digit ``FR-`` IDs; every stage
-    intake is entered, approved, and ingested with no duplicates, and child
-    table counts match the pack.
+    intake is entered, checked by the real save/finalize/approval-hold rules,
+    approved, and ingested, and child table counts match the pack.
   - Part C1: second load adds, changes, and deletes nothing (0 mutating calls,
     0 row diffs).
   - Part C2: unrelated non-sample records and a draft intake entered by another
@@ -127,9 +130,11 @@ EXPECTED_BINDINGS = {
 
 NOT_PROVEN = (
     "real Keycloak sign-in, JWT verification, Redis sessions, CSRF and MinIO storage",
+    "core Master Data attribute/code-list validation (REGISTRY_CORE_VALIDATE_ATTRIBUTE_VALUES=false)",
+    "super().finalize_submission_with_session (Keycloak service_bearer and AWE submit call)",
     "real AWE policy evaluation, role checks and webhook callback delivery",
-    "real Celery ingestion worker and ID Generator service",
-    "real Farmer Registry DCI search and sync (farmers inserted directly for B2)",
+    "real Celery ingestion worker and ID Generator service (stand-in CS-STANDIN-* IDs do not prove real ID format or uniqueness)",
+    "real Farmer Registry DCI search and sync (DCI_URL unset; farmers inserted directly for B2, so registry_identity_problem and request_farmer do not run)",
     "full Helm chart hook ordering across services and non-Crop registries",
 )
 
@@ -512,13 +517,13 @@ def _check_part_a(psql, api_image: str, seed_image: str, network: str, database:
     return {"part_a": "PASS", "seed_container": seed_container}
 
 
-def _start_standin(name: str, dbname: str, network: str, database: str, suffix: str, seed_image: str, password: str, owned: list[str]) -> str:
+def _start_standin(name: str, dbname: str, network: str, database: str, suffix: str, api_image: str, password: str, owned: list[str]) -> str:
     url = f"http://{name}:8080"
     _command(
         "docker",
         "run",
         "--detach",
-        "--memory=512m",
+        "--memory=768m",
         "--name",
         name,
         "--network",
@@ -538,20 +543,32 @@ def _start_standin(name: str, dbname: str, network: str, database: str, suffix: 
         "-e",
         "PGPASSWORD=unused",
         "-e",
+        f"REGISTRY_STAFF_PORTAL_API_DB_HOSTNAME={database}",
+        "-e",
+        "REGISTRY_STAFF_PORTAL_API_DB_PORT=5432",
+        "-e",
+        f"REGISTRY_STAFF_PORTAL_API_DB_DBNAME={dbname}",
+        "-e",
+        "REGISTRY_STAFF_PORTAL_API_DB_USERNAME=postgres",
+        "-e",
+        "REGISTRY_STAFF_PORTAL_API_DB_PASSWORD=unused",
+        "-e",
+        "REGISTRY_CORE_VALIDATE_ATTRIBUTE_VALUES=false",
+        "-e",
         f"INTAKE_SEED_PASSWORD={password}",
         "--entrypoint",
         "python3",
-        seed_image,
+        api_image,
         "/work/ci/refactor/sample_loader_standin.py",
         "--port",
         "8080",
         "--base-url",
         url,
-        "--required-fields",
-        "/work/cropsown-extension/src/openg2p_registry_cropsown_extension/required_fields.py",
+        "--ext-src",
+        "/work/cropsown-extension/src",
     )
     owned.append(name)
-    for _ in range(60):
+    for _ in range(90):
         probe = subprocess.run(
             [
                 "docker",
@@ -566,7 +583,8 @@ def _start_standin(name: str, dbname: str, network: str, database: str, suffix: 
         if probe.returncode == 0:
             return url
         time.sleep(0.25)
-    raise RuntimeError(f"Stand-in {name} did not become ready")
+    logs = _command("docker", "logs", name)
+    raise RuntimeError(f"Stand-in {name} did not become ready: {logs[-2000:]}")
 
 
 def _standin_json(name: str, url: str, path: str, method: str = "GET") -> dict:
@@ -578,7 +596,7 @@ def _standin_json(name: str, url: str, path: str, method: str = "GET") -> dict:
     return json.loads(_command("docker", "exec", name, "python3", "-c", code, timeout=30))
 
 
-def _check_parts_b_and_c(psql_fn, seed_image: str, seed_container: str, network: str, database: str, suffix: str, owned: list[str]) -> dict:
+def _check_parts_b_and_c(psql_fn, api_image: str, seed_image: str, seed_container: str, network: str, database: str, suffix: str, owned: list[str]) -> dict:
     password = "standin-test-password"
     psql = psql_fn(DATABASE)
     psql_c4 = psql_fn(DATABASE_C4)
@@ -609,7 +627,7 @@ def _check_parts_b_and_c(psql_fn, seed_image: str, seed_container: str, network:
         }
 
         standin_name = f"cropsown-clean-standin-{suffix}"
-        standin_url = _start_standin(standin_name, DATABASE, network, database, suffix, seed_image, password, owned)
+        standin_url = _start_standin(standin_name, DATABASE, network, database, suffix, api_image, password, owned)
 
         def run_loader(dbname: str, api_url: str, *, extra_mounts: list[str] | None = None, data_dir: str | None = None, force_year: int | None = None) -> dict[str, int]:
             mounts = list(extra_mounts or [])
@@ -735,16 +753,11 @@ def _check_parts_b_and_c(psql_fn, seed_image: str, seed_container: str, network:
         assert b2_done["intakes submitted"] == expected_stages, b2_done
         assert b2_done["intakes approved and in the register"] == expected_stages, b2_done
         assert b2_done["intakes left for the next run"] == 0, b2_done
-        assert b2_stats["required_field_checks"] > 0, b2_stats
+        assert b2_stats["real_save_checks"] > 0, b2_stats
+        assert b2_stats["real_finalize_checks"] == expected_stages, b2_stats
+        assert b2_stats["real_approval_hold_checks"] == expected_stages, b2_stats
         reg_count = int(psql("SELECT count(*) FROM public.g2p_register_crop_sowns").strip())
         assert reg_count == expected_stages, f"Expected {expected_stages} crop_sowns, got {reg_count}"
-        dup_cs = int(
-            psql(
-                "SELECT count(*) FROM (SELECT functional_record_id FROM public.g2p_register_crop_sowns "
-                "GROUP BY functional_record_id HAVING count(*) > 1) d"
-            ).strip()
-        )
-        assert dup_cs == 0, f"Duplicate functional_record_id in crop_sowns: {dup_cs}"
         actual_list_counts = {
             table: int(psql(f'SELECT count(*) FROM "public"."{table}"').strip())
             for _, table in STAGE_LIST_TABLES
@@ -758,7 +771,7 @@ def _check_parts_b_and_c(psql_fn, seed_image: str, seed_container: str, network:
                     "sample_farmers": expected_farmers,
                     "expected_stages": expected_stages,
                     "crop_sowns_in_register": reg_count,
-                    "duplicate_crop_sown_ids": dup_cs,
+                    "real_id_generator_proven": False,
                     "list_counts": actual_list_counts,
                     "standin_stats": b2_stats,
                     "standin_used": True,
@@ -1002,7 +1015,7 @@ def _check_parts_b_and_c(psql_fn, seed_image: str, seed_container: str, network:
 
         # --- Part C4: last crop year's samples stored, unmodified loader runs for current crop year ---
         standin_c4 = f"cropsown-clean-standin-c4-{suffix}"
-        standin_c4_url = _start_standin(standin_c4, DATABASE_C4, network, database, suffix, seed_image, password, owned)
+        standin_c4_url = _start_standin(standin_c4, DATABASE_C4, network, database, suffix, api_image, password, owned)
         prev_done = run_loader(DATABASE_C4, standin_c4_url, force_year=previous_year)
         assert prev_done["intakes approved and in the register"] == expected_stages, prev_done
 
@@ -1097,7 +1110,7 @@ def run(api_image: str | None = None) -> dict:
             raise RuntimeError("Disposable PostgreSQL startup timed out")
 
         part_a = _check_part_a(make_psql(DATABASE), api_image, seed_image, network, database, suffix, owned)
-        part_bc = _check_parts_b_and_c(make_psql, seed_image, part_a["seed_container"], network, database, suffix, owned)
+        part_bc = _check_parts_b_and_c(make_psql, api_image, seed_image, part_a["seed_container"], network, database, suffix, owned)
         return {**part_a, **part_bc}
     finally:
         for container in reversed(owned):
