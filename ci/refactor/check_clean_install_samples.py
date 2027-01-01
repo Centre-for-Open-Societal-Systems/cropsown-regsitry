@@ -884,12 +884,22 @@ def _check_parts_b_and_c(psql_fn, api_image: str, seed_image: str, seed_containe
         assert c2_done["intakes already approved"] == b2_approved, c2_done
         assert c2_done["drafts completed"] == 0 and c2_done["intakes submitted"] == 0, c2_done
         assert not register_diffs(c2_diffs), f"Reload modified register rows: {c2_diffs}"
-        # Explicitly verify the other user's draft submission and crop row are untouched.
-        for tbl, pk in (
+        # Explicitly verify the unrelated records and other user's draft are untouched.
+        # Match by PK component so composite primary keys (e.g. internal_record_id|submission_id) work.
+        for tbl, rec_id in (
+            ("g2p_register_farmers", "00000000-0000-4000-8000-990000000001"),
+            ("g2p_register_crop_sowns", "00000000-0000-4000-8000-990000000011"),
             ("g2p_intake_form_submissions", "00000000-0000-4000-8000-990000000021"),
             ("g2p_intake_form_crop_sowns", "00000000-0000-4000-8000-990000000022"),
         ):
-            assert checksums_before_c2[tbl][pk] == checksums_after_c2[tbl][pk], f"Other user draft modified in {tbl}"
+            before_keys = [k for k in checksums_before_c2[tbl] if rec_id in k.split("|")]
+            after_keys = [k for k in checksums_after_c2[tbl] if rec_id in k.split("|")]
+            assert len(before_keys) == 1 and before_keys == after_keys, (
+                f"Expected untouched row {rec_id} in {tbl}: before={before_keys}, after={after_keys}"
+            )
+            assert checksums_before_c2[tbl][before_keys[0]] == checksums_after_c2[tbl][after_keys[0]], (
+                f"Row {rec_id} modified in {tbl}"
+            )
         if b2_failed == 0:
             assert c2_stats["save_calls"] == 0 and c2_stats["finalize_calls"] == 0, c2_stats
             assert c2_stats["claim_calls"] == 0 and c2_stats["decision_calls"] == 0, c2_stats
@@ -1096,6 +1106,10 @@ def _check_parts_b_and_c(psql_fn, api_image: str, seed_image: str, seed_containe
                 f"Real Crop validation refused {b2_failed} sample farmer(s) in part B2 "
                 f"(see part_b2_farmers_present errors): {b2_errors.get('errors')}"
             )
+        assert reg_count == expected_stages, f"Expected {expected_stages} crop_sowns, got {reg_count}"
+        assert actual_list_counts == expected_list_counts, (
+            f"List counts mismatch: actual={actual_list_counts}, expected={expected_list_counts}"
+        )
 
     return {"part_b": "PASS", "part_c": "PASS", "expected_farmers": expected_farmers, "expected_stages": expected_stages}
 
