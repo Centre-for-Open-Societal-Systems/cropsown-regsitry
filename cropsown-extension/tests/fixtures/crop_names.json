@@ -1,4 +1,4 @@
-{"source": "openg2p-data 7c216d41fb4dae2e38d6a64c3d52fee8a9d9ddd5, packs/ETH-OAN/domains/agriculture/crop_commodity.json",
+{"source": "openg2p-data 87a8f579e3ebf9f0a17a178f98aaeb31a7b4d36e, packs/ETH-OAN/domains/agriculture/crop_commodity.json",
  "crops": [
   {"code": "teff", "name": "Teff", "scientific_name": "Eragrostis tef"},
   {"code": "CROP_QUINOA", "name": "Quinoa", "scientific_name": "Chenopodium quinoa Willd."},
