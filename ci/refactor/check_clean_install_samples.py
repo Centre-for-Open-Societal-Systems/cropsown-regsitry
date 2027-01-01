@@ -717,7 +717,7 @@ def _check_parts_b_and_c(psql_fn, api_image: str, seed_image: str, seed_containe
             phone = str(person.get("phone") or "").replace("'", "''")
             rec_id = f"00000000-0000-4000-8000-{index:012d}"
             farmer_sql_parts.append(
-                f"('{rec_id}', '{fid}', '{fid}', '{fan_val}', 'Sample{index}', 'ACTIVE', '{phone}', 'seed', NOW())"
+                f"('{rec_id}', '{fid}', '{fid}', '{fan_val}', 'Sample{index}', 'ACTIVE', '{phone}', 'seed', NOW(), 'seed', NOW())"
                 if fan_col == "fayda_fan_id"
                 else None
             )
@@ -725,15 +725,15 @@ def _check_parts_b_and_c(psql_fn, api_image: str, seed_image: str, seed_containe
                 psql(
                     "INSERT INTO public.g2p_register_farmers "
                     "(internal_record_id, functional_record_id, farmer_id, fayda_fin, farmer_name, "
-                    "record_status, mobile_number, created_by, created_at) "
-                    f"VALUES ('{rec_id}', '{fid}', '{fid}', '{nid}', 'Sample{index}', 'ACTIVE', '{phone}', 'seed', NOW());"
+                    "record_status, mobile_number, created_by, created_at, last_approved_by, last_approved_at) "
+                    f"VALUES ('{rec_id}', '{fid}', '{fid}', '{nid}', 'Sample{index}', 'ACTIVE', '{phone}', 'seed', NOW(), 'seed', NOW());"
                 )
         fan_rows = [row for row in farmer_sql_parts if row]
         if fan_rows:
             psql(
                 "INSERT INTO public.g2p_register_farmers "
                 "(internal_record_id, functional_record_id, farmer_id, fayda_fan_id, farmer_name, "
-                "record_status, mobile_number, created_by, created_at) VALUES "
+                "record_status, mobile_number, created_by, created_at, last_approved_by, last_approved_at) VALUES "
                 + ", ".join(fan_rows)
                 + ";"
             )
@@ -818,9 +818,9 @@ def _check_parts_b_and_c(psql_fn, api_image: str, seed_image: str, seed_containe
             f"""
             INSERT INTO public.g2p_register_farmers
             (internal_record_id, functional_record_id, farmer_id, fayda_fan_id, farmer_name,
-             record_status, mobile_number, created_by, created_at)
+             record_status, mobile_number, created_by, created_at, last_approved_by, last_approved_at)
             VALUES ('00000000-0000-4000-8000-990000000001', 'FR-9000000001', 'FR-9000000001',
-                    '9999000000000001', 'UnrelatedFarmer', 'ACTIVE', '+251900000001', 'other.officer', NOW());
+                    '9999000000000001', 'UnrelatedFarmer', 'ACTIVE', '+251900000001', 'other.officer', NOW(), 'other.officer', NOW());
 
             INSERT INTO public.g2p_register_crop_sowns
             SELECT (jsonb_populate_record(NULL::public.g2p_register_crop_sowns, to_jsonb(c) ||
