@@ -1,6 +1,6 @@
 {#- The Farmer registry's answer to Crop's asynchronous search, as a Farmer intake. `expanded` is the answer's
     first record and farmer_reference carries the profile. Each section takes the fields listed for it
-    (Crop field = Farmer field name unless renamed below); a value the answer lacks is left out, never blanked. -#}
+    (Crop field = Farmer field name unless renamed below); a value the answer lacks is left out, never blanked, except that a birth date with no estimated age clears the old age. -#}
 {%- set r = expanded.farmer_reference or {} -%}
 {%- set renamed = {"functional_record_id": "farmer_id", "fayda_fan_id": "fan", "date_of_birth": "birth_date"} -%}
 {%- set sections = {
@@ -20,6 +20,8 @@
   {%- set _ = out.update({section: [row]}) -%}
 {%- endfor -%}
 {%- set identity = out.cs_farmer_identity[0] -%}
+{#- A birth date without an estimated age clears an old age; age 0 is still sent by the loop above. -#}
+{%- if r.birth_date is defined and r.birth_date is not none and r.birth_date != "" and (r.estimated_age is not defined or r.estimated_age is none or r.estimated_age == "" or r.estimated_age == []) -%}{%- set _ = identity.update({"estimated_age": none}) -%}{%- endif -%}
 {#- The full name is what titles the Farmer's record; one longer than a name may be is left as it is. -#}
 {%- set name = [r.first_name, r.middle_name, r.last_name] | select | map("trim") | select | join(" ") -%}
 {%- if name and name | length <= 100 -%}{%- set _ = identity.update({"farmer_name": name}) -%}{%- endif -%}

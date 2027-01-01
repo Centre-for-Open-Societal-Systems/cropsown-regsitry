@@ -127,6 +127,29 @@ def test_the_identity_section_carries_the_estimated_age():
     assert widget["widget-data-path"].endswith(".estimated_age")
 
 
+@pytest.mark.parametrize("age", ["missing", None])
+def test_birth_date_without_estimated_age_clears_old_age(age):
+    reference = {"farmer_id": "FR-0123456789", "birth_date": "1985-03-15"}
+    if age != "missing":
+        reference["estimated_age"] = age
+    identity = render(reference)["cs_farmer_identity"][0]
+    assert "estimated_age" in identity and identity["estimated_age"] is None
+
+
+def test_no_birth_date_or_estimated_age_leaves_age_out():
+    identity = render({"farmer_id": "FR-0123456789"})["cs_farmer_identity"][0]
+    assert "estimated_age" not in identity
+
+
+@pytest.mark.parametrize("reference,age", [
+    ({"estimated_age": 0}, 0),
+    ({"birth_date": "1985-03-15", "estimated_age": 41}, 41),
+])
+def test_existing_estimated_age_is_sent(reference, age):
+    identity = render({"farmer_id": "FR-0123456789", **reference})["cs_farmer_identity"][0]
+    assert identity["estimated_age"] == age
+
+
 def test_a_value_the_answer_lacks_is_left_out_but_false_is_kept():
     sections = render(REFERENCE)
     assert "fayda_fin" not in sections["cs_farmer_identity"][0]
