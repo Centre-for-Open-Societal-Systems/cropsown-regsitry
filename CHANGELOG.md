@@ -6,6 +6,7 @@ the git log and the pull requests.
 
 ## [Unreleased]
 
+- Actual cultivation, sowing, observation and harvest dates (including cluster harvest) on the web forms must be in the past or today. This reverses pull request 317, which allowed future sowing and observation dates on purpose; server validation, ODK and file import continue to accept future dates.
 - New Dev uses the pinned values that turn sample data off and enable Farmer ID search on the partner API.
 - A date left unfinished brings back the date from before it was entered, never a mixture of both, and "Enter the full date" stays until the date is finished, cleared or saved.
 - The row window no longer accepts a Planned crop area, Actual crop area, Area sown or Area harvested larger than the Total land area: the message stays at the field and Save waits.
