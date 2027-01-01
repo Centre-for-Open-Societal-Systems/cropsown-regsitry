@@ -749,6 +749,9 @@ def _check_parts_b_and_c(psql_fn, api_image: str, seed_image: str, seed_containe
         _standin_json(standin_name, standin_url, "/__reset_stats__", method="POST")
         b2_done = run_loader(DATABASE, standin_url)
         b2_stats = _standin_json(standin_name, standin_url, "/__stats__")
+        b2_errors = _standin_json(standin_name, standin_url, "/__errors__")
+        if b2_done["farmers failed"] or b2_errors.get("errors"):
+            print(json.dumps({"part_b2_diagnostics": b2_errors, "done": b2_done}), flush=True)
         assert b2_done["farmers found in the Farmer Registry"] == expected_farmers, b2_done
         assert b2_done["farmers waiting for the Farmer Registry"] == 0, b2_done
         assert b2_done["farmers failed"] == 0, b2_done

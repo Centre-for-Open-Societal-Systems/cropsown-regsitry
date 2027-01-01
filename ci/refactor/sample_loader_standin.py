@@ -30,6 +30,7 @@ import importlib
 import json
 import os
 from pathlib import Path
+import re
 import sys
 import threading
 from urllib.parse import parse_qs, urlparse
@@ -103,6 +104,7 @@ class StandinState:
 
         self.tokens: dict[str, str] = {}
         self.tasks: dict[str, dict] = {}
+        self.errors: list[dict[str, str]] = []
         self.next_cs_seq = 1
         self.stats = self._empty_stats()
 
@@ -128,9 +130,15 @@ class StandinState:
             "crop_sowns_ingested": 0,
         }
 
+    def record_error(self, path: str, section_id: str, exc: Exception) -> None:
+        msg = re.sub(r"\d{9,16}", "<num>", str(exc))[:300]
+        with self.lock:
+            self.errors.append({"path": path, "section_id": section_id, "type": type(exc).__name__, "message": msg})
+
     def reset_stats(self) -> None:
         with self.lock:
             self.stats = self._empty_stats()
+            self.errors = []
 
     async def _columns_of(self, session, table: str) -> dict[str, dict]:
         from sqlalchemy import text
@@ -476,6 +484,10 @@ def make_handler(state: StandinState):
                 with state.lock:
                     self._send_json(200, dict(state.stats))
                 return
+            if path == "/__errors__":
+                with state.lock:
+                    self._send_json(200, {"errors": list(state.errors)})
+                return
             if path == "/kc/auth":
                 form = (
                     f'<form id="kc-form-login" action="{state.base_url}/kc/login" method="POST">'
@@ -560,6 +572,7 @@ def make_handler(state: StandinState):
                         self._send_json(200, _envelope({}))
                         return
             except Exception as exc:
+                state.record_error(path, str(payload.get("section_id") or ""), exc)
                 self._send_json(400, _error_envelope("STANDIN-400", f"{type(exc).__name__}: {exc}"))
                 return
 
