@@ -1831,7 +1831,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Actual cultivation date",
          "widget-readonly": false,
          "widget-data-path": "actual_cultivation_date",
-         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
+         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_actual_cultivation_date_min"},
          "widget-data-placeholder": "Day/month/year"
         },
@@ -2353,7 +2353,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Harvest date (cluster)",
          "widget-readonly": false,
          "widget-data-path": "cluster_harvest_date",
-         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
+         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
          "widget-data-options": {
           "action": "show",
           "minDate": "1900-01-01",
@@ -2786,7 +2786,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Harvest Date",
          "widget-readonly": false,
          "widget-data-path": "harvest_date",
-         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
+         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
          "widget-data-options": {
           "minDate": "1900-01-01",
           "actions": [
@@ -3505,7 +3505,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-readonly": false,
          "widget-data-path": "observation_date",
          "oan-row-validation": {"required": true},
-         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
+         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
          "widget-data-options": {"minDate": "1900-01-01", "minDateMessage": "validation_observation_date_min"},
          "widget-data-placeholder": "Day/month/year"
         },
@@ -5036,7 +5036,7 @@ INSERT INTO "public"."g2p_register_sections" ("register_id","section_id","sectio
          "widget-label": "Sowing date",
          "widget-readonly": false,
          "widget-data-path": "sowing_date",
-         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker"},
+         "widget-data-format": {"calendar": "gregory", "dateFormat": "DD/MM/YYYY", "inputMethod": "picker", "dateConstraint": "past-only"},
          "widget-data-options": {
           "minDate": "1900-01-01",
           "actions": [

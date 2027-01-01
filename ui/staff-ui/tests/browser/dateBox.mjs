@@ -23,6 +23,8 @@ await esbuild.build({
     define: { 'process.env.NODE_ENV': '"development"', 'process.env': '{}' }, nodePaths: [path.join(app, 'node_modules')],
     loader: { '.png': 'dataurl', '.svg': 'dataurl' }, tsconfigRaw: { compilerOptions: { jsx: 'react-jsx' } },
     plugins: [{ name: 'app', setup(build) {
+        // Keep the test page and the separately installed widget package on the same React instance.
+        build.onResolve({ filter: /^react(?:\/.*)?$/ }, (args) => ({ path: createRequire(path.join(app, 'package.json')).resolve(args.path) }));
         if (process.env.PACKAGE) build.onResolve({ filter: /^@openg2p\/registry-widgets$/ }, () => ({ path: path.resolve(process.env.PACKAGE) }));
         const stubs = { config: 'const c = { config: {} }; export const useRuntimeConfig = () => c;', image: 'export default () => null;' };
         build.onResolve({ filter: /RuntimeConfigContext$/ }, () => ({ path: 'config', namespace: 'stub' }));
@@ -52,12 +54,14 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME, head
 
 let failed = 0, count = 0;
 const FULL = 'Enter the full date';
+const FIELD = process.env.FIELD || 'actual_cultivation_date';
 const PLACES = ['intake', 'row', 'edit'];
 
 async function run(place, stored, title, steps) {
     if (process.env.ONLY && !title.includes(process.env.ONLY)) return;
-    const context = await browser.newContext({ locale: 'en-GB', viewport: { width: 1280, height: 900 } });
+    const context = await browser.newContext({ locale: 'en-GB', timezoneId: 'Africa/Addis_Ababa', viewport: { width: 1280, height: 900 } });
     const page = await context.newPage();
+    if (process.env.CLOCK) await page.clock.setFixedTime(new Date(process.env.CLOCK));
     page.setDefaultTimeout(5000);
     const problems = [];
     page.on('pageerror', (error) => problems.push(`page error ${String(error).slice(0, 120)}`));
@@ -68,13 +72,13 @@ async function run(place, stored, title, steps) {
     const saveButton = page.locator(place === 'row' ? '.dialog-table-modal .mt-6 button:last-child' : place === 'edit' ? '.edit-controls-buttons button:last-child' : '.intake-form-save-btn').first();
     const wait = () => page.waitForTimeout(60);
     const see = async (what, wanted, got) => { if (JSON.stringify(wanted) !== JSON.stringify(got)) problems.push(`${what}: ${JSON.stringify(got)}, not ${JSON.stringify(wanted)}`); };
-    const saved = () => page.evaluate((where) => {
-        if (where === 'row') return document.querySelector('.dialog-table-modal') ? undefined : (Object.values(window.store.getState().widget.values['date-box'].rows).at(-1).born ?? '');
+    const saved = () => page.evaluate(({ where, field }) => {
+        if (where === 'row') return document.querySelector('.dialog-table-modal') ? undefined : (Object.values(window.store.getState().widget.values['date-box'].rows).at(-1)[field] ?? '');
         const last = window.saves.at(-1);
         if (!last) return undefined;
         const text = JSON.stringify(last);
-        return /"born":(?:"([^"]*)"|null)/.exec(text)?.[1] ?? '';
-    }, place);
+        return new RegExp('"' + field + '":(?:"([^"]*)"|null)').exec(text)?.[1] ?? '';
+    }, { where: place, field: FIELD });
     const act = {
         page, box, parts,
         day: async () => { const size = await box.boundingBox(); await page.mouse.click(size.x + (await parts() ? size.width / 2 : 16), size.y + size.height / 2); },
@@ -92,7 +96,7 @@ async function run(place, stored, title, steps) {
         sent: async (wanted) => see('sent', wanted, await saved()),
     };
     try {
-        await page.goto(`http://127.0.0.1:${server.address().port}/?place=${place}&stored=${stored}`, { timeout: 30000 });
+        await page.goto(`http://127.0.0.1:${server.address().port}/?place=${place}&stored=${stored}&field=${FIELD}`, { timeout: 30000 });
         if (place === 'edit') await page.getByRole('button', { name: /edit/i }).first().click();
         if (place === 'row') await page.getByRole('button', { name: /edit/i }).first().click();
         await box.waitFor();
@@ -163,7 +167,16 @@ for (const place of process.argv[2] ? [process.argv[2]] : PLACES) for (const sto
         if (!stored) { await a.over('12031987'); await a.leave(); }
         await a.empty(); await a.save(); await a.message(''); if (stored) await a.sent('');
     });
-    add('a date in the future', async (a) => { await a.over('12032090'); await a.leave(); await a.message('Date must be in the past'); await a.save(); await a.sent(undefined); });
+    if (FIELD === 'planned_date') add('a planned date in the future', async (a) => { await a.over('12032090'); await a.leave(); await a.message(''); await a.save(); await a.sent('2090-03-12'); });
+    else add('a date in the future', async (a) => { await a.over('12032090'); await a.leave(); await a.message('Date must be in the past'); await a.save(); await a.sent(undefined); });
+    if (process.env.CLOCK === '2027-01-01T21:10:00Z') {
+        add('Ethiopian today just after midnight is accepted', async (a) => { await a.over('02012027'); await a.leave(); await a.message(''); await a.save(); await a.sent('2027-01-02'); });
+        add('Ethiopian tomorrow just after midnight is refused', async (a) => { await a.over('03012027'); await a.leave(); await a.message('Date must be in the past'); await a.save(); await a.sent(undefined); });
+    }
+    if (process.env.CLOCK === '2027-01-01T20:55:00Z') {
+        add('Ethiopian today before midnight is accepted', async (a) => { await a.over('01012027'); await a.leave(); await a.message(''); await a.save(); await a.sent('2027-01-01'); });
+        add('Ethiopian tomorrow before midnight is refused', async (a) => { await a.over('02012027'); await a.leave(); await a.message('Date must be in the past'); await a.save(); await a.sent(undefined); });
+    }
     add('a future date, then a right one', async (a) => { await a.over('12032090'); await a.leave(); await a.over('12031987'); await a.leave(); await a.message(''); await a.save(); await a.sent('1987-03-12'); });
     // The platform drops the limits of a field in a row window.
     if (place !== 'row') add('a date that is too early', async (a) => { await a.over('12031700'); await a.leave(); await a.message('Date must be on or after 1900-01-01'); await a.save(); await a.sent(undefined); });

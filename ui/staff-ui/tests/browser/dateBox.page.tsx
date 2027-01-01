@@ -8,11 +8,17 @@ import { RegistryWidgetProvider } from '@/shared/widgets/RegistryWidgetProvider'
 const query = new URLSearchParams(location.search);
 const stored = query.get('stored') || null;
 const place = query.get('place');
+const field = query.get('field') || 'actual_cultivation_date';
+const labels: Record<string, string> = {
+    actual_cultivation_date: 'Actual cultivation date', sowing_date: 'Sowing date',
+    observation_date: 'Date of observation', harvest_date: 'Harvest Date',
+    cluster_harvest_date: 'Harvest date (cluster)', planned_date: 'Planned date',
+};
 const ROOT = 'date-box';
 const date = {
-    widget: 'date', 'widget-type': 'input', 'widget-label': 'Date', 'widget-required': false,
-    'widget-data-format': { calendar: 'gregory', dateFormat: 'DD/MM/YYYY', inputMethod: 'picker', dateConstraint: 'past-only' },
-    'widget-data-options': { minDate: '1900-01-01', maxDate: 'today' },
+    widget: 'date', 'widget-type': 'input', 'widget-label': labels[field] || 'Date', 'widget-required': false,
+    'widget-data-format': { calendar: 'gregory', dateFormat: 'DD/MM/YYYY', inputMethod: 'picker', ...(field !== 'planned_date' ? { dateConstraint: 'past-only' } : {}) },
+    'widget-data-options': { minDate: '1900-01-01', ...(field !== 'planned_date' ? { maxDate: 'today' } : {}) },
 };
 const name = { widget: 'text', 'widget-type': 'input', 'widget-label': 'Name' };
 const section = {
@@ -21,13 +27,13 @@ const section = {
         ? [{ widget: 'dialog-table', 'widget-type': 'dialog-table', 'widget-id': 'rows', 'widget-label': 'Rows', 'widget-data-path': `${ROOT}.rows`,
             'widget-data-operations': { add: true, edit: true, remove: true },
             'widget-data-columns': [{ ...name, 'column-key': 'name', 'widget-data-path': 'name' }, { ...date, 'column-key': 'born', 'widget-data-path': 'born' }] }]
-        : [{ ...name, 'widget-id': 'name', 'widget-data-path': `${ROOT}.name` }, { ...date, 'widget-id': 'born', 'widget-data-path': `${ROOT}.born` }] }] }],
+        : [{ ...name, 'widget-id': 'name', 'widget-data-path': `${ROOT}.name` }, { ...date, 'column-key': field, 'widget-id': field, 'widget-data-path': `${ROOT}.${field}` }] }] }],
 };
 const other = { ...section, 'section-id': 'other', 'section-title': 'Other', panels: [{ panels: [{ widgets: [{ ...name, 'widget-id': 'other', 'widget-data-path': `${ROOT}.other` }] }] }] };
 
 function Page() {
     const store = useMemo(() => createWidgetStore(), []);
-    const [data] = useState({ [ROOT]: place === 'row' ? { rows: [{ internal_record_id: '1', name: 'A', born: stored }] } : { name: 'A', born: stored } });
+    const [data] = useState({ [ROOT]: place === 'row' ? { rows: [{ internal_record_id: '1', name: 'A', [field]: stored }] } : { name: 'A', [field]: stored } });
     const saves: unknown[] = ((window as any).saves ??= []);
     (window as any).store = store;
     const onSectionSave = async (change: unknown) => { saves.push(change); };
