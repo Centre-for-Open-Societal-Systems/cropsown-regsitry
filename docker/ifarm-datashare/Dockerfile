@@ -2,7 +2,7 @@
 # Crop Sown intakes through the registry staff API.
 # Build context = repo root, like the other docker/<component> images:
 #   docker build -f docker/ifarm-datashare/Dockerfile -t ifarm-datashare:<tag> .
-ARG PYTHON_IMAGE=python:3.11-slim
+ARG PYTHON_IMAGE=python:3.11-slim@sha256:460ebf263e489b10d56154d7e3f4380623a3dbbb28c1c71d49a0a9766864801d
 FROM ${PYTHON_IMAGE}
 
 # Same openg2p-data commit as docker/db-seed, so kebele codes match the registry's locations.
