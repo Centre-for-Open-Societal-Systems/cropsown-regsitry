@@ -158,6 +158,13 @@ def main(domain):
             "files_with_errors":len([step for step in steps if step["sqlstate_errors"]])}),flush=True)
         if not proof["repeat_metadata_identical"] or any(step["sqlstate_errors"] or step["psql_exit_code"] for step in steps):
             raise RuntimeError("Metadata rehearsal failed: SQL errors or non-identical repeated configuration; inspect seed-rehearsal.json")
+        if domain == "cropsown":
+            import sys as _sys
+            _sys.path.insert(0, str(Path(__file__).resolve().parent))
+            import check_clean_install_samples
+            check_clean_install_samples.run(
+                api_image=os.environ.get("OAN_REFACTOR_TEST_IMAGE", "registry-reference-tests")
+            )
     finally:
         if created_database:
             owned = run("docker","inspect","--format",'{{.Id}} {{index .Config.Labels "oan-refactor.disposable"}}',database).stdout.strip()
