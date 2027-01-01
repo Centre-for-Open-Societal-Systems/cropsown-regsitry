@@ -55,7 +55,7 @@ def main(domain):
         # per worker, above the 24 sessions one module opens.
         workers = max(1, int(os.environ.get("REFACTOR_TEST_WORKERS", "3")))
         database_id = run("docker","run","--detach",f"--memory={workers}g","--name",database,"--network",network,"--label","oan-refactor.disposable=metadata",
-            "-e",f"POSTGRES_PASSWORD={password}","-e",f"PGPASSWORD={password}","-e","POSTGRES_DB=refactor_metadata","postgres:15-alpine",
+            "-e",f"POSTGRES_PASSWORD={password}","-e",f"PGPASSWORD={password}","-e","POSTGRES_DB=refactor_metadata","postgres:15-alpine@sha256:9b8a3e9df409af98166c2faa940273f65a7a09fe4d5639c12027106aaaf3f8c1",
             "-c",f"max_connections={max(100, 50 * workers)}").stdout.strip()
         created_database = True
         def wait_ready(when):
