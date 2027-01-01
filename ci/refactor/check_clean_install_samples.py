@@ -342,7 +342,9 @@ def _parse_done(stdout: str, stderr: str) -> dict[str, int]:
     if not done_line:
         raise RuntimeError(f"Loader did not emit Done line; stderr tail: {stderr[-600:]}")
     counters: dict[str, int] = {}
-    for part in DONE_RE.match(done_line).group(1).split(", "):
+    body = DONE_RE.match(done_line).group(1)
+    # Counter labels can contain commas (e.g. "intakes approved, ingest pending").
+    for part in re.split(r",\s+(?=\d+\s)", body):
         match = COUNTER_RE.match(part)
         if not match:
             raise RuntimeError(f"Unparseable Done counter: {part!r}")
