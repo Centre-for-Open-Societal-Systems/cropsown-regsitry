@@ -1,5 +1,6 @@
 """Sowing date and Date of observation: any valid date from 1900, including a future date, on
-every channel (web, ODK, file import, change requests). Date of observation is not compared
+server validation (field_rules.py), ODK and file import. Web forms now restrict both to today
+or earlier (see test_actual_dates_past_only_metadata.py). Date of observation is not compared
 with the Sowing date; the Sowing date keeps its season and earlier-stage checks."""
 from datetime import date, timedelta
 from pathlib import Path
@@ -48,7 +49,7 @@ def test_the_sowing_date_comparison_and_sowing_requirement_are_off():
     assert not any("No sowing record found" in line for line in live)  # no saved Sowing is required either
 
 
-def test_no_web_date_picker_stops_these_dates_at_today():
+def test_no_web_date_picker_uses_legacy_max_date_today():
     for path in META.rglob("*.sql"):
         text = path.read_text(encoding="utf-8")
         assert "'maxDate', 'today'" not in text, path.name
