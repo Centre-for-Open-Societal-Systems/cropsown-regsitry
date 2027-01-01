@@ -185,7 +185,7 @@ class StandinState:
             return None
         dtype = meta["data_type"]
         if dtype in ("json", "jsonb"):
-            return json.dumps(value) if not isinstance(value, str) else value
+            return json.dumps(value)
         if dtype == "boolean":
             if isinstance(value, bool):
                 return value
