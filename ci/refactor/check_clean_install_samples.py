@@ -852,6 +852,7 @@ def _check_parts_b_and_c(psql_fn, api_image: str, seed_image: str, seed_containe
               jsonb_build_object(
                 'submission_id', '00000000-0000-4000-8000-990000000021',
                 'submission_reference', 'OTHER-DRAFT-0001',
+                'application_reference', 'OTHER-DRAFT-APP-0001',
                 'form_id', '{PLANNING_FORM_ID}',
                 'register_id', '{CROP_SOWN_REGISTER_ID}',
                 'draft_status', 'DRAFT',
