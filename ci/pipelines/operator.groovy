@@ -11,7 +11,9 @@ def call() {
         booleanParam(name: 'ALLOW_NON_IMAGE_CHANGES', defaultValue: false,
             description: 'connector-plan and connector-upgrade only: accept a deliberate chart change (removed non-image lines or a rendered Job, such as the connector-definitions Job) instead of failing the images-only check. Read the plan diff first.'),
         string(name: 'PROD_BACKUP_REF', defaultValue: '',
-            description: 'prod-deploy only: the reference of the crop database backup taken for this deploy (docs/prod-rollback.md). prod-deploy stops without it.')
+            description: 'prod-deploy only: the reference of the crop database backup taken for this deploy (docs/prod-rollback.md). prod-deploy stops without it.'),
+        string(name: 'PROD_LEAVE_VERSION', defaultValue: '',
+            description: 'prod-dry-run and prod-deploy only, to go back: the chart version prod runs now when the pin does not list it (a release candidate a merge into main deployed). Leave empty otherwise. See docs/prod-rollback.md.')
     ])])
     if (env.CHANGE_ID || !(env.BRANCH_NAME in ['develop', 'main'])) {
         error('The operator pipeline runs only on develop or main, never for a pull request')
@@ -34,13 +36,14 @@ def call() {
         error('prod-deploy needs PROD_BACKUP_REF: take the crop database backup first (docs/prod-rollback.md)')
     }
     // Only ASMIT runs this job: the approval is restricted to the Jenkins 'admin' user.
-    input message: "Run '${params.OPERATOR_ACTION}' on ${env.BRANCH_NAME} (ALLOW_NON_IMAGE_CHANGES=${params.ALLOW_NON_IMAGE_CHANGES}, PROD_BACKUP_REF=${params.PROD_BACKUP_REF ?: '-'})? fresh-install DROPS the New Dev databases; prod-deploy upgrades ATI prod.", ok: 'Run', submitter: 'admin'
+    input message: "Run '${params.OPERATOR_ACTION}' on ${env.BRANCH_NAME} (ALLOW_NON_IMAGE_CHANGES=${params.ALLOW_NON_IMAGE_CHANGES}, PROD_BACKUP_REF=${params.PROD_BACKUP_REF ?: '-'}, PROD_LEAVE_VERSION=${params.PROD_LEAVE_VERSION ?: '-'})? fresh-install DROPS the New Dev databases; prod-deploy upgrades ATI prod.", ok: 'Run', submitter: 'admin'
     def promote = params.OPERATOR_ACTION in ['dashboard-api-promote-main', 'dashboard-ui-promote-main']
     if (promote) {
         env.DASHBOARD_KIND = params.OPERATOR_ACTION == 'dashboard-api-promote-main' ? 'api' : 'ui'
     } else if (env.BRANCH_NAME == 'main') {
         env.PROD_DRY_RUN = params.OPERATOR_ACTION == 'prod-dry-run' ? '1' : '0'
         env.PROD_BACKUP_REF = params.PROD_BACKUP_REF?.trim() ?: ''
+        env.PROD_LEAVE_VERSION = params.PROD_LEAVE_VERSION?.trim() ?: ''
     } else {
         env.NEW_DEV_DELIVERY_ACTION = params.OPERATOR_ACTION
         env.ALLOW_NON_IMAGE_CHANGES = params.ALLOW_NON_IMAGE_CHANGES ? '1' : '0'
